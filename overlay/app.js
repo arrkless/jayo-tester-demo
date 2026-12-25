@@ -324,10 +324,10 @@ function trackingCue(shot,base,radius,enabled,locked=false){
  rim.hidden=aim.hidden=!enabled||!shot;
  if(rim.hidden)return;
  const profile=shot.profile,geometry=TurnEngine.trackingGeometry(profile,Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y));
- const core=100*profile.directRadius/profile.outerRadius;
+ const reach=profile.interceptRadius??profile.outerRadius,core=100*profile.directRadius/reach,hit=100*profile.outerRadius/reach;
  rim.style.left=(base.x+shot.x*radius)+'px';rim.style.top=(base.y+shot.y*radius*.75)+'px';
- rim.style.width=(2*profile.outerRadius*radius)+'px';rim.style.height=(1.5*profile.outerRadius*radius)+'px';
- rim.style.setProperty('--direct-pct',core+'%');rim.style.setProperty('--mid-pct',((100+core)/2)+'%');
+ rim.style.width=(2*reach*radius)+'px';rim.style.height=(1.5*reach*radius)+'px';
+ rim.style.setProperty('--direct-pct',core+'%');rim.style.setProperty('--mid-pct',((hit+core)/2)+'%');rim.style.setProperty('--hit-pct',hit+'%');rim.dataset.reach=String(reach>profile.outerRadius);
  aim.style.left=(base.x+shot.aimX*radius)+'px';aim.style.top=(base.y+shot.aimY*radius*.75)+'px';
  aim.dataset.tone=geometry.tone;aim.dataset.locked=String(locked);
 }
@@ -337,7 +337,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  const cp={...combatProfile(shot.move,a),flight:tp.flightMs,release:tp.windupMs||40,projectiles:1};
  const manual=receiver==='p',radius=trackingRadius(),path=trajectory(shot.move);
  if(manual) $('.defense-cost').textContent='MOVE 1 · VOLLEY '+TurnEngine.trackingVolleyCost(shot)+' ⚡';
- let ball=null,start=performance.now(),step=0,lateStep=0,contactShown=false,timingStarted=false,lastTrail=-1,aiTiming=null;
+ let ball=null,start=performance.now(),step=0,lateStep=0,contactShown=false,timingStarted=false,volleyOffered=false,lastTrail=-1,aiTiming=null;
  if(manual&&shot.receiver.energy>0)window.JAYOEvade.trackingBegin();
  if(manual)window.JAYOTimingHUD?.incoming(start,tp,start,shot.receiver.energy>0);
  if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);charge(sender,shot.move,a,cp);}
@@ -353,6 +353,20 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    else if(contact.zone==='miss'){banner(contact.moved?'DODGED':'MISSED');effect('float-damage evade-text',base,700,contact.moved?'DODGED':'MISS');}
    else {camera(receiver,'impact');burst(hitPoint,a.sport==='cricket',false,cp);react(receiver,'arm',contact.damage,false,true,hitPoint);if(contact.zone==='glancing')banner('GLANCING HIT');}
    resolve(contact);
+  }
+  function offerVolley(late){
+   if(volleyOffered||!shot.contact?.canVolley)return;
+   volleyOffered=true;
+   if(manual){
+    banner(shot.contact.intercept?'REACH OR DODGE':'DODGE OR VOLLEY');
+    window.JAYOCounter.beginVolley(start,tp.centerMs,tp.windowMs,TurnEngine.isKeeper(shot.receiver.athlete),shot.contact.cleanWindowMs,()=>{
+     const committed=TurnEngine.trackingCommit(shot);if(committed)window.JAYOEvade.trackingEnd();return committed;
+    });
+    timingStarted=true;
+   }else{
+    const attempt=policy.timing();
+    if(Number.isFinite(attempt)&&(!late||tp.centerMs+attempt>=shot.t)){aiTiming=attempt;TurnEngine.trackingCommit(shot);}
+   }
   }
   function frame(now){
    if(token!==turnToken){finish(true);return;}
@@ -377,21 +391,14 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    }
    if(shot.contact&&!contactShown){
     contactShown=true;
-    if(shot.contact.canVolley){
-     banner('DODGE OR VOLLEY');
-     if(manual){
-      window.JAYOCounter.beginVolley(start,tp.centerMs,tp.windowMs,TurnEngine.isKeeper(shot.receiver.athlete),shot.contact.cleanWindowMs,()=>{
-       const committed=TurnEngine.trackingCommit(shot);if(committed)window.JAYOEvade.trackingEnd();return committed;
-      });
-      timingStarted=true;
-     }else{aiTiming=policy.timing();if(Number.isFinite(aiTiming))TurnEngine.trackingCommit(shot);}
-    }
+    offerVolley(false);
    }
    if(contactShown&&!shot.committed){
     const lateInterval=(tp.centerMs-tp.contactMs)/5;
-    while(lateStep<5&&elapsed>=tp.contactMs+(lateStep+1)*lateInterval){
+    while(!shot.committed&&lateStep<5&&elapsed>=tp.contactMs+(lateStep+1)*lateInterval){
      const t=tp.contactMs+(++lateStep)*lateInterval;
      TurnEngine.trackingLateStep(shot,manual?window.JAYOEvade.trackingVector():policy.input(t),t);
+     if(TurnEngine.trackingTuning.lateCaptureEnabled)offerVolley(true);
     }
     trackingOffset(receiver,shot.x,shot.y);
     // Late movement stops at center in the engine, but the same stick must accept timing taps through the response window.

@@ -1,0 +1,128 @@
+/* Additive styling: keep the original arena and collectible presentation. */
+.attack-grid .recover-move{grid-column:1/-1;min-height:38px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:7px 12px;gap:10px}
+.attack-grid .recover-move .type{font-size:10px}
+
+/* Original anime-inspired typography: bright burst, dark ink outline, no input obstruction. */
+.stage .rally-callout {
+ position:absolute; z-index:24; top:33%; left:50%; width: min(88%,520px);
+ display:grid; place-items:center; pointer-events:none; user-select:none;
+ transform:translate(-50%,-50%); opacity:0; isolation:isolate;
+}
+.rally-callout::before {
+ content:""; position:absolute; z-index:-1; inset:-42% -5%;
+ background:repeating-conic-gradient(from 12deg,#ffca44 0deg 5deg,transparent 5deg 17deg);
+ clip-path:polygon(0% 50%,22% 37%,9% 8%,40% 27%,49% 0%,60% 26%,94% 9%,80% 40%,100% 50%,79% 65%,93% 91%,60% 74%,50% 100%,40% 75%,8% 93%,23% 65%);
+ opacity:.7; transform:scale(.85);
+}
+.rally-callout::after {
+ content:"";position:absolute; z-index:-1; left:10%; right:10%; top:17%; bottom:12%;
+ background:linear-gradient(105deg,transparent 0%,#171024 20%,#262037 80%,transparent 100%);
+ transform:skewX(-20deg); opacity:.85;
+}
+.rally-callout-text {
+ color:#fff2b0; font-family:Impact,"Arial Black",system-ui,sans-serif;
+ font-size:clamp(32px,7vw,78px); font-weight:1000; font-style:italic;
+ line-height:1.05; letter-spacing:-.035em; white-space:nowrap;
+ -webkit-text-stroke:1.8px #211319;
+ paint-order:stroke fill;
+ text-shadow:3px 4px 0 #aa3821,6px 7px 0 #1a1222,0 0 19px #ffcb4c;
+ filter:drop-shadow(0 6px 5px #16102099);
+}
+.rally-callout.show { animation:jayo-rally-burst 680ms cubic-bezier(.2,.78,.25,1) both; }
+.rally-callout.show::before {animation:jayo-rally-rays 680ms ease-out both;}
+.rally-callout[data-count="2"] .rally-callout-text {color:#ffef85;}
+.rally-callout[data-count="3"] .rally-callout-text {color:#fff;text-shadow:3px 4px 0 #ef4433,6px 7px 0 #1a1222,0 0 24px #ff7a37;}
+@keyframes jayo-rally-burst {
+ 0%{opacity:0;transform:translate(-50%,-50%) scale(1.65) rotate(-10deg)}
+ 13%{opacity:1;transform:translate(-50%,-50%) scale(1.13) rotate(-4deg)}
+ 24%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-5deg)}
+ 70%{opacity:1;transform:translate(-50%,-50%) scale(1.04) rotate(-5deg)}
+ 100%{opacity:0;transform:translate(-51%,-66%) scale(.96) rotate(-7deg)}
+}
+@keyframes jayo-rally-rays {
+ from{transform:scale(.5) rotate(-7deg);opacity:.95}
+ to{transform:scale(1.25) rotate(4deg);opacity:0}
+}
+.shared-defense[data-defense-phase=counter][data-phase=near] #evadeStick{border-color:#ffb84d;background:radial-gradient(circle,#5c3819 55%,transparent 56%),conic-gradient(#ffc56b 100%,#354252 0);box-shadow:0 0 16px #ffc56b;}
+@media(max-width:760px){.stage .rally-callout{top:40%;width:80%}.rally-callout-text{font-size:clamp(30px,10vw,52px);-webkit-text-stroke:1.2px #211319;}}
+@media(prefers-reduced-motion:reduce){.rally-callout.show{opacity:1;animation:none;transform:translate(-50%,-50%)}.rally-callout.show::before{animation:none;opacity:.5;}}
+
+/* V85 diagonal rally framing: height gap is calculated in arena-layout.js
+   from the previous viewport's display heights (20% reduction). */
+.stage[data-team-size="1"]:not([data-cine="portrait"]) #pFighter{
+ left:4%;right:auto;width:48%;height:var(--p-size,68%);bottom:var(--p-floor,12%);
+}
+.stage[data-team-size="1"]:not([data-cine="portrait"]) #eFighter{
+ right:15%;left:auto;width:34%;height:var(--e-size,49%);bottom:var(--e-floor,30%);
+}
+/* A neutral 360-degree movement stick; the same pad displays attack and volley timing. */
+.stage .shared-defense[data-defense-phase="evade"] #evadeStick{
+ border-color:#d6e2ed;background:#172230e0;box-shadow:0 2px 10px #0009;
+}
+.stage .shared-defense[data-defense-phase="evade"] .aim-compass{display:block}
+.stage .shared-defense[data-defense-phase="evade"] .evade-knob{background:#cdd8e3!important}
+.stage .shared-defense[data-defense-phase="evade"] #evadeStatus{color:#edf4fa}
+@media(max-width:760px){
+ .stage[data-team-size="1"]:not([data-cine="portrait"]) #pFighter{left:-2%;width:60%;height:var(--p-size,55%)}
+ .stage[data-team-size="1"]:not([data-cine="portrait"]) #eFighter{right:10%;width:43%;height:var(--e-size,43%)}
+}
+@media(max-width:380px){
+ .stage .shared-defense{width:90px;right:4px}
+ .stage .shared-defense #evadeStick{width:69px;height:69px;min-width:69px;min-height:69px}
+}
+/* The same movement button carries the charging capture ring; the knob and
+   direction controls remain visible and usable until a genuine tap commits. */
+.stage .shared-defense[data-volley="active"] #evadeStick{
+ border-color:#b7c4ce80;box-shadow:0 2px 10px #0009;
+ background:#172230e0;
+}
+.stage .shared-defense[data-volley="active"] #evadeStick::after{
+ content:"";position:absolute;inset:-5px;border-radius:50%;pointer-events:none;padding:4px;
+ background:conic-gradient(#b9fa42 var(--counter-progress,0%),#44515d 0);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+ mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+}
+.stage .shared-defense[data-volley="active"][data-phase="perfect"] #evadeStick::after,
+.stage .shared-defense[data-volley="active"][data-result="clean"] #evadeStick::after{background:#b9fa42;filter:drop-shadow(0 0 5px #b9fa42)}
+.stage .shared-defense[data-volley="active"][data-phase="near"] #evadeStick::after,
+.stage .shared-defense[data-volley="active"][data-result="deflect"] #evadeStick::after{background:#ffbc55}
+.stage .shared-defense[data-volley="active"][data-phase="late"] #evadeStick::after,
+.stage .shared-defense[data-volley="active"][data-result="miss"] #evadeStick::after{background:#df6d69}
+.stage .shared-defense[data-volley="active"][data-phase="perfect"] #evadeStatus,
+.stage .shared-defense[data-volley="active"][data-result="clean"] #evadeStatus{color:#caff65}
+.stage .shared-defense[data-volley="active"][data-phase="near"] #evadeStatus{color:#ffd17b}
+.stage .shared-defense[data-defense-phase="return-aim"] #evadeStick{position:relative;border-color:#b9fa42;background:radial-gradient(circle,#263f29 49%,#182d24 51%);box-shadow:0 0 16px #b9fa4280}
+.stage .shared-defense[data-defense-phase="return-aim"] .aim-compass{display:block}
+.stage .shared-defense[data-defense-phase="return-aim"] .evade-knob{background:#caff65!important}
+.stage .shared-defense[data-defense-phase="return-aim"] #evadeStatus{color:#caff65}
+.stage .shared-defense[data-defense-phase="return-aim"] .defense-cost{visibility:hidden}
+/* Spatial response bands: red direct contact, amber inner glancing contact,
+   green forgiving outer glancing rim. The aim marker follows and then locks. */
+.tracking-rim{position:absolute;z-index:5;transform:translate(-50%,-50%);pointer-events:none;border:1.5px solid #b9fa42ae;border-radius:50%;
+ background:radial-gradient(ellipse,#f75a5433 0 var(--direct-pct,29%),#f75a54a0 var(--direct-pct,29%) calc(var(--direct-pct,29%) + 2%),#ffbd4f20 calc(var(--direct-pct,29%) + 2%) var(--mid-pct,65%),#ffbd4f9e var(--mid-pct,65%) calc(var(--mid-pct,65%) + 2%),#b9fa4226 calc(var(--mid-pct,65%) + 2%) 100%);box-shadow:0 0 8px #b9fa4233}
+.tracking-aim{position:absolute;z-index:6;transform:translate(-50%,-50%);width:18px;height:18px;border:2px dashed currentColor;border-radius:50%;color:#f3f8fb;pointer-events:none;box-shadow:0 0 6px currentColor}
+.tracking-aim::after{content:"";position:absolute;inset:5px;border-radius:50%;background:currentColor}
+.tracking-aim[data-tone="red"]{color:#ff746c}.tracking-aim[data-tone="amber"]{color:#ffc56b}.tracking-aim[data-tone="green"]{color:#b9fa42}.tracking-aim[data-tone="clear"]{color:#c2dfff}
+.tracking-aim[data-locked="true"]{border-style:solid}
+.tracking-rim[hidden],.tracking-aim[hidden]{display:none}
+
+/* Attack release uses the same joystick but a separate timing state from volley. */
+.stage .shared-defense[data-defense-phase="aim"] #evadeStick{border-color:#b6c5d1;background:#172230e0;box-shadow:0 2px 10px #0009}
+.stage .shared-defense[data-defense-phase="aim"] #evadeStick::after{content:"";position:absolute;inset:-5px;border-radius:50%;pointer-events:none;padding:4px;background:conic-gradient(#9de747 var(--attack-progress,0%),#44515d 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
+.stage .shared-defense[data-defense-phase="aim"][data-attack-phase="perfect"] #evadeStick::after{background:#b9fa42;filter:drop-shadow(0 0 5px #b9fa42)}
+.stage .shared-defense[data-defense-phase="aim"][data-attack-phase="good"] #evadeStick::after{background:#ffc56b}
+.stage .shared-defense[data-defense-phase="aim"][data-attack-phase="early-late"] #evadeStick::after{background:conic-gradient(#ffa75d var(--attack-progress,0%),#44515d 0)}
+.stage .shared-defense[data-defense-phase="aim"][data-attack-phase="poor"] #evadeStick::after{background:conic-gradient(#e46e67 var(--attack-progress,0%),#44515d 0)}
+.stage .shared-defense[data-defense-phase="aim"][data-attack-phase="perfect"] #evadeStatus{color:#caff65;text-shadow:0 0 6px #8bdf3a}
+.attack-callout{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%) scale(.8);z-index:10;opacity:0;pointer-events:none;white-space:nowrap;font-family:inherit;font-size:clamp(24px,5vw,60px);font-style:italic;font-weight:1000;letter-spacing:-.025em;color:#d5ff79;text-shadow:2px 3px 0 #233215,0 0 16px #82d947;-webkit-text-stroke:1px #18311d}
+.attack-callout.show{animation:jayo-attack-pop .85s both}
+.attack-callout[data-streak="4"]{color:#ffe97c;text-shadow:2px 3px 0 #54321b,0 0 18px #ffad42}
+@keyframes jayo-attack-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.65)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}35%,76%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-55%) scale(1.05)}}
+.attack-streak-badge{display:inline-block;align-self:flex-start;color:#caff65;background:#243a26d9;padding:2px 5px;border-radius:4px;font-size:9px;font-weight:800;line-height:1.15;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.attack-callout.show{animation:none;opacity:1;transform:translate(-50%,-50%)}}
+.stage .hud .tag .attack-streak-badge{grid-column:1/-1;grid-row:3;justify-self:start}
+.stage .enemy-hud .tag .attack-streak-badge{justify-self:end}
+
+/* An optional reach band sits outside the damage radius; ignoring it preserves a clean dodge. */
+.tracking-rim[data-reach="true"]{background:radial-gradient(ellipse,#f75a5433 0 var(--direct-pct),#f75a54a0 var(--direct-pct) calc(var(--direct-pct) + 2%),#ffbd4f20 calc(var(--direct-pct) + 2%) var(--mid-pct),#ffbd4f9e var(--mid-pct) calc(var(--mid-pct) + 2%),#b9fa4226 calc(var(--mid-pct) + 2%) calc(var(--hit-pct) - 1%),#b9fa42b0 calc(var(--hit-pct) - 1%) var(--hit-pct),#46e7bd24 var(--hit-pct) 100%);border:1.5px dashed #58efbe;box-shadow:0 0 8px #46e7bd44}
+.tracking-aim[data-tone="reach"]{color:#58efbe}

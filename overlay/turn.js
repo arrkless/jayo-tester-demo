@@ -271,7 +271,7 @@ const TurnEngine=(()=>{
  // Shared continuous-contact engine. Normalized arena units; fixed ticks are
  // used by both the browser and Monte Carlo tests. No independent passive defense roll.
  const trackingTuning={ownerSkillBlend:.79,ticks:20,lockFraction:.52,contactFraction:.80,directRadius:0.12,outerRadius:0.41,
-  baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,returnSpeed:.93,minReturnFlight:700,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
+  baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,returnSpeed:.93,minReturnFlight:700,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,soccerInterceptReach:.065,soccerReturnWindowScale:1.15,lateCaptureEnabled:true,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
   firstWindow:185,duelWindowAdjustment:-20,eliminationWindowAdjustment:25,rotationWindowAdjustment:-25,blockWindow:1.5,windowScale:.96,trackingAttempt:.68,travelCostThreshold:.10,returnMinWindow:85,
   duelBlockWindow:2.6,duelMobilityScale:0.38,eliminationMobilityScale:1.80,rotationMobilityScale:0.6,teamReactionBonus:.03,reactionBase:.40,reactionSkill:.05,reactionJitter:.25,directionBlend:.55,dodgeControl:.40,spreadHit:.075,spreadMiss:.62,moveEnergyCost:1};
  const trackingLane=(r=Math.random)=>r()*Math.PI*2;
@@ -283,7 +283,8 @@ const TurnEngine=(()=>{
   const modeAdjust=a.battleSize===1?trackingTuning.duelWindowAdjustment:a.battleRules==='elimination'?trackingTuning.eliminationWindowAdjustment:trackingTuning.rotationWindowAdjustment;
   const legacyWindow=(trackingTuning.firstWindow+modeAdjust+(trackingTuning.blockWindow+(a.battleSize===1?trackingTuning.duelBlockWindow:0))*(a.block-75)+(isKeeper(a)?12:0))*(1+physical)*(chase?1.05:1)*Math.pow(trackingTuning.windowScale,depth)+(depth?trackingTuning.returnWindowBoost:0);
   const outer=depth?legacyWindow:(trackingTuning.initialDeflectBase+modeAdjust+trackingTuning.initialDeflectBlockSlope*(a.block-75)+(isKeeper(a)?12:0))*(1+physical)*(chase?1.05:1);
-  const rawWindowMs=Math.round(clamp(outer,trackingTuning.returnMinWindow,depth?320:380));
+  const fieldSoccer=a.sport==='soccer'&&!isKeeper(a);
+  const rawWindowMs=Math.round(clamp(outer*(depth&&fieldSoccer?trackingTuning.soccerReturnWindowScale:1),trackingTuning.returnMinWindow,depth?320:380));
   // A contact cue must always precede the start of the timing window.
   const windowMs=Math.min(rawWindowMs,Math.floor(2*(flightMs*(1-trackingTuning.contactFraction)-10)));
   // Block controls the generous amber deflection window. Volley determines
@@ -301,7 +302,8 @@ const TurnEngine=(()=>{
   const speed=clamp((trackingTuning.moveSpeed+trackingTuning.agilitySpeed*(a.agility-75)*(a.battleSize===1?trackingTuning.duelMobilityScale:a.battleRules==='elimination'?trackingTuning.eliminationMobilityScale:trackingTuning.rotationMobilityScale))*(1+physical)*(.78+.22*passiveDodgeFactor(receiver.hp)),.42,1.55);
   return {depth,windupMs,flightMs,totalMs,windowMs,volleyWindowMs,greenWindowScale:isKeeper(a)?1:(a.sport==='soccer'?trackingTuning.soccerRallyGreenWindowScale:trackingTuning.rallyGreenWindowScale),pressure,lockMs,contactMs,centerMs,speed,
     trackRate:trackingTuning.baseTrack+trackingTuning.accuracyTrack*clamp((move.acc-65)/35,0,1),
-    directRadius:depth?trackingTuning.returnDirectRadius:trackingTuning.directRadius,outerRadius:depth?trackingTuning.returnOuterRadius:trackingTuning.outerRadius};
+    directRadius:depth?trackingTuning.returnDirectRadius:trackingTuning.directRadius,outerRadius:depth?trackingTuning.returnOuterRadius:trackingTuning.outerRadius,
+    interceptRadius:(depth?trackingTuning.returnOuterRadius:trackingTuning.outerRadius)+(fieldSoccer?trackingTuning.soccerInterceptReach*clamp((a.agility-65)/20,.25,1.25):0)};
  }
  function trackingStart(move,receiver,{depth=0,placement='left',random=Math.random,chase=false}={}){
   const p=trackingProfile(move,receiver,depth,chase),[lx,ly]=laneVector(placement),angle=trackingLane(random);
@@ -316,9 +318,10 @@ const TurnEngine=(()=>{
  function trackingGeometry(p,separation){
   const zone=separation<=p.directRadius?'direct':separation>=p.outerRadius?'miss':'glancing';
   const rimQuality=clamp((separation-p.directRadius)/(p.outerRadius-p.directRadius),0,1);
-  const tone=zone==='direct'?'red':zone==='miss'?'clear':rimQuality<.5?'amber':'green';
+  const intercept=zone==='miss'&&separation<(p.interceptRadius??p.outerRadius);
+  const tone=zone==='direct'?'red':intercept?'reach':zone==='miss'?'clear':rimQuality<.5?'amber':'green';
   const cleanWindowMs=Math.max(40,Math.min(p.windowMs,Math.round(p.volleyWindowMs*(.85+.30*rimQuality)*(p.greenWindowScale??1))));
-  return {zone,rimQuality,tone,cleanWindowMs};
+  return {zone,intercept,rimQuality,tone,cleanWindowMs};
  }
  function classifyTracking(shot){
   const p=shot.profile,separation=Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y);
@@ -326,7 +329,9 @@ const TurnEngine=(()=>{
  const fraction=zone==='direct'?1:zone==='miss'?0:clamp(1-(separation-p.directRadius)/(p.outerRadius-p.directRadius),.15,.85);
   const movementCost=shot.travel>=trackingTuning.travelCostThreshold&&shot.receiver.energy>=trackingTuning.moveEnergyCost?trackingTuning.moveEnergyCost:0;
   const hitBalls=sixVolley(shot.move)?zone==='direct'?6:zone==='miss'?0:Math.max(1,Math.min(5,Math.round(fraction*6))):null;
-  shot.contact={...geometry,separation,movementCost,fraction:hitBalls===null?fraction:hitBalls/6,hitBalls,canVolley:zone==='glancing'&&shot.receiver.energy-movementCost>=trackingVolleyCost(shot)};
+  shot.contact={...geometry,separation,movementCost,fraction:hitBalls===null?fraction:hitBalls/6,hitBalls,canVolley:(zone==='glancing'||geometry.intercept)&&shot.receiver.energy-movementCost>=trackingVolleyCost(shot)};
+  if(shot.initialCanVolley===undefined)shot.initialCanVolley=shot.contact.canVolley;
+  shot.everCanVolley=!!(shot.everCanVolley||shot.contact.canVolley);
   return shot.contact;
  }
  function trackingCommit(shot){if(!shot.contact?.canVolley||shot.t>shot.profile.centerMs+shot.profile.windowMs/2)return false;shot.committed=true;return true;}
@@ -359,15 +364,20 @@ const TurnEngine=(()=>{
  }
  function trackingResolve(shot,errorMs=null){
   if(!shot.contact)throw Error('Contact not classified');
-  const {zone,separation,movementCost,fraction,canVolley,hitBalls}=shot.contact;
+  const {zone:originalZone,intercept,separation,movementCost,fraction:originalFraction,canVolley,hitBalls:originalHits}=shot.contact;
   const attempted=canVolley&&(shot.committed||Number.isFinite(errorMs)),clean=attempted&&Number.isFinite(errorMs)&&Math.abs(errorMs)<=(shot.contact.cleanWindowMs??shot.profile.volleyWindowMs)/2;
   const deflected=attempted&&!clean&&Number.isFinite(errorMs)&&Math.abs(errorMs)<=shot.profile.windowMs/2;
   const caught=clean&&isKeeper(shot.receiver.athlete),returned=clean&&!caught;
+  // Reaching beyond the hit radius is voluntary: an uncommitted dodge is still a miss.
+  // A failed reach still costs energy but cannot conjure damage beyond the hit radius.
+  // Normal glancing contacts retain the existing commitment damage risk.
+  const interceptAttempt=intercept&&attempted,zone=interceptAttempt&&(clean||deflected)?'glancing':originalZone;
+  const fraction=originalFraction,hitBalls=originalHits;
   const risk=attempted&&!clean&&!deflected?1+trackingTuning.commitRisk*clamp((90-shot.receiver.athlete.block)/35,0,1):1;
   const residual=clamp(trackingTuning.deflectResidual+trackingTuning.blockResidualSlope*(75-shot.receiver.athlete.block),.12,.45);
   const remainingHits=hitBalls===null?null:clean?0:deflected?Math.max(0,Math.round(hitBalls*residual)):Math.min(6,Math.round(hitBalls*risk));
   const damage=clean?0:shot.move.damage*(remainingHits===null?Math.min(1,fraction*(deflected?residual:risk)):remainingHits/6);
-  return {zone,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
+  return {zone,originalZone,intercept,interceptAttempt,initialCanVolley:shot.initialCanVolley,everCanVolley:shot.everCanVolley,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
    counterCost:attempted?(deflected&&trackingTuning.firstDeflectCost>=0?Math.min(trackingVolleyCost(shot),trackingTuning.firstDeflectCost):trackingVolleyCost(shot)):0,returned,caught,deflected,hitBalls:remainingHits,
    damage,moved:movementCost>0,accurate:shot.accurate};
  }
@@ -388,9 +398,11 @@ const TurnEngine=(()=>{
  function trackingSimulate(shot,random=Math.random,skill=null,enabled=true){
   const policy=trackingPolicy(shot,random,skill),p=shot.profile;
   for(let i=1;i<=trackingTuning.ticks;i++)trackingStep(shot,enabled?policy.input(p.contactMs*(i-1)/trackingTuning.ticks):{x:0,y:0},p.contactMs*i/trackingTuning.ticks);
-  const timing=enabled&&shot.contact.canVolley?policy.timing():null;
+  let offered=shot.contact.canVolley,timing=enabled&&offered?policy.timing():null;
   if(Number.isFinite(timing)){trackingCommit(shot);}
-  else if(enabled){for(let i=1;i<=5;i++){const t=p.contactMs+(p.centerMs-p.contactMs)*i/5;trackingLateStep(shot,policy.input(t),t);}}
+  else if(enabled){for(let i=1;i<=5;i++){const t=p.contactMs+(p.centerMs-p.contactMs)*i/5;trackingLateStep(shot,policy.input(t),t);
+    if(trackingTuning.lateCaptureEnabled&&!offered&&shot.contact.canVolley){offered=true;const attempt=policy.timing();if(Number.isFinite(attempt)&&p.centerMs+attempt>=t){timing=attempt;trackingCommit(shot);break;}}
+  }}
   return trackingResolve(shot,timing);
  }
  // Timed attack release is separate from volley timing. It is applied once

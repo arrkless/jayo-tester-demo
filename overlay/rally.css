@@ -137,3 +137,6 @@
 .tracking-lock-state{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);font-size:9px;font-weight:900;letter-spacing:.045em;white-space:nowrap;line-height:1;padding:3px 5px;border-radius:3px;background:#091722e8;color:#a4fff1;border:1px solid #67e7df80;pointer-events:none;text-shadow:0 1px #00171a}
 .tracking-aim[data-locked="true"] .tracking-lock-state{color:#f1fff7;border-color:#c5ffe0;background:#102719f2}
 @media(max-width:760px){.tracking-aim{width:27px;height:27px}.tracking-aim::after{inset:8px}.tracking-lock-state{font-size:8px}}
+
+/* Injury penalties are match-local, shown inline to preserve arena space. */
+.hud-statline .injured-stat{color:#ffb675;font-weight:800;white-space:nowrap}.injured-stat small{font-size:.82em;color:#ff977b;margin-left:1px;font-weight:750}

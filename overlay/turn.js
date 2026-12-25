@@ -26,6 +26,32 @@ const TurnEngine=(()=>{
   return {sportBase,positionBase,individualDelta,effective};
  }
  function profileAthlete(a){return {...a,...athleteArchetype(a).effective};}
+ // Match-local injury effects. Damage accumulates by actual hit location, and
+ // never mutates the permanent roster/collectible or other athletes in a snapshot.
+ const injuryTuning={legPerHP:.30,armPerHP:.30,maxLeg:12,maxArm:12};
+ const injuryRegions=['body','arm','head','leg'];
+ function impactRegion(shot,contact){
+  if(!shot||!contact||!(contact.damage>0)||contact.returned||contact.caught||contact.zone==='miss')return null;
+  const {aimX,aimY,x,y,profile}=shot;
+  if(![aimX,aimY,x,y].every(Number.isFinite)||!profile)return 'body';
+  const dx=aimX-x,dy=aimY-y,core=Math.max(profile.directRadius??.12,(profile.outerRadius??.41)*.24);
+  if(Math.hypot(dx,dy)<=core)return 'body';
+  return Math.abs(dy)*.75>=Math.abs(dx)*.72?(dy<0?'head':'leg'):'arm';
+ }
+ function injuryPenalties(f){
+  const d=f.injuryDamage||{};
+  return {agility:Math.min(injuryTuning.maxLeg,(d.leg||0)*injuryTuning.legPerHP),volley:Math.min(injuryTuning.maxArm,(d.arm||0)*injuryTuning.armPerHP)};
+ }
+ function applyInjury(f,region,damage){
+  if(!injuryRegions.includes(region)||!(damage>0))return;
+  f.injury=region; // latest impact governs the pose; previous stat penalties persist
+  f.injuryDamage={...f.injuryDamage,[region]:(f.injuryDamage?.[region]||0)+damage};
+  if(region!=='leg'&&region!=='arm')return;
+  const base=f.injuryBase??{agility:f.athlete.agility,volley:f.athlete.volley??volleyPrior(f.athlete)};
+  f.injuryBase=base;
+  const p=injuryPenalties(f);
+  if(p.agility>0||p.volley>0)f.athlete={...f.athlete,agility:clamp(base.agility-p.agility,0,100),volley:clamp(base.volley-p.volley,0,100)};
+ }
  const roles=['Forward','Midfielder','Defender','Goalkeeper','Batter','Bowler','All-rounder','Wicketkeeper'];
  const defModes=[[1,0,2],[1,0,2],[1,2,0],[1,0,2],[1,0,2],[2,0,1],[1,0,2],[1,0,2]];
  const evadeMoves=new Set(['Step Over','Pivot','Recovery Run','Backfoot Dodge','Misdirection','Quick Retreat']);
@@ -377,7 +403,7 @@ const TurnEngine=(()=>{
   const residual=clamp(trackingTuning.deflectResidual+trackingTuning.blockResidualSlope*(75-shot.receiver.athlete.block),.12,.45);
   const remainingHits=hitBalls===null?null:clean?0:deflected?Math.max(0,Math.round(hitBalls*residual)):Math.min(6,Math.round(hitBalls*risk));
   const damage=clean?0:shot.move.damage*(remainingHits===null?Math.min(1,fraction*(deflected?residual:risk)):remainingHits/6);
-  return {zone,originalZone,intercept,interceptAttempt,initialCanVolley:shot.initialCanVolley,everCanVolley:shot.everCanVolley,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
+  return {injuryRegion:impactRegion(shot,{damage,zone,returned,caught}),zone,originalZone,intercept,interceptAttempt,initialCanVolley:shot.initialCanVolley,everCanVolley:shot.everCanVolley,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
    counterCost:attempted?(deflected&&trackingTuning.firstDeflectCost>=0?Math.min(trackingVolleyCost(shot),trackingTuning.firstDeflectCost):trackingVolleyCost(shot)):0,returned,caught,deflected,hitBalls:remainingHits,
    damage,moved:movementCost>0,accurate:shot.accurate};
  }
@@ -478,9 +504,11 @@ const TurnEngine=(()=>{
  function apply(actor,target,move,result){
   if(move.kind==='recover'){actor.energy=clamp(actor.energy+recoverGain(actor),0,8);actor.guard=null;return;}
   if(!result.tracking)throw Error('Missing tracking exchange');
-  const e=result.tracking,first=e.history[0];
+  const e=result.tracking,first=e.history[0],last=e.history.at(-1);
   if(e.release)actor.attackStreak=e.release.streak;
   actor.energy=e.energy.actor;target.energy=e.energy.target;actor.guard=null;target.guard=null;
+  if(last?.receiver==='target')applyInjury(target,last.injuryRegion,Math.min(target.hp,result.damage));
+  if(last?.receiver==='actor')applyInjury(actor,last.injuryRegion,Math.min(actor.hp,result.counterDamage));
   target.hp=Math.max(0,target.hp-result.damage);actor.hp=Math.max(0,actor.hp-result.counterDamage);
   // A successful full dodge or volley denies offensive charge without passive defense.
   const denied=first.returned||first.caught||(first.zone==='miss'&&first.moved);
@@ -571,5 +599,5 @@ const TurnEngine=(()=>{
   }
   return {kind:'move',move:chooseAI(actor,opponent,random)};
  }
- return {recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,trackingVolleyCost,trackingProfile,trackingGeometry,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+ return {injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,trackingVolleyCost,trackingProfile,trackingGeometry,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
 })();

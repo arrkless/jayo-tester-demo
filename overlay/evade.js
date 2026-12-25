@@ -1,0 +1,79 @@
+'use strict';
+// One bounded movement window per incoming attack. No movement outside that window.
+window.JAYOEvade=(()=>{
+ const control=document.getElementById('evadeControl'),stick=document.getElementById('evadeStick'),label=document.getElementById('evadeStatus'),fighter=document.getElementById('pFighter'),stage=document.getElementById('stage');
+ let aiming=null,active=null,offset={x:0,y:0},vector={x:0,y:0},pointer=null,origin=null,dragging=false,keys=new Set(),raf=0,resolveWindow=null,tapAt=null,tapEligible=false,attackRaf=0;
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function position(x,y){offset={x,y};fighter.style.setProperty('--evade-x',x+'px');fighter.style.setProperty('--evade-y',y+'px');}
+ function input(x,y){const len=Math.hypot(x,y)||1;vector={x:x/Math.max(1,len),y:y/Math.max(1,len)};if(active&&!active.tracking&&!active.engaged&&Math.hypot(vector.x,vector.y)>.2){active.engaged=true;position(offset.x+vector.x*active.radius*.16,offset.y+vector.y*active.radius*.12);}if(aiming){const lane=aimLane(vector);if(aiming.returnAim)label.textContent=lane?"RELEASE · "+lane.toUpperCase():"SWIPE TO RETURN";else if(aiming.chargeStart!==null)attackFeedback(performance.now());else label.textContent="DRAG & HOLD";control.dataset.aimLane=lane||"";}const travel=Math.min(19,stick.clientWidth*.27);stick.style.setProperty('--knob-x',vector.x*travel+'px');stick.style.setProperty('--knob-y',vector.y*travel+'px');}
+ function aimLane(v){if(Math.hypot(v.x,v.y)<.24)return null;return Math.abs(v.x)>=Math.abs(v.y)?(v.x>0?'right':'left'):(v.y>0?'backward':'forward');}
+ function clearCharge(){cancelAnimationFrame(attackRaf);attackRaf=0;control.dataset.attackPhase='';control.style.setProperty('--attack-progress','0%');if(aiming&&!aiming.returnAim){aiming.chargeStart=null;window.JAYOTimingHUD?.attackReady(TurnEngine.attackTimingProfile(aiming.athlete));}else window.JAYOTimingHUD?.clear('attack');}
+ function attackFeedback(now){
+  if(!aiming||aiming.returnAim||aiming.chargeStart===null)return;
+  const t=TurnEngine.attackTimingTuning,error=now-aiming.chargeStart-t.centerMs,result=TurnEngine.attackTiming(error,0,aiming.athlete);
+  control.style.setProperty('--attack-progress',clamp((now-aiming.chargeStart)/t.centerMs,0,1)*100+'%');
+  control.dataset.attackPhase=result.quality;
+  window.JAYOTimingHUD?.attackFrame(now,aiming.chargeStart,TurnEngine.attackTimingProfile(aiming.athlete),result.quality,error);
+  label.textContent=result.quality==='perfect'?'RELEASE NOW!':result.quality==='good'?(error<0?'GOOD · HOLD':'GOOD · RELEASE'):error<0?'HOLD FOR GREEN':'LATE · RELEASE';
+ }
+ function startCharge(){
+  if(!aiming||aiming.returnAim||aiming.chargeStart!==null)return;
+  const action=aiming;action.chargeStart=performance.now();
+  function tick(now){if(aiming!==action||action.chargeStart===null)return;attackFeedback(now);attackRaf=requestAnimationFrame(tick);}tick(action.chargeStart);
+ }
+ function endAim(lane=null,errorMs=null){if(!aiming)return;const action=aiming;aiming=null;stop();control.dataset.aimLane='';window.JAYOTimingHUD?.clear('return');if(lane&&!action.returnAim&&Number.isFinite(errorMs))window.JAYOTimingHUD?.attackResult(errorMs,TurnEngine.attackTimingProfile(action.athlete),TurnEngine.attackTiming(errorMs,0,action.athlete).quality);if(lane)action.fire(lane,errorMs);else action.cancel?.();}
+ function aim(fire,cancel,athlete=null){reset();aiming={fire,cancel,athlete,chargeStart:null};control.dataset.defensePhase='aim';control.dataset.ready='true';control.dataset.aimLane='';stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Attack: drag toward a lane, hold until green and release; hold an arrow key to aim and release to shoot');label.textContent='DRAG & HOLD';window.JAYOTimingHUD?.attackReady(TurnEngine.attackTimingProfile(athlete));}
+ function aimReturn(timeoutMs=900,fallback='forward'){
+  reset();
+  return new Promise(resolve=>{
+   let timer,settled=false;
+   const complete=lane=>{if(settled)return;settled=true;clearTimeout(timer);resolve(lane);};
+   const action={returnAim:true,fire:complete,cancel:()=>complete(fallback),onReset:()=>complete(null)};
+   aiming=action;control.dataset.defensePhase='return-aim';control.dataset.ready='true';control.dataset.aimLane='';
+   stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Captured volley: swipe in a direction and release to return, or use arrow keys');
+   label.textContent='SWIPE TO RETURN';window.JAYOTimingHUD?.returnReady();
+   timer=setTimeout(()=>{if(aiming===action)endAim(fallback);},timeoutMs);
+  });
+ }
+ function keyVector(){input(Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a')),Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w')));}
+ function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<7)return;dragging=true;input(dx/(r.width*.34),dy/(r.height*.34));}
+ stick.addEventListener('pointerdown',e=>{if((!active&&!aiming)||pointer!==null)return;e.preventDefault();pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);});
+ stick.addEventListener('pointermove',e=>{if((active||aiming)&&e.pointerId===pointer){e.preventDefault();point(e);}});
+ function release(e){
+  if(e.pointerId!==pointer)return;
+  const valid=e.type!=='pointercancel'&&e.type!=='lostpointercapture';
+  if(valid&&origin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>=7&&!dragging)point(e);
+  const lane=aiming&&dragging?aimLane(vector):null;
+  const error=aiming&&!aiming.returnAim&&aiming.chargeStart!==null?performance.now()-aiming.chargeStart-TurnEngine.attackTimingTuning.centerMs:null;
+  const capture=valid&&active?.tracking&&tapEligible&&!dragging&&tapAt!==null&&performance.now()-tapAt<=220;
+  pointer=null;origin=null;dragging=false;tapAt=null;tapEligible=false;input(0,0);
+  if(aiming&&lane&&valid)endAim(lane,error);else if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}else if(capture)window.JAYOCounter?.captureTap(performance.now());
+ }
+ stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);stick.addEventListener('lostpointercapture',release);
+ window.addEventListener('keydown',e=>{if(aiming&&e.key==='Escape'){e.preventDefault();endAim();return;}if((!active&&!aiming)||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d'].includes(e.key)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();keys.add(e.key);if(aiming&&!aiming.returnAim)startCharge();keyVector();});
+ window.addEventListener('keyup',e=>{if(keys.has(e.key)){const lane=aiming?aimLane(vector):null,error=aiming&&!aiming.returnAim&&aiming.chargeStart!==null?performance.now()-aiming.chargeStart-TurnEngine.attackTimingTuning.centerMs:null;keys.delete(e.key);keyVector();if(aiming&&lane&&!keys.size)endAim(lane,error);else if(aiming&&!aiming.returnAim&&!keys.size){clearCharge();label.textContent='DRAG & HOLD';}}});
+ window.addEventListener('blur',()=>{keys.clear();pointer=null;origin=null;dragging=false;input(0,0);if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}});
+ function stop(status='MOVE'){clearCharge();cancelAnimationFrame(raf);active=null;pointer=null;tapAt=null;tapEligible=false;keys.clear();input(0,0);control.dataset.defensePhase='idle';control.dataset.ready='false';stick.setAttribute('aria-disabled','true');label.textContent=status;control.style.setProperty('--evade-time','0%');}
+ function reset(){const prior=aiming;aiming=null;prior?.onReset?.();control.dataset.aimLane='';stop();window.JAYOTimingHUD?.clear('return');if(resolveWindow){const r=resolveWindow;resolveWindow=null;r({distance:0,x:0,y:0,nx:0,ny:0});}position(0,0);}
+ function begin(f,move,ms){
+  reset();
+  if(f.guard||f.energy<TurnEngine.activeEvadeCost){label.textContent=f.guard?'GUARD READY':'NEED 1 ENERGY';return new Promise(r=>setTimeout(()=>r({distance:0,x:0,y:0,nx:0,ny:0}),ms));}
+  const bounds=stage.getBoundingClientRect(),radius=Math.min(88,bounds.width*.20,bounds.height*.23);
+  const start=performance.now(),speed=radius*1.22*TurnEngine.activeMobility(f)/(ms/1000),max=radius*1.22,limit=max*TurnEngine.evadeEnergyLimit(f.energy,f);
+  active={radius:radius*Math.min(1,TurnEngine.activeMobility(f)),engaged:false};control.dataset.defensePhase='evade';control.dataset.ready='true';stick.setAttribute('aria-disabled','false');label.textContent='EVADE 360° · TARGET '+Math.round(TurnEngine.activeClearance(move)*100)+'%';
+  let last=start;
+  return new Promise(resolve=>{resolveWindow=resolve;
+   function tick(now){if(!active)return;const dt=Math.min(.05,(now-last)/1000);last=now;let x=offset.x+vector.x*speed*dt,y=offset.y+vector.y*speed*dt*.75;const len=Math.hypot(x,y/.75);if(len>limit){x*=limit/len;y*=limit/len;}position(x,y);
+    const distance=Math.hypot(x,y/.75)/max;if(active.engaged)label.textContent=Math.round(distance*100)+' / '+Math.round(TurnEngine.activeClearance(move)*100)+'% · ⚡'+TurnEngine.evadeEnergyCost(distance,f);control.style.setProperty('--evade-time',clamp(1-(now-start)/ms,0,1)*100+'%');
+    if(now-start>=ms){stop('DRAG · TAP');resolveWindow=null;resolve({distance,x,y,nx:x/max,ny:y/.75/max});return;}raf=requestAnimationFrame(tick);
+   }raf=requestAnimationFrame(tick);
+  });
+ }
+ function recover(){stop();fighter.classList.add('evade-recover');position(0,0);setTimeout(()=>fighter.classList.remove('evade-recover'),280);}
+ function trackingBegin(){reset();active={tracking:true};control.dataset.defensePhase='evade';control.dataset.ready='true';stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Move in any direction to evade the tracking shot');label.textContent='MOVE · TRACKING';}
+ function trackingVector(){return {...vector};}
+ function trackingStatus(locked){label.textContent=locked?'MOVE · DODGE':'MOVE · TRACKING';}
+ function trackingEnd(){stop('CONTACT');}
+ function returnShift(movement){const bounds=stage.getBoundingClientRect(),radius=Math.min(88,bounds.width*.20,bounds.height*.23)*1.22;position((movement?.nx||0)*radius,(movement?.ny||0)*radius*.75);setTimeout(recover,240);}
+ return {begin,reset,recover,aim,aimReturn,returnShift,trackingBegin,trackingVector,trackingStatus,trackingEnd};
+})();

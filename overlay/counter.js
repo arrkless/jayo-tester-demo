@@ -1,0 +1,62 @@
+'use strict';
+// The movement stick stays live during a tracking shot. A stationary tap
+// commits to the current timing window; a drag is always movement, never capture.
+window.JAYOCounter=(()=>{
+ const control=document.getElementById('evadeControl'),button=document.getElementById('evadeStick'),label=document.getElementById('evadeStatus');
+ let windowState=null;
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function reset(){
+  windowState=null;
+  if(control.dataset.defensePhase==='counter'){control.dataset.defensePhase='idle';control.dataset.ready='false';button.setAttribute('aria-disabled','true');label.textContent='MOVE';}
+  control.dataset.volley='idle';control.dataset.phase='';control.dataset.result='';control.style.setProperty('--counter-progress','0%');window.JAYOTimingHUD?.clear('rally');
+ }
+ function setKeeper(keeper){
+  control.dataset.keeper=String(keeper);button.querySelector(".counter-symbol").textContent=keeper?"🧤":"↶";
+  button.setAttribute("aria-label",keeper?"Move, or tap on green to catch":"Drag to move; tap on green to capture and swipe to return");
+ }
+ function begin(start,duration,width,keeper=false){
+  reset();setKeeper(keeper);windowState={start,ringStart:start,center:start+duration*.58,width,keeper,attempt:null,available:true};
+  control.dataset.defensePhase='counter';control.dataset.ready='true';button.setAttribute('aria-disabled','false');label.textContent=keeper?'WAIT TO CATCH':'WAIT TO COUNTER';window.JAYOTimingHUD?.volleyFrame(windowState,start,'charging',label.textContent);
+ }
+ function beginVolley(start,centerMs,width,keeper=false,cleanWidth=width,onCommit=null){
+  reset();setKeeper(keeper);
+  windowState={start,ringStart:performance.now(),center:start+centerMs,width,cleanWidth:Math.min(width,cleanWidth),keeper,volley:true,attempt:null,available:true,onCommit};
+  control.dataset.volley='active';control.dataset.phase='charging';button.setAttribute('aria-disabled','false');label.textContent=keeper?'TAP GREEN TO CATCH':'TAP GREEN TO CAPTURE';window.JAYOTimingHUD?.volleyFrame(windowState,performance.now(),'charging',label.textContent);
+ }
+ function canTap(){return !!(windowState?.volley&&windowState.available&&windowState.attempt===null);}
+ function setOpportunity(available,cleanWidth){
+  const s=windowState;if(!s?.volley||s.attempt!==null)return;
+  s.available=!!available;if(Number.isFinite(cleanWidth))s.cleanWidth=Math.min(s.width,cleanWidth);
+  control.dataset.volley=s.available?'active':'idle';if(!s.available){control.dataset.phase='';label.textContent='MOVE · DODGE';}
+ }
+ function press(now){
+  const s=windowState;if(!s||s.attempt!==null||!s.available)return false;
+  if(s.onCommit&&s.onCommit()===false)return false;
+  s.attempt=now-s.center;const clean=Math.abs(s.attempt)<=(s.cleanWidth??s.width)/2,amber=s.volley&&Math.abs(s.attempt)<=s.width/2;
+  control.dataset.phase='pressed';control.dataset.result=clean?'clean':amber?'deflect':'miss';
+  if(s.volley)control.dataset.volley='active';
+  button.setAttribute('aria-disabled','true');
+  label.textContent=clean?(s.volley?(s.keeper?'CAUGHT':'CAPTURED · SWIPE NEXT'):'PERFECT TIMING'):amber?'DEFLECTED':!s.volley&&s.keeper&&Math.abs(s.attempt)<=s.width*.85?'GLANCING SAVE':s.attempt<0?'TOO EARLY':'TOO LATE';
+  window.JAYOTimingHUD?.volleyFrame(s,now,clean?'clean':amber?'deflect':'miss',label.textContent,true);
+  return true;
+ }
+ function captureTap(now=performance.now()){return canTap()&&press(now);}
+ // Pointer gestures in tracking are classified by JAYOEvade; this listener is
+ // retained only for the legacy counter preview. Accessibility activation and
+ // C key are single-click equivalents of a short stationary tap.
+ button.addEventListener('pointerdown',e=>{if(windowState&&!windowState.volley){e.preventDefault();press(performance.now());}});
+ button.addEventListener('click',e=>{if(e.detail===0&&windowState)press(performance.now());});
+ window.addEventListener('keydown',e=>{if(windowState&&e.key.toLowerCase()==='c'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();press(performance.now());}});
+ function update(now){
+  const s=windowState;if(!s||s.attempt!==null)return;
+  if(!s.available){window.JAYOTimingHUD?.volleyFrame(s,now,'incoming','MOVE · DODGE');return;}
+  const dist=now-s.center,progress=clamp((now-s.ringStart)/Math.max(1,s.center-s.ringStart),0,1);
+  control.style.setProperty('--counter-progress',progress*100+'%');
+  const perfect=Math.abs(dist)<=(s.cleanWidth??s.width)/2,near=s.volley?Math.abs(dist)<=s.width/2:s.keeper&&Math.abs(dist)<=s.width*.85;
+  control.dataset.phase=perfect?'perfect':near?'near':dist>0?'late':'charging';
+  label.textContent=perfect?(s.volley?(s.keeper?'TAP TO CATCH':'TAP TO CAPTURE'):'TAP NOW!'):near?(s.volley?'TAP TO DEFLECT':'GLANCING SAVE'):dist>0?'TOO LATE':s.volley?'DODGE · WAIT FOR GREEN':s.keeper?'WAIT TO CATCH':'WAIT TO COUNTER';
+  window.JAYOTimingHUD?.volleyFrame(s,now,control.dataset.phase,label.textContent);
+ }
+ function end(){const attempt=windowState?.attempt??null;reset();return attempt;}
+ return {begin,beginVolley,canTap,captureTap,setOpportunity,update,end,reset,setKeeper};
+})();

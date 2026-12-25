@@ -30,7 +30,7 @@ const TurnEngine=(()=>{
  const defModes=[[1,0,2],[1,0,2],[1,2,0],[1,0,2],[1,0,2],[2,0,1],[1,0,2],[1,0,2]];
  const evadeMoves=new Set(['Step Over','Pivot','Recovery Run','Backfoot Dodge','Misdirection','Quick Retreat']);
  // A successful block preserves partial damage; a successful dodge avoids it entirely.
- const tuning={soccerDodge:8,cricketDodge:3,cricketBlock:21,cricketBlockDuel:-4,cricketBlockElimination:1,cricketBlockRotation:-1,soccerBlock:5,cricketBlockMit:47,soccerBlockMit:28,activeDodgeBase:57,activeCricketBlockBonus:8,finisherAcc:8,chaseBlockChance:5,chaseBlockMit:5,ultimateDamage:46,ultimateAcc:84,attackMomentum:15,dodgeMomentum:23,blockMomentum:19,activeDefenseEnergy:1,activeSuccessEnergy:1,activeMomentumDrain:10,defenseRecoveryAttacks:2,lowFootballDodgeComp:1.5,highFootballDodgeComp:1.2,initiativeSlope:.65,initiativeMin:35,initiativeMax:65,switchCooldown:2,eliminationMobilitySlope:.25};
+ const tuning={recoverEnergy:5,soccerDodge:8,cricketDodge:3,cricketBlock:21,cricketBlockDuel:-4,cricketBlockElimination:1,cricketBlockRotation:-1,soccerBlock:5,cricketBlockMit:47,soccerBlockMit:28,activeDodgeBase:57,activeCricketBlockBonus:8,finisherAcc:8,chaseBlockChance:5,chaseBlockMit:5,ultimateDamage:46,ultimateAcc:84,attackMomentum:15,dodgeMomentum:23,blockMomentum:19,activeDefenseEnergy:1,activeSuccessEnergy:1,activeMomentumDrain:10,defenseRecoveryAttacks:2,lowFootballDodgeComp:1.5,highFootballDodgeComp:1.2,initiativeSlope:.65,initiativeMin:35,initiativeMax:65,switchCooldown:2,eliminationMobilitySlope:.25};
  const ratingAnchors=[[6,.85,-5,-5],[7,.92,-3,-3],[8,1,0,0],[9,1.12,4,4],[9.5,1.20,6,6],[10,1.30,8,8]];
  function ratingProfile(r){r=clamp(Number.isFinite(+r)?+r:8,6,10);const hi=ratingAnchors.findIndex(a=>a[0]>=r),b=ratingAnchors[hi],a=ratingAnchors[Math.max(0,hi-1)],t=a[0]===b[0]?0:(r-a[0])/(b[0]-a[0]);const lerp=i=>a[i]+t*(b[i]-a[i]);return {damage:lerp(1),accuracy:lerp(2),defense:lerp(3)};}
  const footballDodgeComp=a=>a.sport==='soccer'?(tuning.lowFootballDodgeComp*clamp((8-a.rating)/2,0,1)+tuning.highFootballDodgeComp*clamp((a.rating-8)/2,0,1)):0;
@@ -109,6 +109,7 @@ const TurnEngine=(()=>{
   return {...m,depth:profile.depth,rangePower:profile.power,rangeAccuracy:profile.accuracy,flightFactor:profile.flightFactor,damage:m.damage*profile.power,acc:profile.power===0?0:clamp(m.acc+profile.accuracy,0,99)};
  }
  function ultimateMove(a){const cricket=a.sport==='cricket',h=a.id==='men-soccer-erling-haaland',k=a.id==='men-cricket-virat-kohli';return rangeMove(a,{name:h?'Thunder Volley':k?"King’s Six":cricket?'Power Drive':'Power Finish',type:'Attack',kind:'attack',ultimate:true,damage:tuning.ultimateDamage*ratingProfile(a.rating).damage*damageScale(a.battleSize),acc:clamp(tuning.ultimateAcc+ratingProfile(a.rating).accuracy+athleteAccuracy(a),0,99),cost:3,mit:0,tag:'power',strong:[]});}
+ const recoverGain=f=>Math.max(0,Math.min(tuning.recoverEnergy,8-f.energy));
  const recoverMove=()=>({name:'Recover',type:'Utility',kind:'recover',damage:0,acc:100,cost:0,mit:0,tag:'',strong:[]});
  const canUse=(f,m)=>!!f&&f.hp>0&&!f.withdrawn&&!!m&&(m.kind==='recover'?f.energy<8:m.type==='Attack'&&m.rangePower!==0&&m.cost<=f.energy&&(!m.ultimate||momentum(f)>=100));
  function buildMoves(a,moves){
@@ -463,7 +464,7 @@ const TurnEngine=(()=>{
   return trackingExchangeResult(e);
  }
  function apply(actor,target,move,result){
-  if(move.kind==='recover'){actor.energy=clamp(actor.energy+3,0,8);actor.guard=null;return;}
+  if(move.kind==='recover'){actor.energy=clamp(actor.energy+recoverGain(actor),0,8);actor.guard=null;return;}
   if(!result.tracking)throw Error('Missing tracking exchange');
   const e=result.tracking,first=e.history[0];
   if(e.release)actor.attackStreak=e.release.streak;
@@ -558,5 +559,5 @@ const TurnEngine=(()=>{
   }
   return {kind:'move',move:chooseAI(actor,opponent,random)};
  }
- return {attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,trackingVolleyCost,trackingProfile,trackingGeometry,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+ return {recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,trackingVolleyCost,trackingProfile,trackingGeometry,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
 })();

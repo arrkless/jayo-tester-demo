@@ -1,0 +1,56 @@
+'use strict';
+// Visual-only projection of the same projectile curve used for animation.
+// No RNG, targeting prediction, combat state mutation, or gameplay timing.
+const JAYOTrajectory=(()=>{
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function point(from,to,t,path,stageHeight){
+  t=clamp(t,0,1);const u=1-Math.pow(1-t,1.12),wave=Math.sin(t*Math.PI);
+  let x=from.x+(to.x-from.x)*u,y=from.y+(to.y-from.y)*u;
+  if(path==='HIGH ARC')y-=wave*Math.min(100,stageHeight*.18);
+  if(path==='CURVE')y-=wave*42;
+  if(path==='LOW SKIM')y+=wave*30;
+  return {x,y};
+ }
+ function samples(from,to,progress,path,height,segments=24){
+  const start=clamp(progress,0,1);
+  return Array.from({length:segments+1},(_,i)=>point(from,to,start+(1-start)*i/segments,path,height));
+ }
+ function trace(ctx,points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}
+ function chevron(ctx,point,direction,size){
+  const len=Math.hypot(direction.x,direction.y);if(len<.01)return;
+  const ux=direction.x/len,uy=direction.y/len,nx=-uy,ny=ux;
+  ctx.beginPath();ctx.moveTo(point.x-ux*size+nx*size*.68,point.y-uy*size+ny*size*.68);
+  ctx.lineTo(point.x,point.y);
+  ctx.lineTo(point.x-ux*size-nx*size*.68,point.y-uy*size-ny*size*.68);
+  ctx.stroke();
+ }
+ function draw(canvas,{from,to,progress,path,width,height,locked,manual,dpr=1}){
+  if(!canvas||!width||!height)return;
+  const ctx=canvas.getContext?.('2d');if(!ctx){canvas.hidden=true;return;}
+  const ratio=clamp(dpr||1,1,2),w=Math.round(width*ratio),h=Math.round(height*ratio);
+  if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+  canvas.hidden=false;canvas.dataset.locked=String(locked);
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+  const pts=samples(from,to,progress,path,height);
+  let length=0;for(let i=1;i<pts.length;i++)length+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+  if(length<3)return;
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.globalAlpha=manual?1:.68;
+  const color=locked?'#e5fff5':'#74f6e9';
+  ctx.setLineDash(locked?[]:[7,6]);
+  ctx.strokeStyle='rgba(4,16,28,.88)';ctx.lineWidth=5.3;trace(ctx,pts);
+  ctx.strokeStyle=color;ctx.lineWidth=locked?2.7:2.4;trace(ctx,pts);
+  // Direction chevrons are spaced along the remaining predicted travel, not along
+  // an ideal dodge path. They follow the same curve and vanish near impact.
+  ctx.setLineDash([]);
+  for(const i of length>100?[9,17]:length>34?[13]:[]){
+   const p=pts[i],v={x:pts[i+1].x-pts[i-1].x,y:pts[i+1].y-pts[i-1].y};
+   ctx.strokeStyle='rgba(4,16,28,.95)';ctx.lineWidth=5.1;chevron(ctx,p,v,7.5);
+   ctx.strokeStyle=color;ctx.lineWidth=2.3;chevron(ctx,p,v,7.5);
+  }
+  ctx.restore();
+ }
+ function clear(canvas){if(!canvas)return;canvas.hidden=true;delete canvas.dataset.locked;const ctx=canvas.getContext?.('2d');if(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);}}
+ return {point,samples,draw,clear};
+})();
+if(typeof window!=='undefined')window.JAYOTrajectory=JAYOTrajectory;
+if(typeof module!=='undefined')module.exports=JAYOTrajectory;

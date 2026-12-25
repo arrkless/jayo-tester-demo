@@ -322,7 +322,7 @@ function trackingOffset(side,x,y){const el=$(side==='p'?'#pFighter':'#eFighter')
 function trackingCue(shot,base,radius,enabled,locked=false){
  const rim=$('#trackingRim'),aim=$('#trackingAim');if(!rim||!aim)return;
  rim.hidden=aim.hidden=!enabled||!shot;
- if(rim.hidden)return;
+ if(rim.hidden){window.JAYOTrajectory?.clear($('#trackingTrajectory'));return;}
  const profile=shot.profile,geometry=TurnEngine.trackingGeometry(profile,Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y));
  const reach=profile.interceptRadius??profile.outerRadius,core=100*profile.directRadius/reach,hit=100*profile.outerRadius/reach;
  rim.style.left=(base.x+shot.x*radius)+'px';rim.style.top=(base.y+shot.y*radius*.75)+'px';
@@ -330,6 +330,7 @@ function trackingCue(shot,base,radius,enabled,locked=false){
  rim.style.setProperty('--direct-pct',core+'%');rim.style.setProperty('--mid-pct',((hit+core)/2)+'%');rim.style.setProperty('--hit-pct',hit+'%');rim.dataset.reach=String(reach>profile.outerRadius);
  aim.style.left=(base.x+shot.aimX*radius)+'px';aim.style.top=(base.y+shot.aimY*radius*.75)+'px';
  aim.dataset.tone=geometry.tone;aim.dataset.locked=String(locked);
+ const status=$('#trackingLockState');if(status)status.textContent=locked?'LOCKED':'TRACKING';
 }
 function trackingClear(){trackingCue(null,null,0,false);window.JAYOCounter.reset();window.JAYOEvade.reset();trackingOffset('p',0,0);trackingOffset('e',0,0);}
 function animateTrackingContact(shot,sender,receiver,token,policy){
@@ -378,13 +379,11 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
     TurnEngine.trackingStep(shot,input,(++step)*interval);
    }
    trackingOffset(receiver,shot.x,shot.y);
-   if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(elapsed>=tp.lockMs);
+   if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(shot.t>=tp.lockMs);
    if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;}
    if(ball){
-    const t=clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),u=1-Math.pow(1-t,1.12),aim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
-    let x=from.x+(aim.x-from.x)*u,y=from.y+(aim.y-from.y)*u;
-    if(path==='HIGH ARC')y-=Math.sin(t*Math.PI)*Math.min(100,$('#stage').clientHeight*.18);
-    if(path==='CURVE')y-=Math.sin(t*Math.PI)*42;if(path==='LOW SKIM')y+=Math.sin(t*Math.PI)*30;
+    const t=clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),aim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
+    const {x,y}=window.JAYOTrajectory.point(from,aim,t,path,$('#stage').clientHeight);
     ball.style.left=x+'px';ball.style.top=y+'px';ball.style.setProperty('--spin',(t*1080)+'deg');
     if(a.sport==='soccer')window.JAYOBall?.draw(ball,path,t,sender);
     if(!reduced()&&t-lastTrail>.06){lastTrail=t;const tr=effect('trail', {x,y},180);tr.style.color=cp.color;}
@@ -404,7 +403,10 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
     // Late movement stops at center in the engine, but the same stick must accept timing taps through the response window.
    }
    if(manual&&timingStarted&&!shot.committed)window.JAYOCounter.setOpportunity(shot.contact?.canVolley,shot.contact?.cleanWindowMs);
-   trackingCue(shot,base,radius,true,elapsed>=tp.lockMs);
+   const locked=shot.t>=tp.lockMs;
+   trackingCue(shot,base,radius,true,locked);
+   const stage=$('#stage'),projectedAim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
+   window.JAYOTrajectory.draw($('#trackingTrajectory'),{from,to:projectedAim,progress:clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),path,width:stage.clientWidth,height:stage.clientHeight,locked,manual,dpr:window.devicePixelRatio});
    if(timingStarted)window.JAYOCounter.update(now);
    else if(manual)window.JAYOTimingHUD?.incoming(start,tp,now,shot.receiver.energy>0,contactShown);
    if(elapsed>=tp.totalMs){finish();return;}requestAnimationFrame(frame);

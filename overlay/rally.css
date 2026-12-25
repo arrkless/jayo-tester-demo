@@ -126,3 +126,14 @@
 /* An optional reach band sits outside the damage radius; ignoring it preserves a clean dodge. */
 .tracking-rim[data-reach="true"]{background:radial-gradient(ellipse,#f75a5433 0 var(--direct-pct),#f75a54a0 var(--direct-pct) calc(var(--direct-pct) + 2%),#ffbd4f20 calc(var(--direct-pct) + 2%) var(--mid-pct),#ffbd4f9e var(--mid-pct) calc(var(--mid-pct) + 2%),#b9fa4226 calc(var(--mid-pct) + 2%) calc(var(--hit-pct) - 1%),#b9fa42b0 calc(var(--hit-pct) - 1%) var(--hit-pct),#46e7bd24 var(--hit-pct) 100%);border:1.5px dashed #58efbe;box-shadow:0 0 8px #46e7bd44}
 .tracking-aim[data-tone="reach"]{color:#58efbe}
+
+/* V92 directional readability. Geometry and timing come directly from the existing
+   shot state; the canvas is pointer-transparent and has no layout footprint. */
+.tracking-trajectory{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;display:block}
+.tracking-trajectory[hidden]{display:none}
+.tracking-aim{width:29px;height:29px;border-width:2px;box-shadow:0 0 0 2px #071625c4,0 0 11px currentColor}
+.tracking-aim::after{inset:9px;box-shadow:0 0 0 1px #071625,0 0 5px currentColor}
+.tracking-aim[data-locked="true"]{border-style:solid;border-width:2.5px;box-shadow:0 0 0 2px #071625e8,0 0 13px currentColor}
+.tracking-lock-state{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);font-size:9px;font-weight:900;letter-spacing:.045em;white-space:nowrap;line-height:1;padding:3px 5px;border-radius:3px;background:#091722e8;color:#a4fff1;border:1px solid #67e7df80;pointer-events:none;text-shadow:0 1px #00171a}
+.tracking-aim[data-locked="true"] .tracking-lock-state{color:#f1fff7;border-color:#c5ffe0;background:#102719f2}
+@media(max-width:760px){.tracking-aim{width:27px;height:27px}.tracking-aim::after{inset:8px}.tracking-lock-state{font-size:8px}}

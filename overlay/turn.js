@@ -1,0 +1,562 @@
+'use strict';
+// Tracking rally candidate: continuous 360° movement; geometric contact; timed glancing volleys.
+const TurnEngine=(()=>{
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ // Project the previous passive aptitude stats into a third, tunable attribute.
+ // This is a provisional stat prior, not a passive probability roll.
+ const volleyPrior=a=>clamp(.2*a.agility+.8*a.block,0,100);
+ const sportPrototypes=Object.freeze({soccer:Object.freeze({agility:82,block:72,volley:74,attack:80}),cricket:Object.freeze({agility:76,block:85,volley:83.2,attack:80})});
+ const positionOffsets=Object.freeze({
+  Forward:{agility:6,block:-7,attack:3},Midfielder:{agility:1,block:3,attack:1},Defender:{agility:-10,block:14,attack:-3},Goalkeeper:{agility:-8,block:23,attack:-2},
+  Batter:{agility:-1,block:7,attack:3},Bowler:{agility:-1,block:-1,attack:1},'All-rounder':{agility:1,block:-2,attack:2},Wicketkeeper:{agility:2,block:9,attack:-2}
+ });
+ function athleteArchetype(a){
+  const sportBase=sportPrototypes[a.sport]||{agility:78,block:78,volley:78,attack:80},offset=positionOffsets[a.role]||{agility:0,block:0,attack:0};
+  const positionBase={agility:clamp(sportBase.agility+offset.agility,0,100),block:clamp(sportBase.block+offset.block,0,100)};
+  positionBase.volley=volleyPrior(positionBase);positionBase.attack=clamp(sportBase.attack+(offset.attack??0)+4*(clamp(Number.isFinite(+a.rating)?+a.rating:8,6,10)-8),0,100);
+  const individualDelta=Object.fromEntries(['agility','block'].map(k=>[k,Number.isFinite(a[k])?a[k]-positionBase[k]:Number.isFinite(a[k+'Delta'])?a[k+'Delta']:0]));
+  const effective={agility:clamp(positionBase.agility+individualDelta.agility,0,100),block:clamp(positionBase.block+individualDelta.block,0,100)};
+  effective.volley=clamp(Number.isFinite(a.volley)?a.volley:volleyPrior(effective)+(Number.isFinite(a.volleyDelta)?a.volleyDelta:0),0,100);
+  individualDelta.volley=effective.volley-positionBase.volley;
+  // Attack aptitude has a neutral sport baseline and position/edition prior.
+  // Explicit attack ratings override the default archetype; attackDelta is additive.
+  // Do not count athleteAccuracy twice: it already affects shot tracking accuracy.
+  effective.attack=clamp(Number.isFinite(a.attack)?a.attack:positionBase.attack+(Number.isFinite(a.attackDelta)?a.attackDelta:0),0,100);
+  individualDelta.attack=effective.attack-positionBase.attack;
+  return {sportBase,positionBase,individualDelta,effective};
+ }
+ function profileAthlete(a){return {...a,...athleteArchetype(a).effective};}
+ const roles=['Forward','Midfielder','Defender','Goalkeeper','Batter','Bowler','All-rounder','Wicketkeeper'];
+ const defModes=[[1,0,2],[1,0,2],[1,2,0],[1,0,2],[1,0,2],[2,0,1],[1,0,2],[1,0,2]];
+ const evadeMoves=new Set(['Step Over','Pivot','Recovery Run','Backfoot Dodge','Misdirection','Quick Retreat']);
+ // A successful block preserves partial damage; a successful dodge avoids it entirely.
+ const tuning={soccerDodge:8,cricketDodge:3,cricketBlock:21,cricketBlockDuel:-4,cricketBlockElimination:1,cricketBlockRotation:-1,soccerBlock:5,cricketBlockMit:47,soccerBlockMit:28,activeDodgeBase:57,activeCricketBlockBonus:8,finisherAcc:8,chaseBlockChance:5,chaseBlockMit:5,ultimateDamage:46,ultimateAcc:84,attackMomentum:15,dodgeMomentum:23,blockMomentum:19,activeDefenseEnergy:1,activeSuccessEnergy:1,activeMomentumDrain:10,defenseRecoveryAttacks:2,lowFootballDodgeComp:1.5,highFootballDodgeComp:1.2,initiativeSlope:.65,initiativeMin:35,initiativeMax:65,switchCooldown:2,eliminationMobilitySlope:.25};
+ const ratingAnchors=[[6,.85,-5,-5],[7,.92,-3,-3],[8,1,0,0],[9,1.12,4,4],[9.5,1.20,6,6],[10,1.30,8,8]];
+ function ratingProfile(r){r=clamp(Number.isFinite(+r)?+r:8,6,10);const hi=ratingAnchors.findIndex(a=>a[0]>=r),b=ratingAnchors[hi],a=ratingAnchors[Math.max(0,hi-1)],t=a[0]===b[0]?0:(r-a[0])/(b[0]-a[0]);const lerp=i=>a[i]+t*(b[i]-a[i]);return {damage:lerp(1),accuracy:lerp(2),defense:lerp(3)};}
+ const footballDodgeComp=a=>a.sport==='soccer'?(tuning.lowFootballDodgeComp*clamp((8-a.rating)/2,0,1)+tuning.highFootballDodgeComp*clamp((a.rating-8)/2,0,1)):0;
+ const signatures={
+  "men-soccer-erling-haaland":{name:"Clinical Finisher",description:"+8 accuracy points when opponent has 30 HP or less."},
+  "men-cricket-virat-kohli":{name:"Chase Master",description:"5% wider timing window when trailing in HP."}
+ };
+ const signatureFor=a=>signatures[a?.id]||null;
+ const activeSignature=(f,opp)=>f?.athlete?.id==='men-soccer-erling-haaland'?opp?.hp<=30:f?.athlete?.id==='men-cricket-virat-kohli'?f.hp<opp?.hp:false;
+ // V45: individual, provisional accuracy prior; independent of match-day rating.
+ const athleteAccuracy=a=>a?.id==='men-soccer-erling-haaland'?4:0;
+ const momentum=f=>f?.momentum||0;
+ const startingMomentum=teamSize=>teamSize===1?75:0;
+ const damageScale=teamSize=>teamSize===1?.4:1;
+ const roundLimit=teamSize=>teamSize===1?40:20*teamSize;
+ // Long 1v1 duels give cricket more opportunities to absorb damage.
+ // Preserve cricket's bat block; compensate football's passive mobility only in duels.
+ const passiveDodgeFactor=hp=>.60+.40*clamp(Number.isFinite(hp)?hp:100,0,100)/100;
+ const v58MovementBalance=a=>a?.sport==='soccer'?clamp((a.agility-65)*(a.battleSize===1?.28:a.battleRules==='elimination'?.32:.20),0,10):0;
+ const fatigueMobilityBonus=a=>a?.sport==='soccer'?(3.5)+(a.id==='men-soccer-erling-haaland'?4:0):0;
+ // Additional football agility reward applies only to permanent-withdrawal team battles.
+ const eliminationMobilityBonus=a=>a?.battleSize===3&&a.battleRules==='elimination'&&a.sport==='soccer'?tuning.eliminationMobilitySlope*clamp(a.agility-65,0,30):0;
+ const sixVolley=m=>m?.name==='Six Smash'||m?.name==='King’s Six';
+ const duelDodgeBonus=a=>a?.battleSize===1&&a.sport==='soccer'?4-1.5*clamp((a.rating-8)/2,0,1):0;
+ // V43: independent impact and precision curves at a normalized arena depth.
+ // These coefficients are prototype role/move priors, not measured athlete statistics.
+ // Each curve is [near, middle, far]; optional explicit curves support new sports
+ // (e.g. short-reach punches with zero power/accuracy outside their reach).
+ const depths=['near','mid','far'];
+ const roleRange={
+  Forward:{power:[1.03,1,.87],accuracy:[5,0,-9]},
+  Midfielder:{power:[1.02,1,.91],accuracy:[3,0,-5]},
+  Defender:{power:[1.02,1,.86],accuracy:[3,0,-12]},
+  Goalkeeper:{power:[1,1,.96],accuracy:[4,0,-13]},
+  Batter:{power:[.94,1,.89],accuracy:[1,0,-8]},
+  Bowler:{power:[.90,1,.94],accuracy:[-6,0,-5]},
+  'All-rounder':{power:[.97,1,.88],accuracy:[1,0,-9]},
+  Wicketkeeper:{power:[1.02,1,.87],accuracy:[4,0,-11]}
+ };
+ const shotRange={
+  'Cannon Shot':{power:[1.04,1,.90],accuracy:[5,0,-7]},
+  'Rocket Header':{power:[1.12,1,.57],accuracy:[8,0,-24]},
+  'Curve Shot':{power:[1,1,.88],accuracy:[4,0,-10]},
+  'Power Punt':{power:[.95,1,.98],accuracy:[5,0,-13]},
+  'Drop Kick':{power:[1.02,1,.90],accuracy:[4,0,-10]},
+  'Quick Throw':{power:[1.06,1,.58],accuracy:[3,0,-19]},
+  'Clearance Blast':{power:[1.04,1,.94],accuracy:[4,0,-12]},
+  'Tackle Strike':{power:[1.12,1,.52],accuracy:[6,0,-24]},
+  'Shoulder Charge':{power:[1.12,1,.55],accuracy:[6,0,-22]},
+  'Six Smash':{power:[.94,1,.96],accuracy:[2,0,-8]},
+  'Cover Drive':{power:[1.01,1,.86],accuracy:[3,0,-9]},
+  'Sweep Strike':{power:[1.09,1,.60],accuracy:[5,0,-19]},
+  'Glove Strike':{power:[1.12,1,.58],accuracy:[6,0,-20]},
+  'Precision Throw':{power:[1,1,.94],accuracy:[2,0,-9]},
+  'Quick Flick':{power:[1.08,1,.65],accuracy:[4,0,-18]}
+ };
+ const athleteRange={
+  'men-soccer-erling-haaland':{farPower:1.025,farAccuracy:3},
+  'men-soccer-virgil-van-dijk':{farPower:1.025,farAccuracy:1},
+  'men-soccer-gianluigi-donnarumma':{farPower:1.02,farAccuracy:0},
+  'men-soccer-bruno-fernandes':{farPower:1,farAccuracy:3},
+  'men-cricket-virat-kohli':{farPower:1.02,farAccuracy:3},
+  'men-cricket-jasprit-bumrah':{farPower:1.02,farAccuracy:3}
+ };
+ function depthProfile(a,m,depth=a?.depth){
+  const index=Math.max(0,depths.indexOf(depth)),i=depths.includes(depth)?index:1;
+  const curve=m.rangeCurve||shotRange[m.name]||roleRange[a?.role]||{power:[1,1,.85],accuracy:[4,0,-10]};
+  const athlete=athleteRange[a?.id]||{};
+  const power=clamp(curve.power[i]*(i===2?(athlete.farPower||1):1),0,1.2);
+  const accuracy=curve.accuracy[i]+(i===2&&power>0?(athlete.farAccuracy||0):0);
+  return {depth:depths[i],power,accuracy,flightFactor:[.8,1,1.22][i]};
+ }
+ function rangeMove(a,m){
+  if(m.type!=='Attack')return m;
+  const profile=depthProfile(a,m);
+  return {...m,depth:profile.depth,rangePower:profile.power,rangeAccuracy:profile.accuracy,flightFactor:profile.flightFactor,damage:m.damage*profile.power,acc:profile.power===0?0:clamp(m.acc+profile.accuracy,0,99)};
+ }
+ function ultimateMove(a){const cricket=a.sport==='cricket',h=a.id==='men-soccer-erling-haaland',k=a.id==='men-cricket-virat-kohli';return rangeMove(a,{name:h?'Thunder Volley':k?"King’s Six":cricket?'Power Drive':'Power Finish',type:'Attack',kind:'attack',ultimate:true,damage:tuning.ultimateDamage*ratingProfile(a.rating).damage*damageScale(a.battleSize),acc:clamp(tuning.ultimateAcc+ratingProfile(a.rating).accuracy+athleteAccuracy(a),0,99),cost:3,mit:0,tag:'power',strong:[]});}
+ const recoverMove=()=>({name:'Recover',type:'Utility',kind:'recover',damage:0,acc:100,cost:0,mit:0,tag:'',strong:[]});
+ const canUse=(f,m)=>!!f&&f.hp>0&&!f.withdrawn&&!!m&&(m.kind==='recover'?f.energy<8:m.type==='Attack'&&m.rangePower!==0&&m.cost<=f.energy&&(!m.ultimate||momentum(f)>=100));
+ function buildMoves(a,moves){
+  a=profileAthlete(a);
+  const standard=moves.filter(m=>m.position===a.role&&m.sport===(a.sport==='soccer'?'Football':'Cricket')).map((m,i)=>{
+   let mode=defModes[roles.indexOf(a.role)]?.[i-3],af=mode===0?1:mode===2?.5:0,bf=mode===1?1:mode===2?.5:0;
+   let r=ratingProfile(a.rating);
+   let dodge=i>=3&&evadeMoves.has(m.move), cricket=a.sport==='cricket';
+   return {name:m.move,type:m.type,damage:+m.damage_or_counter_damage*r.damage*(i>=3&&cricket?1.1:1)*damageScale(a.battleSize),acc:clamp(dodge?tuning.activeDodgeBase+.65*(a.agility-75)+(cricket?0:6)+r.defense+footballDodgeComp(a):+m.accuracy_pct+(i<3?r.accuracy+athleteAccuracy(a):.4*(a.agility-75)*af+(cricket?0:5*af)),0,99),cost:+m.energy_cost,mit:clamp(+m.base_defense_pct+r.defense+.6*(a.block-75)*bf+(cricket&&!isKeeper(a)?tuning.activeCricketBlockBonus*bf:0),0,95),tag:m.attack_type,strong:m.strong_defense_against.split(' / '),kind:dodge?'dodge':i>=3?'block':'attack'};
+  });
+  return [...standard.filter(m=>m.type==='Attack').map(m=>rangeMove(a,m)),ultimateMove(a),recoverMove()];
+ }
+ function mitigation(attack,guard){return clamp(guard.mit+(guard.strong.includes(attack.tag)?12:-12),0,95);}
+ // Defensive outcomes require a player action, not a passive stat roll.
+ function evadeChance(){return 0;}
+ function blockChance(){return 0;}
+ function blockStrength(attack,guard,defender){if(guard)return mitigation(attack,guard);if(!defender)return 0;if(isKeeper(defender))return clamp(48+.25*(defender.block-75)+(attack.tag==='power'?3:0)+ratingProfile(defender.rating).defense,0,78);return clamp((defender.sport==='cricket'?tuning.cricketBlockMit:tuning.soccerBlockMit)+(defender.sport==='cricket'?.22:.34)*(defender.block-75)+(attack.tag==='power'?3:0)+ratingProfile(defender.rating).defense+(defender.chaseBonus?tuning.chaseBlockMit:0),0,78);}
+ function resolve(move,guard,random=Math.random,defender=null){
+   if(move.kind==='recover')return {damage:0,hit:false,blocked:false,dodged:false,guard:null,recovered:true};
+   if(move.type!=='Attack')throw new Error('Only attacks and Recover are legal');
+   const accuracyRoll=random()*100,accurate=accuracyRoll<move.acc,six=sixVolley(move);
+   if(!accurate)return {accurate:false,damage:0,hit:false,blocked:false,dodged:false,guard:null,...(six?{hitBalls:0}:{})};
+   const dodge=evadeChance(move,guard,defender);
+   if(dodge>0){const roll=random()*100;if(roll<dodge){
+    // The dodge succeeds, but a Six can graze the evading opponent.
+    const margin=roll/dodge,landed=six?(margin<.65?0:margin<.85?1:margin<.95?2:3):0;
+    return {accurate:true,damage:move.damage*landed/6,hit:landed>0,blocked:false,dodged:true,guard:null,...(six?{hitBalls:landed,partialDodge:landed>0}:{})};
+   }}
+   const block=blockChance(move,guard,defender);
+   const blocked=block>0&&random()*100<block;
+   const landed=six&&!blocked?(accuracyRoll/move.acc>=.95?4:accuracyRoll/move.acc>=.90?5:6):6;
+   return {accurate:true,damage:move.damage*(blocked?1-blockStrength(move,guard,defender)/100:1)*(six?landed/6:1),hit:true,blocked,dodged:false,guard:null,...(six?{hitBalls:landed,partialVolley:landed<6}:{})};
+ }
+ // V58: 360-degree active evasion, optimal distances and travel energy.
+ const activeEvadeCost=1;
+ const evadeDistances={'Rocket Header':.45,'Sweep Strike':.55,'Cannon Shot':.65,'Cover Drive':.70,'Curve Shot':.75,'Six Smash':.85,'Thunder Volley':.90,'King’s Six':.95};
+ const lanes=['left','right','forward','backward'];
+ const laneVector=placement=>placement==='left'?[-1,0]:placement==='right'?[1,0]:placement==='forward'?[0,-1]:[0,1];
+ function activeMobility(f){return clamp((.78+(f.athlete.agility-65)*.014)*passiveDodgeFactor(f.hp)*(1+ratingProfile(f.athlete.rating).defense/100),.45,1.4);}
+ function activeClearance(move){return evadeDistances[move.name]??(move.ultimate?.90:move.tag==='aerial'?.45:move.tag==='ground'?.55:move.tag==='precision'||move.tag==='deceptive'?.70:.65);}
+ // Agility expands the distance affordable at each energy tier. Rating and
+ // fatigue still affect movement speed via activeMobility independently.
+ function evadeEfficiency(f){return clamp(1+((f?.athlete?.agility??75)-75)*.012,.78,1.25);}
+ function evadeEnergyLimit(energy,f){const efficiency=evadeEfficiency(f);return energy>=3?1:energy>=2?Math.min(1,.8*efficiency):energy>=1?Math.min(1,.5*efficiency):0;}
+ function evadeEnergyCost(distance,f){return distance<.12?0:distance<=evadeEnergyLimit(1,f)+1e-9?1:distance<=evadeEnergyLimit(2,f)+1e-9?2:3;}
+ const attackPlacement=(random=Math.random)=>lanes[Math.min(3,Math.floor(random()*4))];
+ function evadeDistanceQuality(move,distance){
+  const optimal=activeClearance(move);
+  return clamp(1-Math.abs(distance-optimal)/optimal,0,1);
+ }
+ function evadeRead(movement,placement){
+  const x=Number(movement?.nx)||0,y=Number(movement?.ny)||0,len=Math.hypot(x,y)||1;
+  const [ax,ay]=laneVector(placement);
+  return clamp(-(x*ax+y*ay)/len,-1,1);
+ }
+ function evadeDirection(movement){
+  const {nx:x=0,ny:y=0}=movement||{};
+  const names=['right','backward-right','backward','backward-left','left','forward-left','forward','forward-right'];
+  return names[(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8];
+ }
+ function activeEvadeChance(move,movement,placement){
+  const distance=Number(movement?.distance)||0;
+  if(distance<.12)return 0;
+  const quality=evadeDistanceQuality(move,distance),read=evadeRead(movement,placement);
+  // Opposite shot lane = best read; perpendicular = midpoint; same lane = weakest.
+  // Dot product is rotation-invariant, so diagonals have no hidden axis penalty.
+  const correct=.08+.77*quality,wrong=.025+.325*quality;
+  return wrong+(correct-wrong)*(read+1)/2;
+ }
+ function activeEvadeResult(move,target,result,movement,placement,random=Math.random){
+  const raw=Number(movement?.distance)||0,distance=Math.min(raw,evadeEnergyLimit(target.energy,target));
+  if(target.guard||target.energy<activeEvadeCost||distance<.12)return result;
+  const adjusted={...movement,distance,nx:(Number(movement.nx)||0)*distance/raw,ny:(Number(movement.ny)||0)*distance/raw};
+  const chance=activeEvadeChance(move,adjusted,placement),direction=evadeDirection(adjusted);
+  const attempt={...result,activeEvadeAttempt:true,evadeChance:chance,evadeDistance:distance,evadeDirection:direction,evadeCost:evadeEnergyCost(distance,target),evadeNX:adjusted.nx,evadeNY:adjusted.ny,attackPlacement:placement};
+  if(!result.hit||result.dodged)return attempt;
+  if(random()<chance)return {...attempt,damage:0,hit:false,blocked:false,dodged:true,activeEvade:true,activeDefense:true,...(sixVolley(move)?{hitBalls:0,partialDodge:false,partialVolley:false}:{})};
+  // Partial SIX rewards the same optimal distance and directional read.
+  if(sixVolley(move)){
+   const quality=evadeDistanceQuality(move,distance),read=(evadeRead(adjusted,placement)+1)/2;
+   const partialChance=.58*quality*(.45+.55*read);
+   if(random()<partialChance){
+    const avoid=clamp(1+Math.floor(quality*2+random()*2),1,5),hits=Math.max(1,(result.hitBalls??6)-avoid);
+    const damage=move.damage*hits/6;
+    if(damage<result.damage)return {...attempt,damage,hit:true,blocked:false,dodged:true,activeEvade:true,activeDefense:true,hitBalls:hits,partialDodge:true,partialVolley:false};
+   }
+  }
+  return attempt;
+ }
+ // Both simulated sides use the same 25% eligible attempt model and uniform 360
+ // direction, with distance jitter around the announced optimal distance.
+ function modeledEvade(move,target,result,placement,random=Math.random){
+  if(move.type!=='Attack'||target.hp<=0||target.guard||target.energy<activeEvadeCost||random()>=.25)return result;
+  const batSetup=isBatCounter(target.athlete)&&target.energy>=1+counterEnergyCost(target)&&random()<.35;
+  const desired=batSetup?.15+.15*random():activeClearance(move)*(.65+.70*random()),limit=Math.min(evadeEnergyLimit(target.energy,target),activeMobility(target));
+  const distance=Math.min(limit,desired),angle=random()*Math.PI*2;
+  return activeEvadeResult(move,target,result,{distance,nx:Math.cos(angle)*distance,ny:Math.sin(angle)*distance},placement,random);
+ }
+ // V58: sport-specific counter eligibility and block-based energy efficiency.
+ const counterCost=2,counterDamageFraction=.40;
+ const isKeeper=a=>a?.role==='Goalkeeper'||a?.role==='Wicketkeeper';
+ const isBatCounter=a=>a?.sport==='cricket'&&!isKeeper(a);
+ const counterEnergyCost=f=>(f?.athlete?.block??0)>=85?1:counterCost;
+ const batSetupAllowed=(target,result)=>isBatCounter(target.athlete)&&result.activeEvadeAttempt&&result.evadeDistance>=.12&&result.evadeDistance<=.30+1e-9&&!result.activeEvade&&result.evadeCost===1;
+ const canCounter=(target,move,result={})=>move?.type==='Attack'&&target?.hp>0&&(target.athlete.sport==='soccer'||isKeeper(target.athlete)||isBatCounter(target.athlete))&&target.energy>=(result.evadeCost||0)+counterEnergyCost(target)&&!target.guard&&(!result.activeEvadeAttempt||batSetupAllowed(target,result));
+ function baseCounterWindow(target){const a=target.athlete;return clamp((140+(a.block-75)*1.15+(a.agility-75)*.8+(a.battleSize===1&&a.sport==='soccer'?28:0))*passiveDodgeFactor(target.hp)*(1+ratingProfile(a.rating).defense/100),60,215);}
+ // Nominal attack difficulty is format-neutral. Higher block grants a longer response clock for a catch or return.
+ function counterProfile(move,target,result={}){
+  const power=clamp((move.damage/damageScale(target.athlete.battleSize)-16)/36,0,1);
+  const accuracy=clamp(move.acc+(result.finisher?tuning.finisherAcc:0),0,99);
+  const precision=clamp((accuracy-70)/29,0,1);
+  const difficulty=.65*power+.35*precision;
+  const baseFlightMs=Math.round((1500-650*difficulty)*(move.flightFactor||1));
+  const tickerScale=.55+.006*clamp(target.athlete.block??75,0,100);
+  return {difficulty,baseFlightMs,tickerScale,flightMs:Math.round(baseFlightMs*tickerScale),windowMs:Math.round(clamp((baseCounterWindow(target)+(isKeeper(target.athlete)?(.9*((target.athlete.catching??95)-75)):0)*passiveDodgeFactor(target.hp))*(1-.30*difficulty)*1.25*(result.chase?1.05:1),55,270))};
+ }
+ function counterWindow(target,move,result={}){return move?counterProfile(move,target,result).windowMs:Math.round(baseCounterWindow(target));}
+ function resolveCounter(move,target,result,errorMs){
+  if(!canCounter(target,move,result)||!Number.isFinite(errorMs))return result;
+  const width=counterWindow(target,move,result);
+  const attempt={...result,counterAttempt:true,counterCostPaid:counterEnergyCost(target),counterError:Math.round(errorMs),counterInWindow:Math.abs(errorMs)<=width/2};
+  if(!(result.accurate??result.hit))return attempt;
+  if(isKeeper(target.athlete)){
+   const error=Math.abs(errorMs)/width;
+   if(error<=.5)return {...attempt,catchOutcome:'perfect',damage:0,hit:true,blocked:false,dodged:false,activeDefense:false,partialDodge:false,partialVolley:false};
+   if(result.hit&&result.damage>0&&error<=.85)return {...attempt,catchOutcome:error<=.68?'partial':'deflect',damage:result.damage*(error<=.68?.5:.75),dodged:false,blocked:false,partialDodge:false,partialVolley:false,activeDefense:false};
+   return attempt;
+  }
+  if(!attempt.counterInWindow)return attempt;
+  const damage=move.damage*counterDamageFraction;
+  return {...attempt,countered:true,counterDamage:damage,damage:0,hit:true,blocked:false,dodged:false,activeDefense:false,partialDodge:false,partialVolley:false};
+ }
+ // Equal model skill: 55% attempt rate; at BLK 75, uniformly distributed +/- 230ms error.
+ // A slower ticker narrows timing uncertainty inversely. Measured human taps stay raw.
+ const counterAttemptRate=.55,counterBaseErrorMs=230;
+ const counterErrorRadius=timing=>counterBaseErrorMs/(timing?.tickerScale??1);
+ function counterTiming(random=Math.random,timing){const radius=counterErrorRadius(timing);return random()<counterAttemptRate?((random()*2-1)*radius):null;}
+ function modeledCounterOdds(timing){
+  const radius=counterErrorRadius(timing),at=f=>counterAttemptRate*clamp(f*timing.windowMs/radius,0,1);
+  const perfect=at(.5),partial=at(.68)-perfect,deflect=at(.85)-at(.68);
+  return {perfect,partial,deflect,keeperMitigation:perfect+.5*partial+.25*deflect};
+ }
+ function modeledCounter(move,target,result,random=Math.random){
+  if(!canCounter(target,move,result))return result;
+  const timing=counterProfile(move,target,result);
+  return resolveCounter(move,target,result,counterTiming(random,timing));
+ }
+ function attackContext(actor,target,move){
+  const finisher=move.type==='Attack'&&actor.athlete.id==='men-soccer-erling-haaland'&&activeSignature(actor,target);
+  const chase=move.type==='Attack'&&target.athlete.id==='men-cricket-virat-kohli'&&activeSignature(target,actor);
+  const m=finisher&&move.rangePower!==0?{...move,acc:clamp(move.acc+tuning.finisherAcc,0,99)}:move;
+  return {m,g:null,d:{...target.athlete,hp:target.hp},finisher,chase};
+ }
+ function resolveTurn(actor,target,move,random=Math.random){
+  if(!canUse(actor,move))throw new Error('Move is unavailable');
+  const {m,g,d,finisher,chase}=attackContext(actor,target,move);
+  const result=resolve(m,g,random,d);return {...result,finisher,chase,activeDefense:!!g&&(result.dodged||result.blocked)};
+ }
+ // Shared continuous-contact engine. Normalized arena units; fixed ticks are
+ // used by both the browser and Monte Carlo tests. No independent passive defense roll.
+ const trackingTuning={ownerSkillBlend:.79,ticks:20,lockFraction:.52,contactFraction:.80,directRadius:0.12,outerRadius:0.41,
+  baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,returnSpeed:.93,minReturnFlight:700,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
+  firstWindow:185,duelWindowAdjustment:-20,eliminationWindowAdjustment:25,rotationWindowAdjustment:-25,blockWindow:1.5,windowScale:.96,trackingAttempt:.68,travelCostThreshold:.10,returnMinWindow:85,
+  duelBlockWindow:2.6,duelMobilityScale:0.38,eliminationMobilityScale:1.80,rotationMobilityScale:0.6,teamReactionBonus:.03,reactionBase:.40,reactionSkill:.05,reactionJitter:.25,directionBlend:.55,dodgeControl:.40,spreadHit:.075,spreadMiss:.62,moveEnergyCost:1};
+ const trackingLane=(r=Math.random)=>r()*Math.PI*2;
+ function trackingProfile(move,receiver,depth=0,chase=false){
+  const a=receiver.athlete,volley=Number.isFinite(a.volley)?a.volley:volleyPrior(a),physical=ratingProfile(a.rating).defense/100;
+  const difficulty=clamp((move.damage/damageScale(a.battleSize)-16)/36,0,1);
+  const flightMs=Math.max(trackingTuning.minReturnFlight,Math.round((move.initialFlightMs??((1450-380*difficulty)*(move.flightFactor||1)))*Math.pow(trackingTuning.returnSpeed,depth)));
+  const windupMs=depth===0?450:0;
+  const modeAdjust=a.battleSize===1?trackingTuning.duelWindowAdjustment:a.battleRules==='elimination'?trackingTuning.eliminationWindowAdjustment:trackingTuning.rotationWindowAdjustment;
+  const legacyWindow=(trackingTuning.firstWindow+modeAdjust+(trackingTuning.blockWindow+(a.battleSize===1?trackingTuning.duelBlockWindow:0))*(a.block-75)+(isKeeper(a)?12:0))*(1+physical)*(chase?1.05:1)*Math.pow(trackingTuning.windowScale,depth)+(depth?trackingTuning.returnWindowBoost:0);
+  const outer=depth?legacyWindow:(trackingTuning.initialDeflectBase+modeAdjust+trackingTuning.initialDeflectBlockSlope*(a.block-75)+(isKeeper(a)?12:0))*(1+physical)*(chase?1.05:1);
+  const rawWindowMs=Math.round(clamp(outer,trackingTuning.returnMinWindow,depth?320:380));
+  // A contact cue must always precede the start of the timing window.
+  const windowMs=Math.min(rawWindowMs,Math.floor(2*(flightMs*(1-trackingTuning.contactFraction)-10)));
+  // Block controls the generous amber deflection window. Volley determines
+  // clean-return timing, compressed by shot power.
+  const impactDamage=move.damage/damageScale(a.battleSize)*(sixVolley(move)?trackingTuning.powerSixFactor:1);
+  const pressure=depth?0:clamp((impactDamage-trackingTuning.powerThreshold)/Math.max(1,trackingTuning.powerFull-trackingTuning.powerThreshold),0,1);
+  const normalClean=(trackingTuning.initialCleanBase+modeAdjust*trackingTuning.initialGreenModeScale+trackingTuning.initialCleanVolleySlope*(volley-75))*(1+physical)*(chase?1.05:1);
+  const powerClean=normalClean+(Math.min(normalClean,trackingTuning.powerVolleyCap)-normalClean)*pressure;
+  const returnClean=windowMs+trackingTuning.returnVolleySlope*(volley-a.block);
+  const volleyWindowMs=Math.max(40,Math.min(windowMs,Math.round(depth?returnClean:powerClean)));
+  const totalMs=windupMs+flightMs+Math.ceil(windowMs*.55);
+  const lockMs=windupMs+flightMs*(depth?trackingTuning.returnLockFraction:trackingTuning.lockFraction),contactMs=windupMs+flightMs*trackingTuning.contactFraction;
+  // Timing cue appears when contact is classified, before the center of the volley window.
+  const centerMs=windupMs+flightMs;
+  const speed=clamp((trackingTuning.moveSpeed+trackingTuning.agilitySpeed*(a.agility-75)*(a.battleSize===1?trackingTuning.duelMobilityScale:a.battleRules==='elimination'?trackingTuning.eliminationMobilityScale:trackingTuning.rotationMobilityScale))*(1+physical)*(.78+.22*passiveDodgeFactor(receiver.hp)),.42,1.55);
+  return {depth,windupMs,flightMs,totalMs,windowMs,volleyWindowMs,greenWindowScale:isKeeper(a)?1:(a.sport==='soccer'?trackingTuning.soccerRallyGreenWindowScale:trackingTuning.rallyGreenWindowScale),pressure,lockMs,contactMs,centerMs,speed,
+    trackRate:trackingTuning.baseTrack+trackingTuning.accuracyTrack*clamp((move.acc-65)/35,0,1),
+    directRadius:depth?trackingTuning.returnDirectRadius:trackingTuning.directRadius,outerRadius:depth?trackingTuning.returnOuterRadius:trackingTuning.outerRadius};
+ }
+ function trackingStart(move,receiver,{depth=0,placement='left',random=Math.random,chase=false}={}){
+  const p=trackingProfile(move,receiver,depth,chase),[lx,ly]=laneVector(placement),angle=trackingLane(random);
+  // Accuracy is both tracking responsiveness and shot dispersion. Inaccurate attempts
+  // are visibly off-target but a moving receiver could still collide with the trajectory.
+  const accurate=random()*100<move.acc;
+  const spread=accurate?trackingTuning.spreadHit*Math.sqrt(random()):trackingTuning.spreadMiss*(.9+.3*random());
+  const biasX=lx*.035+Math.cos(angle)*spread,biasY=ly*.035+Math.sin(angle)*spread;
+  return {profile:p,move,receiver,placement,accurate,biasX,biasY,x:0,y:0,aimX:biasX,aimY:biasY,travel:0,t:0,contact:null};
+ }
+ function trackingVolleyCost(shot){return (shot.profile.depth?trackingTuning.returnVolleyCost:trackingTuning.initialVolleyCost)||counterEnergyCost(shot.receiver);}
+ function trackingGeometry(p,separation){
+  const zone=separation<=p.directRadius?'direct':separation>=p.outerRadius?'miss':'glancing';
+  const rimQuality=clamp((separation-p.directRadius)/(p.outerRadius-p.directRadius),0,1);
+  const tone=zone==='direct'?'red':zone==='miss'?'clear':rimQuality<.5?'amber':'green';
+  const cleanWindowMs=Math.max(40,Math.min(p.windowMs,Math.round(p.volleyWindowMs*(.85+.30*rimQuality)*(p.greenWindowScale??1))));
+  return {zone,rimQuality,tone,cleanWindowMs};
+ }
+ function classifyTracking(shot){
+  const p=shot.profile,separation=Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y);
+  const geometry=trackingGeometry(p,separation),{zone}=geometry;
+ const fraction=zone==='direct'?1:zone==='miss'?0:clamp(1-(separation-p.directRadius)/(p.outerRadius-p.directRadius),.15,.85);
+  const movementCost=shot.travel>=trackingTuning.travelCostThreshold&&shot.receiver.energy>=trackingTuning.moveEnergyCost?trackingTuning.moveEnergyCost:0;
+  const hitBalls=sixVolley(shot.move)?zone==='direct'?6:zone==='miss'?0:Math.max(1,Math.min(5,Math.round(fraction*6))):null;
+  shot.contact={...geometry,separation,movementCost,fraction:hitBalls===null?fraction:hitBalls/6,hitBalls,canVolley:zone==='glancing'&&shot.receiver.energy-movementCost>=trackingVolleyCost(shot)};
+  return shot.contact;
+ }
+ function trackingCommit(shot){if(!shot.contact?.canVolley||shot.t>shot.profile.centerMs+shot.profile.windowMs/2)return false;shot.committed=true;return true;}
+ function trackingLateStep(shot,input,elapsedMs){
+  if(!shot.contact||shot.committed)return shot;
+  const p=shot.profile,until=Math.min(p.centerMs,Math.max(shot.t,elapsedMs));if(until<=shot.t)return shot;
+  const dt=(until-shot.t)/1000,ix=Number(input?.x)||0,iy=Number(input?.y)||0,len=Math.hypot(ix,iy);
+  const budget=shot.receiver.energy>=trackingTuning.moveEnergyCost?Math.min(1.05,.65+.13*shot.receiver.energy):0;
+  const step=Math.min(Math.max(0,budget-shot.travel),p.speed*trackingTuning.lateDodgeSpeed*(shot.receiver.athlete.battleSize===1?trackingTuning.duelLateDodgeScale:shot.receiver.athlete.battleRules==='elimination'?trackingTuning.eliminationLateDodgeScale:trackingTuning.rotationLateDodgeScale)*dt*Math.min(1,len));
+  if(step>0&&len>0){shot.x+=step*ix/len;shot.y+=step*iy/len;shot.travel+=step;}
+  shot.t=until;classifyTracking(shot);return shot;
+ }
+ function trackingStep(shot,input,elapsedMs){
+  const p=shot.profile;if(shot.contact)return shot;
+  const until=Math.min(p.contactMs,Math.max(shot.t,elapsedMs));if(until<=shot.t)return shot;
+  const dt=(until-shot.t)/1000,ix=Number(input?.x)||0,iy=Number(input?.y)||0,len=Math.hypot(ix,iy),oldX=shot.x,oldY=shot.y;
+  const budget=shot.receiver.energy>=trackingTuning.moveEnergyCost?Math.min(1.05,.65+.13*shot.receiver.energy):0;
+  const step=Math.min(Math.max(0,budget-shot.travel),p.speed*dt*Math.min(1,len));
+  if(step>0&&len>0){shot.x+=step*ix/len;shot.y+=step*iy/len;shot.travel+=step;}
+  // Tracking follows the athlete at a finite rate, then locks before impact.
+  const trackingDt=Math.max(0,Math.min(until,p.lockMs)-shot.t)/1000;
+  if(trackingDt>0){
+   const alpha=1-Math.exp(-p.trackRate*trackingDt);
+   const f=clamp(trackingDt/dt,0,1),x=oldX+(shot.x-oldX)*f,y=oldY+(shot.y-oldY)*f;
+   shot.aimX+=(x+shot.biasX-shot.aimX)*alpha;shot.aimY+=(y+shot.biasY-shot.aimY)*alpha;
+  }
+  shot.t=until;
+  if(until>=p.contactMs-1e-7){classifyTracking(shot);}
+  return shot;
+ }
+ function trackingResolve(shot,errorMs=null){
+  if(!shot.contact)throw Error('Contact not classified');
+  const {zone,separation,movementCost,fraction,canVolley,hitBalls}=shot.contact;
+  const attempted=canVolley&&(shot.committed||Number.isFinite(errorMs)),clean=attempted&&Number.isFinite(errorMs)&&Math.abs(errorMs)<=(shot.contact.cleanWindowMs??shot.profile.volleyWindowMs)/2;
+  const deflected=attempted&&!clean&&Number.isFinite(errorMs)&&Math.abs(errorMs)<=shot.profile.windowMs/2;
+  const caught=clean&&isKeeper(shot.receiver.athlete),returned=clean&&!caught;
+  const risk=attempted&&!clean&&!deflected?1+trackingTuning.commitRisk*clamp((90-shot.receiver.athlete.block)/35,0,1):1;
+  const residual=clamp(trackingTuning.deflectResidual+trackingTuning.blockResidualSlope*(75-shot.receiver.athlete.block),.12,.45);
+  const remainingHits=hitBalls===null?null:clean?0:deflected?Math.max(0,Math.round(hitBalls*residual)):Math.min(6,Math.round(hitBalls*risk));
+  const damage=clean?0:shot.move.damage*(remainingHits===null?Math.min(1,fraction*(deflected?residual:risk)):remainingHits/6);
+  return {zone,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
+   counterCost:attempted?(deflected&&trackingTuning.firstDeflectCost>=0?Math.min(trackingVolleyCost(shot),trackingTuning.firstDeflectCost):trackingVolleyCost(shot)):0,returned,caught,deflected,hitBalls:remainingHits,
+   damage,moved:movementCost>0,accurate:shot.accurate};
+ }
+ function trackingPolicy(shot,random=Math.random,skill=null){
+  const p=shot.profile,blend=trackingTuning.ownerSkillBlend;
+  const skillValue=(key,neutral)=>neutral+((skill?.[key]??neutral)-neutral)*blend;
+  const dirError=skillValue('directionError',180),dodgeError=skillValue('dodgeError',.35);
+  const attempt=shot.receiver.energy>0&&random()<trackingTuning.trackingAttempt;
+  // Human input and contact geometry are unchanged. The revised simulation-only
+  // policy compresses owner defensive differences to account for the new attack skill axis.
+  const raw=skillValue('counterErrorMs',230),skillRel=clamp((raw-120)/200,0,1);
+  const reaction=p.windupMs+Math.max(0,p.flightMs*(trackingTuning.reactionBase+(trackingTuning.reactionSkill+(shot.receiver.athlete.battleSize===3?trackingTuning.teamReactionBonus:0))*skillRel+(random()-.5)*trackingTuning.reactionJitter));
+  const [lx,ly]=laneVector(shot.placement),angle=Math.atan2(-ly,-lx)+(random()*2-1)*(180+(dirError-180)*trackingTuning.directionBlend)*Math.PI/180;
+  const strength=clamp(.80+(random()*2-1)*dodgeError*trackingTuning.dodgeControl,.25,1);
+  return {input(t){if(!attempt||t<reaction)return {x:0,y:0};return {x:Math.cos(angle)*strength,y:Math.sin(angle)*strength};},
+   timing(){return random()<skillValue('counterAttempt',.55)?(random()*2-1)*raw:null;}};
+ }
+ function trackingSimulate(shot,random=Math.random,skill=null,enabled=true){
+  const policy=trackingPolicy(shot,random,skill),p=shot.profile;
+  for(let i=1;i<=trackingTuning.ticks;i++)trackingStep(shot,enabled?policy.input(p.contactMs*(i-1)/trackingTuning.ticks):{x:0,y:0},p.contactMs*i/trackingTuning.ticks);
+  const timing=enabled&&shot.contact.canVolley?policy.timing():null;
+  if(Number.isFinite(timing)){trackingCommit(shot);}
+  else if(enabled){for(let i=1;i<=5;i++){const t=p.contactMs+(p.centerMs-p.contactMs)*i/5;trackingLateStep(shot,policy.input(t),t);}}
+  return trackingResolve(shot,timing);
+ }
+ // Timed attack release is separate from volley timing. It is applied once
+ // to the initiated attack; a returned volley keeps its own contact mechanics.
+ const attackTimingTuning={centerMs:700,perfectRadiusMs:100,goodRadiusMs:180,earlyLateRadiusMs:260,defaultErrorMs:275,skillErrorBlend:.25,attackReference:80,attackWindowSlope:.01,attackWindowMin:.8,attackWindowMax:1.2,streakCap:4,streakStep:.05};
+ function attackTimingProfile(fighterOrAthlete=null){
+  const t=attackTimingTuning,a=fighterOrAthlete?.athlete??fighterOrAthlete;
+  const attack=a?athleteArchetype(a).effective.attack:t.attackReference;
+  const scale=clamp(1+(attack-t.attackReference)*t.attackWindowSlope,t.attackWindowMin,t.attackWindowMax);
+  return {attack,scale,centerMs:t.centerMs,perfectRadiusMs:Math.round(t.perfectRadiusMs*scale),goodRadiusMs:Math.round(t.goodRadiusMs*scale),earlyLateRadiusMs:Math.round(t.earlyLateRadiusMs*scale)};
+ }
+ function attackTiming(errorMs,previousStreak=0,fighterOrAthlete=null){
+  const e=Number.isFinite(errorMs)?Math.abs(errorMs):Infinity,t=attackTimingTuning,window=attackTimingProfile(fighterOrAthlete);
+  const quality=e<=window.perfectRadiusMs?'perfect':e<=window.goodRadiusMs?'good':e<=window.earlyLateRadiusMs?'early-late':'poor';
+  const strength={perfect:1,good:.85,'early-late':.65,poor:.45}[quality],accuracyPenalty={perfect:0,good:3,'early-late':7,poor:12}[quality];
+  const streak=quality==='perfect'?Math.min(t.streakCap,Math.max(0,Math.floor(previousStreak||0))+1):0;
+  const boost=Math.max(0,streak-1)*t.streakStep;
+  return {quality,errorMs:Number.isFinite(errorMs)?errorMs:null,attackRating:window.attack,perfectWindowMs:2*window.perfectRadiusMs,strength,accuracyPenalty,streak,boost,damageMultiplier:strength*(1+boost)};
+ }
+ function modeledAttackTiming(actor,random=Math.random,skill=null){
+  const t=attackTimingTuning,spread=skill?.attackErrorMs??Math.max(1,t.defaultErrorMs+((skill?.counterErrorMs??230)-230)*t.skillErrorBlend);
+  return attackTiming((random()*2-1)*spread,actor.attackStreak,actor);
+ }
+ function attackReleaseLabel(release){
+  if(!release)return '';
+  if(release.quality==='perfect')return release.streak>=4?'BANDWAGON! +15%':release.streak>=2?'PERFECT X'+release.streak+'! +'+Math.round(release.boost*100)+'%':'PERFECT!';
+  return release.quality==='good'?'GOOD · 85%':release.quality==='early-late'?(release.errorMs<0?'EARLY':'LATE')+' · 65%':'POOR · 45%';
+ }
+ function trackingExchangeStart(actor,target,move,release=null){
+  const base=attackContext(actor,target,move).m;
+  const actual=release?{...base,damage:base.damage*release.damageMultiplier,acc:clamp(base.acc-release.accuracyPenalty,0,99)}:base;
+  return {original:actual,baseDamage:base.damage,release,receiver:'target',depth:0,energy:{actor:clamp(actor.energy-move.cost+2,0,8),target:target.energy},
+   spent:{actor:0,target:0},returns:{actor:0,target:0},dodges:{actor:0,target:0},history:[],terminal:null};
+ }
+ function trackingExchangeShot(exchange,actor,target,random=Math.random,placement=attackPlacement(random)){
+  const side=exchange.receiver,f=side==='actor'?actor:target,other=side==='actor'?target:actor;
+  const move=exchange.depth?{...exchange.original,name:'Counter Return',tag:'power',ultimate:false,damage:(exchange.baseDamage??exchange.original.damage)*trackingTuning.returnFraction,
+   // The returning athlete supplies accuracy, not the original shooter's rating.
+   acc:clamp((other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).reduce((sum,m)=>sum+m.acc,0)/Math.max(1,other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).length))-3+trackingTuning.returnAccuracyBonus,0,99),flightFactor:1,initialFlightMs:trackingProfile(exchange.original,target).flightMs}:exchange.original;
+  return trackingStart(move,{...f,energy:exchange.energy[side]},{depth:exchange.depth,placement,random,chase:f.athlete.id==='men-cricket-virat-kohli'&&f.hp<other.hp});
+ }
+ function trackingExchangeAdvance(exchange,contact){
+  if(exchange.terminal)throw Error('Exchange ended');
+  const side=exchange.receiver,cost=contact.movementCost+contact.counterCost;
+  if(cost>exchange.energy[side])throw Error('Unaffordable tracking contact');
+  exchange.energy[side]-=cost;exchange.spent[side]+=cost;
+  exchange.history.push({...contact,receiver:side,depth:exchange.depth});
+  if(contact.returned){
+   exchange.returns[side]++;exchange.depth++;exchange.receiver=side==='actor'?'target':'actor';
+   // Every returned shot costs energy. Positive costs plus finite energy cap the chain naturally.
+  }else{if(contact.zone==='miss'&&contact.moved)exchange.dodges[side]++;exchange.terminal={side,damage:contact.damage,reason:contact.caught?'catch':contact.deflected?'deflect':contact.zone};}
+  return exchange;
+ }
+ function trackingExchangeResult(exchange){
+  if(!exchange.terminal)throw Error('Exchange incomplete');
+  const first=exchange.history[0],last=exchange.history.at(-1),terminal=exchange.terminal;
+  return {tracking:exchange,attackRelease:exchange.release,damage:terminal.side==='target'?terminal.damage:0,counterDamage:terminal.side==='actor'?terminal.damage:0,
+   countered:exchange.depth>0,hit:terminal.damage>0,blocked:terminal.reason==='deflect',dodged:terminal.reason==='miss',activeEvade:terminal.reason==='miss'&&last.moved,
+   activeEvadeAttempt:first.moved,activeDefense:first.zone!=='direct'&&(first.moved||first.returned||first.caught||first.deflected),catchOutcome:terminal.reason==='catch'?'perfect':null,
+   counterAttempt:first.attempted,counterCostPaid:first.counterCost,counterInWindow:first.returned||first.caught||first.deflected,partialDodge:terminal.reason==='glancing'||terminal.reason==='deflect',
+   hitBalls:last.hitBalls,partialVolley:last.hitBalls!==null&&last.hitBalls>0&&last.hitBalls<6,evadeCost:first.movementCost,evadeDistance:first.travel,accurate:first.accurate};
+ }
+ function modeledExchange(actor,target,move,random=Math.random,getSkill=()=>null,enabled=true){
+  if(move.kind==='recover')return {damage:0,recovered:true};
+  const release=modeledAttackTiming(actor,random,getSkill(actor));
+  const e=trackingExchangeStart(actor,target,move,release);
+  while(!e.terminal){
+   const shot=trackingExchangeShot(e,actor,target,random),contact=trackingSimulate(shot,random,getSkill(shot.receiver),enabled);
+   trackingExchangeAdvance(e,contact);
+  }
+  return trackingExchangeResult(e);
+ }
+ function apply(actor,target,move,result){
+  if(move.kind==='recover'){actor.energy=clamp(actor.energy+3,0,8);actor.guard=null;return;}
+  if(!result.tracking)throw Error('Missing tracking exchange');
+  const e=result.tracking,first=e.history[0];
+  if(e.release)actor.attackStreak=e.release.streak;
+  actor.energy=e.energy.actor;target.energy=e.energy.target;actor.guard=null;target.guard=null;
+  target.hp=Math.max(0,target.hp-result.damage);actor.hp=Math.max(0,actor.hp-result.counterDamage);
+  // A successful full dodge or volley denies offensive charge without passive defense.
+  const denied=first.returned||first.caught||(first.zone==='miss'&&first.moved);
+  actor.momentum=move.ultimate?0:clamp(momentum(actor)+(denied?-tuning.activeMomentumDrain:tuning.attackMomentum),0,100);
+  actor.momentum=clamp(momentum(actor)+10*e.returns.actor+12*e.dodges.actor,0,100);
+  target.momentum=clamp(momentum(target)+10*e.returns.target+12*e.dodges.target,0,100);
+  // Catch ends the rally without a returned projectile; no new turn is created.
+  if(e.terminal.reason==='catch'){const f=e.terminal.side==='actor'?actor:target;f.energy=clamp(f.energy+1,0,8);}
+ }
+ function expectedDamage(move,guard,defender){
+  let evade=evadeChance(move,guard,defender)/100,block=blockChance(move,guard,defender)/100;
+  const mitigated=1-blockStrength(move,guard,defender)/100;
+  return move.damage*move.acc/100*(sixVolley(move)?evade*(.20/6+.10*2/6+.05*3/6)+(1-evade)*(block*mitigated+(1-block)*.975):(1-evade)*(1-block*(1-mitigated)));
+ }
+ function chooseAI(cpu,opponent,random=Math.random){
+   const legal=cpu.moves.filter(m=>canUse(cpu,m));
+   if(cpu.energy===0){const recovery=legal.find(m=>m.kind==='recover');if(recovery)return recovery;}
+   const attacks=opponent.moves.filter(m=>m.type==='Attack'&&canUse(opponent,m));
+   const threat=attacks.length?attacks:opponent.moves.filter(m=>m.type==='Attack'&&!m.ultimate);
+   const weights=legal.map(m=>{
+     let score;
+     if(m.kind==='recover'){
+       // Recover is an emergency or tactical recharge, not a damage-free guard.
+       if(legal.length===1)return 1;
+       if(cpu.energy>=5)return 0;
+       score=(3-cpu.energy)*2+(momentum(cpu)>=100&&cpu.energy<3?3:0)-3;
+     }else if(m.type==='Attack'){
+       const c=attackContext(cpu,opponent,m);score=expectedDamage(c.m,c.g,c.d);
+       if(m.ultimate)score+=3;
+       if(score>=opponent.hp)score+=9;
+     }else{
+       score=threat.reduce((s,a)=>{const bare=attackContext(opponent,{...cpu,guard:null},a),guarded=attackContext(opponent,{...cpu,guard:m},a);return s+Math.max(0,expectedDamage(bare.m,bare.g,bare.d)-expectedDamage(guarded.m,guarded.g,guarded.d));},0)/Math.max(1,threat.length);
+       // Intentional defense also denies charge and recovers energy; value it against visible threats.
+       const activeProb=threat.reduce((sum,a)=>{const c=attackContext(opponent,{...cpu,guard:m},a);return sum+c.m.acc/100*(m.kind==='dodge'?evadeChance(c.m,c.g,c.d):blockChance(c.m,c.g,c.d))/100;},0)/Math.max(1,threat.length);
+       const charge=momentum(opponent);
+       score+=activeProb*(charge>=70&&charge<100?5:charge>=40?3:1.5)+1;
+       if(cpu.hp<35)score+=5;
+       if(cpu.energy<4)score+=3;
+     }
+     return Math.exp((score-(m.cost>2?(cpu.energy<5?2:.75)*(m.cost-2):0))/7);
+   });
+   let t=random()*weights.reduce((a,b)=>a+b,0);
+   return legal[weights.findIndex(w=>(t-=w)<0)]||legal[0];
+ }
+
+ // Agility is the existing statistical speed proxy, not a measured sprint speed.
+ // The faster athlete is more likely to open each round, never guaranteed.
+ const speed=a=>clamp(Number.isFinite(+a.agility)?+a.agility:75,0,100);
+ const initiativeChance=(a,b)=>clamp(50+tuning.initiativeSlope*(speed(a)-speed(b)),tuning.initiativeMin,tuning.initiativeMax);
+ const initiative=(a,b,random=Math.random)=>random()*100<initiativeChance(a,b)?0:1;
+ const available=f=>!!f&&f.hp>0&&!f.withdrawn;
+ const remainingHP=team=>team.reduce((sum,f)=>sum+(available(f)?f.hp:0),0);
+ // The offensive streak belongs to the owner; carry it with the active slot.
+ function handoffAttackStreak(team,index,to){if(index!==to&&team[index]&&team[to]){team[to].attackStreak=team[index].attackStreak||0;team[index].attackStreak=0;}}
+ const replacement=(team,index)=>{for(let step=1;step<=team.length;step++){const i=(index+step)%team.length;if(available(team[i])){handoffAttackStreak(team,index,i);return i;}}return -1;};
+ const canSwitch=(team,index,to,round,lastSwitch=-Infinity,rules='rotation')=>Number.isInteger(to)&&to!==index&&available(team[index])&&available(team[to])&&(rules==='elimination'||round-lastSwitch>=tuning.switchCooldown);
+ function switchFighter(team,index,to,round,lastSwitch=-Infinity,rules='rotation'){
+  if(!canSwitch(team,index,to,round,lastSwitch,rules))throw Error('Switch unavailable');
+  handoffAttackStreak(team,index,to);team[index].guard=null;team[to].guard=null;if(rules==='elimination')team[index].withdrawn=true;return to;
+ }
+ function bestAttack(f,t){
+  let best=0;
+  for(const m of f.moves)if(m.type==='Attack'&&canUse(f,m)){const c=attackContext(f,t,m);let damage=expectedDamage(c.m,c.g,c.d);
+   // Keepers can absorb the charged shot; the AI evaluates the same equal-skill timing model.
+   
+   best=Math.max(best,damage);
+  }
+  return best;
+ }
+ // Same switching policy for both sports. Preserve a wounded edition, choose a stronger
+ // matchup, avoid sacrificing an imminent finishing move, and avoid repeated swaps.
+ function chooseAction(team,index,opponent,round,lastSwitch,random=Math.random,rules='rotation'){
+  const actor=team[index];
+  if(team.length>1&&(rules==='elimination'||round-lastSwitch>=tuning.switchCooldown)){
+   const currentAttack=bestAttack(actor,opponent),currentThreat=bestAttack(opponent,actor);
+   if(currentAttack<opponent.hp*.85){
+    let best=-Infinity,to=-1;
+    for(let i=0;i<team.length;i++)if(canSwitch(team,index,i,round,lastSwitch,rules)){
+     const candidate=team[i],newAttack=bestAttack(candidate,opponent),newThreat=bestAttack(opponent,candidate);
+     const survival=(actor.hp<=Math.max(26,currentThreat*1.5)&&candidate.hp>=actor.hp+25)?13:0;
+     const matchup=(newAttack-currentAttack)*1.1+(currentThreat-newThreat)*.9;
+     const readiness=(candidate.momentum-actor.momentum)*.035+(candidate.energy-actor.energy)*.9;
+     const score=survival+matchup+readiness-(candidate.hp<=newThreat*1.3?12:0)-(rules==='elimination'?actor.hp*.28:0);
+     if(score>best){best=score;to=i;}
+    }
+    if(to>=0&&best>=14&&random()<.78)return {kind:'switch',to};
+   }
+  }
+  return {kind:'move',move:chooseAI(actor,opponent,random)};
+ }
+ return {attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,trackingVolleyCost,trackingProfile,trackingGeometry,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+})();

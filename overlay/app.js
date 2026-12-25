@@ -55,7 +55,7 @@ if(typeof ResizeObserver==='function'){
 const pilotMoves={'Cannon Shot':'Cannon_Shot','Curve Shot':'Curve_Shot','Rocket Header':'Rocket_Header','Six Smash':'Six_Smash','Cover Drive':'Cover_Drive','Sweep Strike':'Sweep_Strike','Thunder Volley':'Cannon_Shot','King’s Six':'Six_Smash','Power Finish':'Cannon_Shot','Power Drive':'Six_Smash'};
 const guardClip=a=>a.sport==='cricket'?'Forward_Block':'Body_Shield';
 const moveClip=(m,a)=>m.type==='Defense'?guardClip(a):pilotMoves[m.name]||(a.sport==='cricket'?'Cover_Drive':'Cannon_Shot');
-const reactionClip=(region,damage)=>damage>=35?'Body_Recoil':region==='head'?'Head_Clutch':region==='leg'?'Limp':'Arm_Grab';
+const reactionClip=(region,damage)=>window.JAYOInjury.clipForRegion(region);
 const reactionTiming=region=>region==='head'?[[0,0],[.12,.28],[.35,.47],[.77,.69],[1.12,1]]:region==='leg'?[[0,0],[.14,.22],[.42,.49],[.82,.76],[1.12,1]]:[[0,0],[.11,.28],[.34,.50],[.73,.73],[1.05,1]];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function camera(side,phase){$('#stage').dataset.cine=phase==='idle'?'':phase;$('#stage').dataset.focus=side;window.JAYORigs.camera(side,phase);}
@@ -298,7 +298,7 @@ function deflectSoccerBall(side,contact,profile){
   last={x:bx,y:by};if(t<1)requestAnimationFrame(frame);else{window.JAYOBall?.detach(ball);ball.remove();resolve();}
  }requestAnimationFrame(frame);});}
 function attackRegion(m){return trajectory(m)==='HIGH ARC'?'head':trajectory(m)==='LOW SKIM'?'leg':m.tag==='power'?'arm':pick(['head','arm','leg']);}
-function react(side,region,damage,guarded,hit,contactPoint=null,guardAlreadyPlaying=false){const target=contactPoint||pos(side,region), f=$(side==='p'?'#pFighter':'#eFighter');if(guarded){if(!guardAlreadyPlaying)window.JAYORigs.play(side,guardClip((side==='p'?p():e()).athlete));let s=fxElement('shield',target.x,target.y);setTimeout(()=>s.remove(),600);}else if(hit){let s=fxElement('impact',target.x,target.y);setTimeout(()=>s.remove(),600);const hpAfter=Math.max(0,(side==='p'?p():e()).hp-damage),clip=hpAfter<=25?(region==='leg'?'Limp':region==='arm'?'Arm_Grab':region==='head'?'Head_Clutch':'Body_Recoil'):reactionClip(region,damage);window.JAYORigs.play(side,clip,false,reduced()?null:reactionTiming(region));pulse(f,'hit-'+region,900);if(!reduced())pulse($('#stage'),'shake',350);}let text=hit?(damage>0?'-'+formatDamage(damage):'BLOCK'):'MISS';let n=fxElement('float-damage'+(guarded?' blocked':''),target.x,target.y-30,text);setTimeout(()=>n.remove(),1000);}
+function react(side,region,damage,guarded,hit,contactPoint=null,guardAlreadyPlaying=false){const target=contactPoint||pos(side,region), f=$(side==='p'?'#pFighter':'#eFighter');if(guarded){if(!guardAlreadyPlaying)window.JAYORigs.play(side,guardClip((side==='p'?p():e()).athlete));let s=fxElement('shield',target.x,target.y);setTimeout(()=>s.remove(),600);}else if(hit){let s=fxElement('impact',target.x,target.y);setTimeout(()=>s.remove(),600);const clip=reactionClip(region,damage);window.JAYORigs.play(side,clip,false,reduced()?null:reactionTiming(region));pulse(f,'hit-'+region,900);if(!reduced())pulse($('#stage'),'shake',350);}let text=hit?(damage>0?'-'+formatDamage(damage):'BLOCK'):'MISS';let n=fxElement('float-damage'+(guarded?' blocked':''),target.x,target.y-30,text);setTimeout(()=>n.remove(),1000);}
 function banner(s){let b=$('#moveBanner');b.textContent=s;pulse(b,'show',1400);}
 let rallyCalloutTimer=null;
 function showRally(count){
@@ -346,13 +346,14 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
   function finish(cancelled=false){trackingCue(null,null,0,false);if(ball){window.JAYOBall?.detach(ball);ball.remove();}if(cancelled){trackingClear();resolve(null);return;}
    const error=manual?(timingStarted?window.JAYOCounter.end():null):aiTiming;
    const contact=TurnEngine.trackingResolve(shot,error);
+   contact.injuryRegion=window.JAYOInjury.regionForImpact(shot,contact);
    if(manual){window.JAYOEvade.trackingEnd();if(!timingStarted)window.JAYOTimingHUD?.clear('rally');}
    const hitPoint={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
    if(contact.returned){banner('PERFECT VOLLEY');effect('float-damage evade-text',hitPoint,750,'VOLLEY');if(!manual&&!reduced())window.JAYORigs.play(receiver,(receiver==='p'?p():e()).athlete.sport==='cricket'?'Cover_Drive':'Cannon_Shot');}
    else if(contact.caught){banner('PERFECT CATCH');effect('float-damage evade-text',hitPoint,800,'CAUGHT');}
    else if(contact.deflected){banner('POWER DEFLECTED');effect('float-damage evade-text',hitPoint,850,'DEFLECTED');if(contact.damage>0)effect('float-damage',{x:hitPoint.x,y:hitPoint.y+30},950,'-'+formatDamage(contact.damage));if(!reduced()){window.JAYORigs.play(receiver,guardClip((receiver==='p'?p():e()).athlete));let spark=effect('guard-spark',hitPoint,400);spark.style.setProperty('--fxcolor','#ffc56b');if(a.sport==='soccer')deflectSoccerBall(receiver,hitPoint,cp).catch(()=>{});}}
    else if(contact.zone==='miss'){banner(contact.moved?'DODGED':'MISSED');effect('float-damage evade-text',base,700,contact.moved?'DODGED':'MISS');}
-   else {camera(receiver,'impact');burst(hitPoint,a.sport==='cricket',false,cp);react(receiver,'arm',contact.damage,false,true,hitPoint);if(contact.zone==='glancing')banner('GLANCING HIT');}
+   else {camera(receiver,'impact');burst(hitPoint,a.sport==='cricket',false,cp);react(receiver,contact.injuryRegion||'body',contact.damage,false,true,hitPoint);if(contact.zone==='glancing')banner('GLANCING HIT');}
    resolve(contact);
   }
   function offerVolley(late){
@@ -451,7 +452,7 @@ async function takeTurn(side,move,token,placement=null,releaseError=null){
   if(move.ultimate&&!reduced())pulse($('#stage'),'ultimate-flash',1000);
   result=await animateTrackingExchange(side,move,actor,target,token,placement,release);
   if(!result||token!==turnToken)return false;
-  if(result.damage>0)target.injury='arm';if(result.counterDamage>0)actor.injury='arm';
+  window.JAYOInjury.remember(actor,target,result);
  }else{
   result={damage:0,recovered:true};effect('float-damage evade-text',pos(side,'body'),900,'+'+TurnEngine.recoverGain(actor)+' ENERGY');await wait(500);if(token!==turnToken)return false;
  }

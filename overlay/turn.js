@@ -271,7 +271,7 @@ const TurnEngine=(()=>{
  // Shared continuous-contact engine. Normalized arena units; fixed ticks are
  // used by both the browser and Monte Carlo tests. No independent passive defense roll.
  const trackingTuning={ownerSkillBlend:.79,ticks:20,lockFraction:.52,contactFraction:.80,directRadius:0.12,outerRadius:0.41,
-  baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,returnSpeed:.93,minReturnFlight:700,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,soccerInterceptReach:.065,soccerReturnWindowScale:1.15,lateCaptureEnabled:true,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
+  baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,returnSpeed:.93,minReturnFlight:700,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,soccerInterceptReach:.065,soccerReturnWindowScale:1.15,lateCaptureEnabled:true,firstSoccerGreenScale:1.10,firstCricketGreenScale:1.13,firstSoccerOuterScale:1.08,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
   firstWindow:185,duelWindowAdjustment:-20,eliminationWindowAdjustment:25,rotationWindowAdjustment:-25,blockWindow:1.5,windowScale:.96,trackingAttempt:.68,travelCostThreshold:.10,returnMinWindow:85,
   duelBlockWindow:2.6,duelMobilityScale:0.38,eliminationMobilityScale:1.80,rotationMobilityScale:0.6,teamReactionBonus:.03,reactionBase:.40,reactionSkill:.05,reactionJitter:.25,directionBlend:.55,dodgeControl:.40,spreadHit:.075,spreadMiss:.62,moveEnergyCost:1};
  const trackingLane=(r=Math.random)=>r()*Math.PI*2;
@@ -284,7 +284,7 @@ const TurnEngine=(()=>{
   const legacyWindow=(trackingTuning.firstWindow+modeAdjust+(trackingTuning.blockWindow+(a.battleSize===1?trackingTuning.duelBlockWindow:0))*(a.block-75)+(isKeeper(a)?12:0))*(1+physical)*(chase?1.05:1)*Math.pow(trackingTuning.windowScale,depth)+(depth?trackingTuning.returnWindowBoost:0);
   const outer=depth?legacyWindow:(trackingTuning.initialDeflectBase+modeAdjust+trackingTuning.initialDeflectBlockSlope*(a.block-75)+(isKeeper(a)?12:0))*(1+physical)*(chase?1.05:1);
   const fieldSoccer=a.sport==='soccer'&&!isKeeper(a);
-  const rawWindowMs=Math.round(clamp(outer*(depth&&fieldSoccer?trackingTuning.soccerReturnWindowScale:1),trackingTuning.returnMinWindow,depth?320:380));
+  const rawWindowMs=Math.round(clamp(outer*(fieldSoccer?(depth?trackingTuning.soccerReturnWindowScale:trackingTuning.firstSoccerOuterScale):1),trackingTuning.returnMinWindow,depth?320:380));
   // A contact cue must always precede the start of the timing window.
   const windowMs=Math.min(rawWindowMs,Math.floor(2*(flightMs*(1-trackingTuning.contactFraction)-10)));
   // Block controls the generous amber deflection window. Volley determines
@@ -300,7 +300,7 @@ const TurnEngine=(()=>{
   // Timing cue appears when contact is classified, before the center of the volley window.
   const centerMs=windupMs+flightMs;
   const speed=clamp((trackingTuning.moveSpeed+trackingTuning.agilitySpeed*(a.agility-75)*(a.battleSize===1?trackingTuning.duelMobilityScale:a.battleRules==='elimination'?trackingTuning.eliminationMobilityScale:trackingTuning.rotationMobilityScale))*(1+physical)*(.78+.22*passiveDodgeFactor(receiver.hp)),.42,1.55);
-  return {depth,windupMs,flightMs,totalMs,windowMs,volleyWindowMs,greenWindowScale:isKeeper(a)?1:(a.sport==='soccer'?trackingTuning.soccerRallyGreenWindowScale:trackingTuning.rallyGreenWindowScale),pressure,lockMs,contactMs,centerMs,speed,
+  return {depth,windupMs,flightMs,totalMs,windowMs,volleyWindowMs,greenWindowScale:isKeeper(a)?1:(a.sport==='soccer'?trackingTuning.soccerRallyGreenWindowScale*(depth?1:trackingTuning.firstSoccerGreenScale):trackingTuning.rallyGreenWindowScale*(depth?1:trackingTuning.firstCricketGreenScale)),pressure,lockMs,contactMs,centerMs,speed,
     trackRate:trackingTuning.baseTrack+trackingTuning.accuracyTrack*clamp((move.acc-65)/35,0,1),
     directRadius:depth?trackingTuning.returnDirectRadius:trackingTuning.directRadius,outerRadius:depth?trackingTuning.returnOuterRadius:trackingTuning.outerRadius,
     interceptRadius:(depth?trackingTuning.returnOuterRadius:trackingTuning.outerRadius)+(fieldSoccer?trackingTuning.soccerInterceptReach*clamp((a.agility-65)/20,.25,1.25):0)};

@@ -1,5 +1,5 @@
-# JAYO Battle Arena — V85 tester demo
+# JAYO Battle Arena — tester demo
 
-This repository contains the browser-deployable tester demo only. The development repository, tests, and design documents are maintained separately and remain private.
+This contains the deployable client only. The private development repository, simulations, tests, and design documentation remain separate.
 
-The Pages workflow assembles 27 binary archive parts, verifies the SHA-256 digest and deploys the extracted static build. The build includes the unified O/D controls, directional volleys, calibrated attack timing and three game modes.
+The Pages workflow reassembles and verifies the V85 base build, then applies the V86 mobile combat-first layout overlay. No game balance, timing or character assets were modified.

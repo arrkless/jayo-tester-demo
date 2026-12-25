@@ -1,4 +1,4 @@
-name: Publish JAYO V85 tester demo
+name: Publish JAYO tester demo
 on:
   push:
     branches: [main]
@@ -28,6 +28,11 @@ jobs:
           test -f site/index.html
           test -f site/app.js
           test -f site/turn.js
+          # Apply the presentation-only V86 overlay; the verified V85 payload is unchanged.
+          echo "ca75ff74871a0787817751798ff50448352b708962cadefb3cb6349133410d02  overlay/index.html" | sha256sum --check
+          echo "9a2a51be6eb9fe4c4a616f0559013ccb912056553f73a1c5e5178f87e5f0efef  overlay/mobile-compact.css" | sha256sum --check
+          cp overlay/index.html overlay/mobile-compact.css site/
+          grep -q 'mobile-compact.css?v=v86-combat-first' site/index.html
           touch site/.nojekyll
       - name: Upload website
         uses: actions/upload-pages-artifact@v3

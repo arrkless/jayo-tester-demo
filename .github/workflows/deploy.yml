@@ -1,8 +1,8 @@
 name: Publish JAYO V85 tester demo
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-  release:
-    types: [published]
 permissions:
   contents: read
   pages: write
@@ -14,13 +14,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout client payload
+        uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Download and verify V85 client-only release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Reassemble and verify V85 client build
         run: |
-          gh release download v85 --repo "${{ github.repository }}" --pattern "JAYO_V85_Tester_Demo.zip"
+          test "$(find payload -maxdepth 1 -type f -name 'v85.zip.part*' | wc -l)" -eq 27
+          cat payload/v85.zip.part* > JAYO_V85_Tester_Demo.zip
           echo "6c62afbbf5a1c5a8ec007b358f582cc82f6f18132545c3eba8d387fc6875abff  JAYO_V85_Tester_Demo.zip" | sha256sum --check
           mkdir -p site
           unzip -q JAYO_V85_Tester_Demo.zip -d site

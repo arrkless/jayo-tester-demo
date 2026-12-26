@@ -4,7 +4,7 @@
  const athletes={haaland:'men-soccer-erling-haaland',kohli:'men-cricket-virat-kohli'};
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let athlete='haaland',ready=false,playing=false,start=0,pausedTime=0,loadSerial=0;
- const runMs=1480,turnMs=210,period=2*(runMs+turnMs);
+ const runMs=1850,turnMs=210,period=2*(runMs+turnMs);
  function sample(elapsed){
   const t=((elapsed%period)+period)%period;
   if(t<runMs)return {x:-1+2*t/runMs,dir:1,moving:true};

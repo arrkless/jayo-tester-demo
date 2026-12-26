@@ -382,8 +382,9 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
 
  const cache=new Map();let lastVP=null,lastBones=null,clock=null,healthHP=100,injuryRegion='body',injurySeverity=0;let active=null,currentId='',clip='Idle',start=performance.now(),hold=false,serial=0,ready=false,previousPose=null,shownPose=null,previousDelta=null,blendStart=0,blendDuration=130,cam={az:0,zoom:1,y:0},goal={az:0,zoom:1,y:0},cameraPhase="idle",pausedUntil=0,last=0;
  try{setup();}catch(error){console.error(error);return {set:()=>{},play:()=>{},reset:()=>{},camera:()=>{}};}
- // V105: high-knee lateral sprint cycle. Direction and distance are read from the
+ // V106: high-knee lateral sprint cycle at 80% of V105 cadence. Direction and distance are read from the
  // existing engine; all motion below is pose-only, including the grounded gait.
+ const RUN_RATE=.80;
  let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0};
  function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0};}
  function moveTo(x,y){
@@ -392,7 +393,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   const dt=now-motion.changed,reverse=dx*motion.dx+dy*motion.dy<0;
   // Start on an emphatic high-knee key pose instead of barely moving.
   if(dt>220)motion.phase=Math.PI*.5;
-  else motion.phase+=Math.max(0,Math.min(60,dt))*.019+len*2.2;
+  else motion.phase+=(Math.max(0,Math.min(60,dt))*.019+len*2.2)*(Math.abs(dx/len)>.58?RUN_RATE:1);
   if(reverse)motion.phase+=Math.PI*.3;
   motion.dx=dx/len;motion.dy=dy/len;motion.power=Math.min(1,.84+len*7);motion.changed=now;
  }
@@ -427,7 +428,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
    return values;
   }
   const hips=byName('pelvis'),ground=Math.min(jointY('foot.L'),jointY('foot.R'));
-  const phase=motion.phase+Math.min(80,Math.max(0,now-motion.changed))*.019;
+  const phase=motion.phase+Math.min(80,Math.max(0,now-motion.changed))*.019*RUN_RATE;
   const wave=Math.sin(phase),twist=Math.cos(phase),run=amp;
   // Face the direction of screen travel, rather than sliding while facing
   // forward. World-up yaw uses the same camera azimuth as the renderer.
@@ -448,6 +449,12 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
    if(!armHurt&&(side==='L'||!model.hasBat)){
     rot('upper_arm.'+side,(.72*front-.88*back)*run,0,(side==='L'?.12:-.12)*run);
     rot('forearm.'+side,-(.65+.34*back)*run,0,0);
+   }else if(!armHurt&&model.hasBat&&side==='R'){
+    // A restrained reciprocal bat-arm pump. The equipment stays attached to
+    // the grip; the elbow and wrist soften the swing rather than flail the bat.
+    rot('upper_arm.R',-.20*w*run,0,-.05*run);
+    rot('forearm.R',(-.08+.065*w)*run,0,0);
+    rot('hand.R',.035*w*run,0,0);
    }
   }
   // Match the original support ankle height and add a tiny airborne beat.

@@ -28,9 +28,11 @@ jobs:
           test -f site/index.html
           test -f site/app.js
           test -f site/turn.js
-          # Verify and apply the V86/V87 client overlay.
+          # Verify and apply the current live client overlay.
           sha256sum --check overlay/SHA256SUMS
           cp overlay/index.html overlay/*.css overlay/*.js site/
+          mkdir -p site/assets/arenas
+          cp overlay/assets/arenas/sunstone.glb site/assets/arenas/sunstone.glb
           grep -q 'timing-ui.js?v=v87-timing-strip' site/index.html
           grep -q 'mobile-compact.css?v=v86-combat-first' site/index.html
           touch site/.nojekyll

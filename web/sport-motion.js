@@ -37,6 +37,14 @@ const JAYOSportMotion=(()=>{
  const signatureIntros={
   'men-cricket-virat-kohli':{name:'Kohli_Bat_Twirl',label:'Twirls the bat, then points it',duration:.75}
  };
+ // The winner's celebration, up close after the last hit. It keeps going from `loop` seconds until the next battle.
+ const wins={
+  'men-soccer-erling-haaland':{name:'Haaland_Win',label:'Jumps, then pumps both fists',duration:3,loop:1},
+  'men-cricket-virat-kohli':{name:'Kohli_Win',label:'Bat high, punching the air',duration:3,loop:1},
+  'men-soccer-gianluigi-donnarumma':{name:'Donnarumma_Win',label:'Both gloves up to the crowd',duration:3,loop:1},
+  'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Win',label:'Arms wide open, chin up',duration:3,loop:1}
+ };
+ const win=a=>wins[a?.id]||null;
  const playerIntro=a=>playerIntros[a?.id]||null,sportIntro=a=>sportIntros[a?.sport]||null,signatureIntro=a=>signatureIntros[a?.id]||null;
  const intro=a=>playerIntro(a)||sportIntro(a);
  const introClips=a=>[sportIntro(a),playerIntro(a),signatureIntro(a)].filter(Boolean);
@@ -71,7 +79,7 @@ const JAYOSportMotion=(()=>{
   const cap=s=>s==='left'?'Left':s==='right'?'Right':s==='both'?'Both':'Unknown';
   return a.sport==='soccer'?'Foot: '+cap(a.dominantFoot):'Bat: '+cap(a.battingHand)+' · Bowl: '+cap(a.bowlingArm);
  }
- return {intro,sportIntro,playerIntro,signatureIntro,introClips,isIntro,library,rally,attack,preferredSide,footMotion,mirrorSoccer,mirrorPose,label};
+ return {intro,win,sportIntro,playerIntro,signatureIntro,introClips,isIntro,library,rally,attack,preferredSide,footMotion,mirrorSoccer,mirrorPose,label};
 })();
 if(typeof window!=='undefined')window.JAYOSportMotion=JAYOSportMotion;
 if(typeof module==='object'&&module.exports)module.exports=JAYOSportMotion;

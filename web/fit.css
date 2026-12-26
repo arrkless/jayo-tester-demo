@@ -161,3 +161,63 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
 /* Taps on the move buttons are read by app.js, also just before they come on. No double-tap zoom to wait for. */
 #moves .move{touch-action:manipulation}
 #moves .move:disabled{pointer-events:none}
+
+/* The winner celebrates up close, then the XP slides in beside them. */
+.hud-bolt{display:none}
+.stage[data-win] .hud,.stage[data-win] .arena-footer,.stage[data-win] .move-banner,.stage[data-win] .floor-shadow,.stage[data-win] .evade-control,.stage[data-win] .fighter,.stage[data-win] #fx{opacity:0}
+.stage[data-win] .arena-bg{filter:blur(4px) brightness(.72) saturate(1.1);transform:scale(1.08)}
+.stage[data-win][data-focus=p] #pFighter,.stage[data-win][data-focus=e] #eFighter{opacity:1;left:0!important;right:auto!important;top:0;bottom:auto!important;width:100%!important;height:100%!important;z-index:8;translate:0 0;transition:translate .45s cubic-bezier(.2,.8,.3,1);animation:win-push 2.6s ease-out both!important}
+.stage[data-win=xp][data-focus=p] #pFighter,.stage[data-win=xp][data-focus=e] #eFighter{translate:-26% 0}
+@keyframes win-push{from{scale:.94}to{scale:1.03}}
+.stage[data-win] .result{background:none;overflow:hidden}
+.stage[data-win=show] .result{justify-content:flex-end;padding-bottom:16px;background:linear-gradient(0deg,#071017e0,#07101700 42%)}
+.stage[data-win=show] .result>:not(h2,.win-confetti){position:absolute;visibility:hidden}
+.stage[data-win][data-focus=e] .result h2{color:#ff8a76}
+.stage[data-win=show] .result h2{font-size:clamp(46px,9vw,92px);line-height:1;margin:0;text-shadow:0 4px 0 #071017,0 0 34px #071017;animation:win-title .5s .25s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes win-title{from{opacity:0;scale:.5}to{opacity:1;scale:1}}
+.stage[data-win=xp] .result{left:47%;background:linear-gradient(90deg,#07101700,#071017d9 26%);animation:win-xp .4s ease-out both}
+@keyframes win-xp{from{opacity:0;translate:30px 0}to{opacity:1;translate:0 0}}
+.win-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.stage[data-win=xp] .win-confetti{display:none}
+.win-confetti i{position:absolute;left:var(--x);top:-14px;width:var(--s);height:calc(var(--s)*1.7);background:var(--c);animation:win-fall 2.6s var(--d) linear infinite}
+@keyframes win-fall{to{transform:translate(18px,620px) rotate(640deg)}}
+@media(prefers-reduced-motion:reduce){.stage[data-win] .fighter,.stage[data-win] .result{animation:none!important;transition:none!important}}
+
+/* Upright phones: slim health panels, full names, nothing smaller than 11px, and only the numbers you play with. */
+@media (max-width:760px) and (orientation:portrait) {
+  .top .brand small{display:none}
+  .stage[data-team-size="1"] .hud{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 8px;width:calc(50% - 9px);padding:5px 7px 6px}
+  .stage[data-team-size="1"] .hud>*{grid-column:1/-1;margin:0}
+  .stage[data-team-size="1"] .hud .hud-portrait,.stage[data-team-size="1"] .hud .hud-side-label,.stage[data-team-size="1"] .hud .hud-meta,.stage[data-team-size="1"] .hud .hud-condition,.stage[data-team-size="1"] .hud .hud-word{display:none}
+  .stage[data-team-size="1"] .hud h3{font-size:clamp(11.5px,3.4vw,14px);letter-spacing:-.4px;line-height:1.1;text-overflow:clip}
+  .stage[data-team-size="1"] #pHud h3::before{content:"YOU";margin-right:6px;padding:0 4px;border-radius:3px;background:#ffd463;color:#101923;font-size:11px;font-style:normal;letter-spacing:0}
+  .stage[data-team-size="1"] .hud .hp-row>span{font-size:13px}
+  .stage[data-team-size="1"] .hud .energy{grid-column:1;flex-wrap:nowrap;font-size:12px;font-weight:800}
+  .stage[data-team-size="1"] .hud .hud-bolt{display:inline}
+  .stage[data-team-size="1"] .hud .momentum-row{grid-column:2;font-size:11px;font-weight:800}
+  .stage[data-team-size="1"] .hud .tag{position:absolute;left:4px;top:calc(100% + 4px);display:block}
+  .stage[data-team-size="1"] .hud .attack-streak-badge{font-size:11px;line-height:1.2;white-space:nowrap}
+  .arena-header .round,.arena-header #turnStatus{font-size:12px}
+  .stage #evadeStatus,.stage .defense-cost{font-size:11px;white-space:nowrap}
+  .stage .shared-defense .defense-cost{align-self:flex-end;justify-self:end;width:max-content;max-width:none;margin-left:-44px;letter-spacing:-.3px;font-size:11px}
+  .actions:has(#energyHelp[data-mobile-status="true"]) .recover-mobile-caption{visibility:hidden}
+  .timing-panel,.arena-shell .timing-panel *{font-size:11px!important}
+  .momentum-panel:not(.expanded) .prob-head span,.momentum-panel:not(.expanded) .prob-foot{display:none}
+  .momentum-panel:not(.expanded) .prob-head strong,.momentum-panel:not(.expanded) .prob-expand{font-size:12px}
+  .arena-shell .attack-grid .move .type,.arena-shell .attack-grid .ultimate-move .ult-charge{font-size:11px;letter-spacing:0}
+  .arena-shell .attack-grid .move b{font-size:clamp(14px,3.9vw,16px)}
+  .arena-shell .attack-grid .move .stats{font-size:12px;line-height:1}
+  .arena-shell .attack-grid .move:not(.recover-move){padding-block:2px;gap:0}
+  .arena-shell.four-attacks:not(.team-battle) .attack-grid .recover-move .stats{font-size:13px}
+  .arena-shell.four-attacks:not(.team-battle) .attack-grid .recover-move .recover-mobile-caption,.arena-shell.four-attacks:not(.team-battle) .action-top #energyHelp{font-size:11px}
+  .stage[data-win][data-focus=p] #pFighter,.stage[data-win][data-focus=e] #eFighter{transform:none!important;transform-origin:50% 100%;transition:translate .45s cubic-bezier(.2,.8,.3,1),transform .45s cubic-bezier(.2,.8,.3,1)}
+  .stage[data-win=xp][data-focus=p] #pFighter,.stage[data-win=xp][data-focus=e] #eFighter{translate:-27% 0;transform:scale(.8)!important}
+  .stage[data-win=xp] .result{left:46%;padding:8px}
+  .stage[data-win=xp] .result h2{font-size:30px}
+  .stage[data-win=xp] .result>p{font-size:12px}
+  .stage[data-win=xp] .xp-row small,.stage[data-win=xp] .xp-row:not(.earned),.stage[data-win=xp] .xp-lifetime{display:none}
+  .stage[data-win=xp] .xp-row{padding:5px 0;font-size:13px}
+  .stage[data-win=xp] .xp-total{flex-wrap:wrap;gap:0 8px}
+  .stage[data-win=xp] .result-actions{flex-direction:column;align-items:stretch;width:100%}
+  .stage[data-win=xp] .result-actions button{min-height:44px}
+}

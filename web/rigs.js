@@ -252,6 +252,7 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
  }
  // Intros: the player's own, their sport's, and the lead-in to a signature attack.
  for(const c of window.JAYOSportMotion?.introClips(athlete)||[])clips[c.name]=c.authored&&clips[c.authored]?{...clips[c.authored],base:c.authored,cosmetic:true}:{procedural:c.name,choreo:true,intro:true,duration:c.duration,channels:[]};
+ const won=window.JAYOSportMotion?.win(athlete);if(won)clips[won.name]={procedural:won.name,choreo:true,win:true,loop:won.loop,duration:won.duration,channels:[]};
  // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
  // Retarget joint motion without flipping the mesh, then transfer sparse
  // pre-skin corrective deltas to nearby reflected rest vertices.
@@ -368,7 +369,22 @@ function introPose(model,name,u){
  // Roll a bone about its own length.
  const twist=(n,child,angle)=>{const a=world(n),b=world(child).p,x=norm(b.map((e,i)=>e-a.p[i])),q=[...x.map(e=>e*Math.sin(angle/2)),Math.cos(angle/2)],bone=v[ids.get(n)],p=world(up.get(ids.get(n))).q;bone.rotation=mq(mq(mq(inv(p),q),p),bone.rotation);};
  const beat=(at,w)=>Math.max(0,1-Math.abs(u-at)/w);
- if(name==='Haaland_Flex'){
+ if(name.endsWith('_Win')){
+  // Up in a third of a second, then two pumps per loop, so the end meets the start of the loop.
+  const k=ease((u-.02)/.20),pump=u>1/3?.5-.5*Math.cos((u-1/3)*Math.PI*6):0,jump=Math.sin(Math.PI*Math.max(0,Math.min(1,(u-.05)/.22))),hip=v[ids.get('pelvis')];
+  hip.translation=[hip.translation[0],hip.translation[1]+.30*jump+.03*pump,hip.translation[2]];
+  for(const s of ['L','R']){rot('thigh.'+s,-.35*jump,0,0);rot('shin.'+s,.75*jump,0,0);}
+  rot('spine',-.07*k,0,0);rot('chest',-.09*k-.04*pump,0,0);
+  if(name==='Kohli_Win'){
+   rot('head',-.12*k,.10*k,0);arm('R',[-.62,.78,.12],[-.12,1,.10],k);bat([-.18,1,.05],k);arm('L',[.86,.42+.30*pump,.22],[.12,1,.18],k);
+  }else if(name==='Van_Dijk_Win'){
+   rot('head',-.14*k-.06*pump,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.95,-.12+.16*pump,.22],[x*.86,.46+.20*pump,.34],k);
+  }else if(name==='Donnarumma_Win'){
+   rot('head',-.12*k,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.86,.50+.22*pump,.12],[x*.34,1,.14],k);
+  }else{
+   rot('head',-.10*k,0,0);for(const [s,x] of [['L',1],['R',-1]]){arm(s,[x*.88,.42+.34*pump,.12],[x*.16,1,.14],k);twist('forearm.'+s,'hand.'+s,-x*.95*k);twist('hand.'+s,'grip.'+s,-x*.62*k);}
+  }
+ }else if(name==='Haaland_Flex'){
   const k=hold(.02,.24,.80,.98),pump=ease(beat(.42,.13))+ease(beat(.66,.13));
   rot('spine',-.10*k-.05*pump,0,0);rot('chest',-.10*k-.08*pump,0,0);rot('head',.05*k,.30*hold(.30,.44,.56,.70)-.30*hold(.56,.70,.80,.96),0);
   for(const [s,x] of [['L',1],['R',-1]]){arm(s,[x*.95,.18+.22*pump,.10],[-x*(.22+.26*pump),1,.12],k);twist('forearm.'+s,'hand.'+s,-x*.95*k);twist('hand.'+s,'grip.'+s,-x*.62*k);aim('hand.'+s,'grip.'+s,[-x*.75,.66,0],.6*k);} // fists curl in toward the head
@@ -395,7 +411,7 @@ function introPose(model,name,u){
  return v;
 }
 function choreoPose(model,c,t){
- if(c.intro)return introPose(model,c.procedural,Math.max(0,Math.min(1,t/c.duration)));
+ if(c.intro||c.win)return introPose(model,c.procedural,Math.max(0,Math.min(1,t/c.duration)));
  const name=c.procedural,u=Math.max(0,Math.min(1,t/(c.duration||1))),wave=Math.sin(Math.PI*2*u),ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
  const env=Math.sin(Math.PI*u),entry=1-ease(u),ready=ease(u),contact=15/24;
  let v=c.base?pose(model,model.clips[c.base],Math.min(t,model.clips[c.base].duration),true):poseRaw(model,model.clips.Idle,0);
@@ -798,10 +814,11 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  function reset(){captureCue=false;cueMix=0;pendingCosmetic=null;clock=null;pausedUntil=0;if(clip!=='Idle'&&shownPose){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=healthHP>0&&(healthHP<65||injurySeverity>0)?330:165;}clip='Idle';start=performance.now();hold=false;}
  function camera(phase){const sign=side==='p'?-1:1,old=cameraPhase;cameraPhase=phase;
  const ha=currentId===HAALAND||custom(currentId),base=(side==='p'?(ha?-.38:-2.31):.52);
- goal=phase==='portrait'?{az:(ha?(side==='p'?-.09:.30):.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:0,zoom:1,y:0};
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)goal={az:0,zoom:1,y:0};
+ const face=(ha?(side==='p'?-.09:.30):.66)-base;
+ goal=phase==='victory'?{az:face,zoom:.86,y:.88}:phase==='portrait'?{az:(ha?(side==='p'?-.09:.30):.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:0,zoom:1,y:0};
+ if(phase!=='victory'&&matchMedia('(prefers-reduced-motion: reduce)').matches)goal={az:0,zoom:1,y:0};
  // Cuts are deliberate; return to the wide shot before a projectile is created.
- if(phase==='portrait'||old==='portrait'||phase==='release'){cam={...goal};if(ready&&active)draw(performance.now());}
+ if(phase==='portrait'||old==='portrait'||phase==='victory'||old==='victory'||phase==='release'){cam={...goal};if(ready&&active)draw(performance.now());}
  }
  function hitStop(ms){if(!ready||!active)return;pausedUntil=performance.now()+ms;start+=ms;}
  async function set(id){if(currentId===id)return;clearMotion();currentId=id;let key=++serial;active=null;ready=false;previousPose=null;shownPose=null;previousDelta=null;host.classList.remove('rig-ready','rig-loading');reset();if(!manifest[id])return;host.classList.add('rig-loading');
@@ -827,7 +844,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,active.keeper?0:active.hasBat?2:1);
  let c=active.clips[clip]||active.clips.Idle,dur=c.duration||1,t=Math.max(0,((pausedUntil>now?pausedUntil:now)-start)/1000);
  if(testTime===null&&clock&&clip!=='Idle'){const wall=t,keys=clock;let i=0;while(i<keys.length-2&&wall>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],f=Math.min(1,Math.max(0,(wall-a[0])/(b[0]-a[0])));t=wall>=keys[keys.length-1][0]?dur:a[1]+(b[1]-a[1])*f;}
- if(forcedTime!==null)t=Math.min(dur,Math.max(0,forcedTime));else if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
+ if(forcedTime!==null)t=Math.min(dur,Math.max(0,forcedTime));else if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(c.loop)t=c.loop+(t-c.loop)%(dur-c.loop);else if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
  clipTime=t;let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;for(const k of ['az','zoom','y'])cam[k]+=(goal[k]-cam[k])*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=(side==='p'?(currentId===HAALAND||custom(currentId)?-.38:-2.31):.52)+cam.az,ar=ow/oh,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom,eye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
  if(rigOverhead>0&&testTime===null){
   // Turn this fighter's camera around their feet with the arena's. It also backs away, or the head would look far too big from above.
@@ -847,7 +864,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  // Do not let cosmetic non-combat poses override an active injured limb.
  // Damaging return variants use the regional reaction, not a cosmetic override.
  const protective=healthHP>0&&(injurySeverity>0||healthHP<65);
- if(testTime===null&&protective&&(c.cosmetic||c.choreo&&!c.base)){
+ if(testTime===null&&protective&&!c.win&&(c.cosmetic||c.choreo&&!c.base)){
   const f=fatiguePose(active,pose(active,active.clips.Idle,0),injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity,gait(now));
   // A hurt athlete can lift the free arm in a modest victory gesture
   // while the injured leg, bat carry, and protected arm remain intact.

@@ -4,8 +4,9 @@
 window.JAYOSelect=(()=>{
  const root=document.getElementById('opponentSelect'),cards=[...root.querySelectorAll('.sel-card')],start=document.getElementById('selStart'),back=document.getElementById('selBack'),title=document.getElementById('selTitle');
  const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: reduce)');
- // How each fighter stands: turn toward the camera, and height adjustment for the shoes.
- const STAND={'men-soccer-virgil-van-dijk':{az:-.30},[VIRAT]:{az:.12},'men-soccer-gianluigi-donnarumma':{az:.30}};
+ // How each fighter stands: turn toward the camera, and the middle of their boots, which goes on the middle of the pedestal.
+ // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
+ const STAND={'men-soccer-virgil-van-dijk':{az:-.30,feet:[.034,0,.093]},[VIRAT]:{az:.12,feet:[.229,0,.001]},'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078]}};
  let picked=VIRAT,arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={};
 
  function standing(model,id,t){return view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));}
@@ -19,7 +20,7 @@ window.JAYOSelect=(()=>{
    const {unit,ped}=size(r,lift[id]),model=models[id],t=calm.matches?0:now/1000;
    fig.style.setProperty('--u',unit+'px');fig.style.setProperty('--ped',unit*ped+'px');
    return {id,model,ped,on,x:r.left-box.left+r.width/2,y:r.bottom-box.top-unit*ped*DECK,unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.34*(1-lift[id]),
-    clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?[model.center[0],0,0]:null,pose:m=>standing(m,id,t)};
+    clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?STAND[id].feet:null,pose:m=>standing(m,id,t)};
   }).sort((p,q)=>lift[p.id]-lift[q.id]);
   view.draw(items,box.width,box.height,dpr,window.JAYOPedestal?.draw);
  }

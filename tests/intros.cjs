@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const hook='return {set,play,reset,camera,';let src=read('rigs.js');assert.equal(src.split(hook).length,2);
-src=src.replace(hook,'(window.__rig??={})[side]={pose,model:()=>active};'+hook);
+src=src.replace('primitives.push({vao,','primitives.push({raw:["POSITION","JOINTS_0","WEIGHTS_0"].map(k=>acc(prim.attributes[k])),vao,');assert(src.includes('raw:['));src=src.replace(hook,'(window.__rig??={})[side]={pose,skeleton,blendPose,model:()=>active};'+hook);
 const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,getExtension:()=>null,getUniformLocation:(p,k)=>k,getError:()=>0},{get(o,k){if(k in o)return o[k];if(typeof k==='string'&&k===k.toUpperCase())return k;if(typeof k==='string'&&k.startsWith('create'))return ()=>({});return ()=>{};}});
 const host=()=>({dataset:{},append(){},querySelector:()=>null,getAttribute:()=>'',classList:{add(){},remove(){},contains:()=>false},style:{setProperty(){}}}),hosts={p:host(),e:host()};
 const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,getElementById:()=>null,createElement:()=>({clientWidth:260,clientHeight:360,setAttribute(){},getContext:()=>gl,style:{},toDataURL:()=>''})};
@@ -20,6 +20,7 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
  for(const a of roster)assert(M.intro(a),a.name+' has no intro, and neither does '+a.sport);
  assert(app.includes("JAYOSportMotion?.intro((side==='p'?p():e()).athlete)?.name"),'the battle plays the intro');
  const names=roster.map(a=>M.playerIntro(a)?.name).filter(Boolean);assert.equal(new Set(names).size,names.length,'two players share an intro');
+ const STAND=vm.runInNewContext('('+read('select.js').match(/const STAND=(\{.*\});/)[1]+')',{VIRAT});
  const middle={},shape={};// shape: where both arms point, comparable between fighters
  for(const id of PLAYABLE){
   const athlete=roster.find(a=>a.id===id),own=M.playerIntro(athlete);assert(own,id+' falls back to the sport intro');assert.equal(M.intro(athlete),own);
@@ -42,6 +43,16 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
    console.log(c.name.padEnd(24),clip.duration.toFixed(2)+'s','feet moved',feet.toFixed(3),m.hasBat?'bat clear of head by '+near.toFixed(2):'');
    if(c===own){middle[id]=[.35,.5,.65].map(u=>rig.pose(m,clip,clip.duration*u));shape[id]=middle[id].map(v=>['L','R'].flatMap(s=>[['upper_arm','forearm'],['forearm','hand']].map(([a,b])=>{const p=at(v,a+'.'+s),q=at(v,b+'.'+s),d=q.map((x,i)=>x-p[i]),l=Math.hypot(...d);return d.map(x=>x/l);})));}
   }
+  // In the idle stance his palms face his legs, so across the hand is the way they face. Flexing, they face his head.
+  if(id.includes('haaland'))for(const s of ['L','R']){const inward=world(middle[id][1],'hand.'+s)[0];assert(inward>.6,'his '+s+' fist faces his head: '+inward.toFixed(2));}
+  // The opponent screen leaves room for the whole intro: how far it goes to the side and up, as drawn there.
+  const stand=STAND[id];if(stand){const clip=m.clips[own.name],c=Math.cos(stand.az),sn=Math.sin(stand.az);let left=0,right=0,top=0;
+   for(let f=0;f<=12;f++){const B=rig.skeleton(m,rig.pose(m,clip,clip.duration*f/12));
+    for(const {raw:[P,J,W]} of m.primitives)for(let k=0;k<P[0].length/3;k+=3){let x=0,y=0,z=0,w=0;const a=P[0][k*3],b=P[0][k*3+1],d=P[0][k*3+2];
+     for(let n=0;n<4;n++){const e=W[0][k*4+n],t=J[0][k*4+n]*16;if(!e)continue;w+=e;x+=e*(B[t]*a+B[t+4]*b+B[t+8]*d+B[t+12]);y+=e*(B[t+1]*a+B[t+5]*b+B[t+9]*d+B[t+13]);z+=e*(B[t+2]*a+B[t+6]*b+B[t+10]*d+B[t+14]);}
+     x=x/w-stand.feet[0];z=z/w-stand.feet[2];const near=15/(15-(x*sn+z*c));const across=(x*c-z*sn)*near;left=Math.max(left,-across);right=Math.max(right,across);top=Math.max(top,y/w*near);}}
+   if(process.env.PRINT)console.log(id,'reach',[left,right,top].map(v=>v.toFixed(2)).join(','));
+   for(const [is,said,what] of [[left,stand.reach[0],'left'],[right,stand.reach[1],'right'],[top,stand.reach[2],'top']])assert(said>=is-.02&&said<is+.2,own.name+' reaches '+is.toFixed(2)+' to the '+what+', select.js says '+said);}
   // What each one is meant to show, half way through.
   const mid=middle[id][1],head=at(mid,'head')[1];
   if(id.includes('haaland'))for(const s of ['L','R']){assert(at(mid,'hand.'+s)[1]>at(mid,'forearm.'+s)[1]+.2&&at(mid,'forearm.'+s)[1]>at(mid,'chest')[1]-.2,'flexed arm '+s);}
@@ -55,5 +66,19 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
  const run=async(calm,ultimate)=>{let waited=0,played=null;const f=new Function('reduced','window','p','e','playCosmetic','wait','turnToken','return '+src)(()=>calm,win,()=>({athlete:kohli}),()=>({athlete:kohli}),(s,n)=>played=n,async ms=>{waited+=ms;},1);assert.equal(await f('e',{ultimate},1),true);return [played,waited];};
  assert.deepEqual(await run(false,true),['Kohli_Bat_Twirl',750]);assert.deepEqual(await run(true,true),[null,0]);assert.deepEqual(await run(false,false),[null,0]);
  assert(app.indexOf('await signatureLead(')>0&&app.indexOf('await signatureLead(')<app.indexOf('await animateTrackingContact(shot,sender'),'it plays before the shot');
+ // Picking a fighter on the pedestals, with the screen's own code and a stand-in clock.
+ {const sel=read('select.js'),body=sel.slice(sel.indexOf(' const EASE='),sel.indexOf(' function standing(')),pickSrc=sel.match(/ function pick\(id,focus\)\{[\s\S]*?\n \}/)[0];
+  const desk=calm=>new Function('calm','window','performance','cards','root','VIRAT','let picked=VIRAT,pickedAt=0;'+body+pickSrc+'return {pick,introNow};')({matches:calm},win,{now:()=>0},[],null,VIRAT);
+  const kit=id=>{const a=roster.find(x=>x.id===id),n=M.intro(a);return {athlete:a,clips:{[n.name]:{duration:n.duration}}};},[V,D,K]=['virgil','donnarumma','kohli'].map(k=>cards.find(c=>c.includes(k)));
+  const s=desk(false);let now=0;const run=(ms,seen=()=>{})=>{for(const end=now+ms;now<end;now+=16){const o={};for(const id of [V,D,K])o[id]=s.introNow(id,kit(id),now);seen(o,now);}};
+  run(100);assert(!s.introNow(K,kit(K),now),'nobody moves before a pick');
+  for(const id of [V,D,K]){let on=0,most=0,late=0;s.pick(id);run(3000,(o,t)=>{if(o[id]){on++;most=Math.max(most,o[id].w);assert.equal(o[id].clip,M.intro(roster.find(a=>a.id===id)).name);late=t;}for(const x of [V,D,K])if(x!==id)assert(!o[x],'only the pick plays');});assert(most>.99&&on*16>1600&&on*16<2100,id+' plays once, '+on*16+' ms');assert(now-late>900,'then stands still');}
+  // Switching half way: the new one starts at once, the old one settles without a jump.
+  s.pick(D);run(700);let w=1,frames=0;s.pick(V);run(500,o=>{if(o[D]){assert(w-o[D].w<.25&&o[D].w<=w,'no snap back');w=o[D].w;frames++;}if(frames===3)assert(o[V],'the new pick is already moving');});assert(!s.introNow(D,kit(D),now)&&s.introNow(V,kit(V),now));
+  // Tapping the same one again while they move changes nothing; coming straight back starts from the beginning.
+  const before=s.introNow(V,kit(V),now).time;s.pick(V);run(64);assert(s.introNow(V,kit(V),now).time>before,'a second tap does not restart it');
+  s.pick(D);run(48);s.pick(V);run(400);const again=s.introNow(V,kit(V),now);assert(again&&again.time<.45,'picked again, it starts again');
+  const still=desk(true);still.pick(D);assert(!still.introNow(D,kit(D),10)&&!still.introNow(D,kit(D),300),'Reduce Motion stands still');
+  assert(/start\.onclick=\(\)=>\{\n  if\(step==='opponent'\)\{show\('arena'\)/.test(sel),'confirming never waits');}
  console.log('Intros: '+PLAYABLE.length+' fighters, each with their own; '+roster.length+' athletes covered');
 })().catch(e=>{console.error(e);process.exit(1);});

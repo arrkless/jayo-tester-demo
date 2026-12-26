@@ -74,5 +74,5 @@ html.sel-open{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){#opponentSelect *{transition:none!important}}
 /* Light spilling off the top of the pedestal, drawn over the shoes like the glow in a photo. */
-.sel-fig::after{content:"";position:absolute;z-index:3;left:50%;bottom:calc(var(--ped,300px)*.10);width:calc(var(--ped,300px)*1.02);height:calc(var(--ped,300px)*.26);transform:translateX(-50%);background:radial-gradient(closest-side,#2aa5ff8c,#1c86ff40 55%,transparent);mix-blend-mode:screen;opacity:.35;transition:opacity .3s;pointer-events:none}
+.sel-fig::after{content:"";position:absolute;z-index:3;left:50%;bottom:calc(var(--ped,300px)*.10);width:calc(var(--ped,300px)*1.02);height:calc(var(--ped,300px)*.26);transform:translateX(calc(-50% + var(--dx,0px)));background:radial-gradient(closest-side,#2aa5ff8c,#1c86ff40 55%,transparent);mix-blend-mode:screen;opacity:.35;transition:opacity .3s;pointer-events:none}
 [aria-checked="true"] .sel-fig::after{opacity:1}

@@ -365,11 +365,13 @@ function introPose(model,name,u){
  // The bat is fixed to the right hand; this is where its tip is, seen from the hand.
  if(model.hasBat&&!model.batTip){const h=world('hand.R').m,d=[-.38159606,.19295758,.53507179].map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;model.batTip=[0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);}
  const bat=(to,k)=>{if(!model.hasBat)return;const h=world('hand.R').m,t=model.batTip;turn('hand.R',[0,1,2].map(i=>h[i]*t[0]+h[4+i]*t[1]+h[8+i]*t[2]),to,k);};
+ // Roll a bone about its own length.
+ const twist=(n,child,angle)=>{const a=world(n),b=world(child).p,x=norm(b.map((e,i)=>e-a.p[i])),q=[...x.map(e=>e*Math.sin(angle/2)),Math.cos(angle/2)],bone=v[ids.get(n)],p=world(up.get(ids.get(n))).q;bone.rotation=mq(mq(mq(inv(p),q),p),bone.rotation);};
  const beat=(at,w)=>Math.max(0,1-Math.abs(u-at)/w);
  if(name==='Haaland_Flex'){
   const k=hold(.02,.24,.80,.98),pump=ease(beat(.42,.13))+ease(beat(.66,.13));
   rot('spine',-.10*k-.05*pump,0,0);rot('chest',-.10*k-.08*pump,0,0);rot('head',.05*k,.30*hold(.30,.44,.56,.70)-.30*hold(.56,.70,.80,.96),0);
-  for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.95,.18+.22*pump,.10],[-x*(.22+.26*pump),1,.12],k);
+  for(const [s,x] of [['L',1],['R',-1]]){arm(s,[x*.95,.18+.22*pump,.10],[-x*(.22+.26*pump),1,.12],k);twist('forearm.'+s,'hand.'+s,-x*.95*k);twist('hand.'+s,'grip.'+s,-x*.62*k);aim('hand.'+s,'grip.'+s,[-x*.75,.66,0],.6*k);} // fists curl in toward the head
  }else if(name==='Kohli_Bat_Raise'){
   const k=hold(.02,.28,.80,.98),pump=ease(beat(.46,.12))+ease(beat(.68,.12));
   rot('spine',-.08*k,0,0);rot('chest',-.08*k,0,0);rot('head',-.22*k,0,0);
@@ -919,7 +921,9 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
    const c=item.center||[0,0,0],shift=I();shift[12]=-c[0];shift[13]=-c[1];shift[14]=-c[2];const m=mul(vp,shift);
    gl.uniformMatrix4fv(locVP,false,m);gl.uniform3fv(locEye,[eye[0]+c[0],eye[1]+c[1],eye[2]+c[2]]);gl.uniformMatrix4fv(locBone,false,skeleton(model,item.pose(model)));
    for(const p of model.primitives){
-    if(item.clip&&model.corrections){sampleCorrectives(model,item.clip,item.clipTime||0,p.delta);gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);}
+    if(item.clip&&model.corrections){sampleCorrectives(model,item.clip,item.clipTime||0,p.delta);
+     if(item.mix?.w>0){const d=p.fatigueDelta?.length===p.delta.length?p.fatigueDelta:p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(model,item.mix.clip,item.mix.time,d);for(let i=0;i<d.length;i++)p.delta[i]+=(d[i]-p.delta[i])*item.mix.w;}
+     gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);}
     gl.bindVertexArray(p.vao);gl.uniform4fv(locColor,p.color);gl.uniform1i(locBase,0);gl.uniform1i(locRough,1);gl.uniform1i(locHasBase,!!p.base);gl.uniform1i(locHasRough,!!p.rough);gl.uniform1f(locRoughness,p.roughness);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.base);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,p.rough);gl.drawElements(gl.TRIANGLES,p.count,p.type,0);}
   }
  }

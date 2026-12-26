@@ -6,33 +6,54 @@ window.JAYOSelect=(()=>{
  const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: reduce)');
  // How each fighter stands: turn toward the camera, and the middle of their boots, which goes on the middle of the pedestal.
  // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
- const STAND={'men-soccer-virgil-van-dijk':{az:-.30,feet:[.034,0,.093]},[VIRAT]:{az:.12,feet:[.229,0,.001]},'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078]}};
- let picked=VIRAT,arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={};
+ // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
+ const STAND={'men-soccer-virgil-van-dijk':{az:-.30,feet:[.034,0,.093],reach:[.8,.7,3.13]},[VIRAT]:{az:.12,feet:[.229,0,.001],reach:[1.8,1.13,4.06]},'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078],reach:[1.68,1.75,3.2]}};
+ let picked=VIRAT,arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={};
 
- function standing(model,id,t){return view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));}
+ // Selecting a fighter plays their intro once on the pedestal, over the idle stance. w eases it in and out, so picking someone
+ // else half way through settles the last one back to idle. It is only drawn: nothing ever waits for it.
+ const EASE=140,intro={};
+ function greet(id){if(!calm.matches)intro[id]={...intro[id],due:true};}
+ function introNow(id,model,now){
+  const s=intro[id],name=model&&window.JAYOSportMotion?.intro(model.athlete)?.name,clip=name&&model.clips[name];if(!s||!clip||calm.matches){if(s)s.w=0;return null;}
+  const step=Math.min(100,now-(s.seen??now));s.seen=now;s.w??=0;
+  if(s.due&&id!==picked)s.due=false;
+  if(s.due&&s.w===0){s.due=false;s.from=now;}
+  const time=(now-(s.from??-1e9))/1000,on=id===picked&&!s.due&&time<clip.duration-EASE/1000;
+  s.w=Math.max(0,Math.min(1,s.w+(on?step:-step)/EASE));
+  return s.w>0?{clip:name,time:Math.min(time,clip.duration),w:s.w*s.w*(3-2*s.w)}:null;
+ }
+ function standing(model,id,t,mix){const idle=view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));return mix?view.blendPose(idle,view.pose(model,model.clips[mix.clip],mix.time),mix.w):idle;}
 
  function paint(now){
   if(!view)return;raf=requestAnimationFrame(paint);if(document.hidden||step!=='opponent'||now-last<(window.JAYOKeys?.on?14:31))return;last=now;
   const box=root.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2,2200/Math.max(box.width,box.height));
+  const top=title.getBoundingClientRect().bottom-box.top+6;
   const items=cards.map(card=>{
    const id=card.dataset.id,on=id===picked,fig=card.querySelector('.sel-fig'),r=fig.getBoundingClientRect(),goal=on?1:0;
    lift[id]=(lift[id]??goal)+(goal-(lift[id]??goal))*(calm.matches?1:.18);
-   const {unit,ped}=size(r,lift[id]),model=models[id],t=calm.matches?0:now/1000;
+   let {unit,ped}=size(r,lift[id]);const model=models[id],t=calm.matches?0:now/1000,mix=introNow(id,model,now);let cx=r.left-box.left+r.width/2;
+   pull[id]=(pull[id]??0)+((mix?1:0)-(pull[id]??0))*.2;
+   if(pull[id]>.002){const [lhs,rhs,up]=STAND[id].reach,edge=box.width-4;
+    // Near the edge of a phone the fighter and pedestal also slide inward a little, so they need not shrink as much.
+    const fit=Math.min(unit,(cx+SLIDE-4)/lhs,(edge+SLIDE-cx)/rhs,(r.bottom-box.top-top)/(up+ped*DECK)),to=Math.max(4+fit*lhs,Math.min(edge-fit*rhs,cx));
+    unit+=(fit-unit)*pull[id];cx+=(to-cx)*pull[id];}
+   fig.style.setProperty('--dx',cx-(r.left-box.left+r.width/2)+'px');
    fig.style.setProperty('--u',unit+'px');fig.style.setProperty('--ped',unit*ped+'px');
-   return {id,model,ped,on,x:r.left-box.left+r.width/2,y:r.bottom-box.top-unit*ped*DECK,unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.34*(1-lift[id]),
-    clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?STAND[id].feet:null,pose:m=>standing(m,id,t)};
+   return {id,model,ped,on,x:cx,y:r.bottom-box.top-unit*ped*DECK,unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.34*(1-lift[id]),
+    clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?STAND[id].feet:null,mix,pose:m=>standing(m,id,t,mix)};
   }).sort((p,q)=>lift[p.id]-lift[q.id]);
   view.draw(items,box.width,box.height,dpr,window.JAYOPedestal?.draw);
  }
  // Sizes in model units: a fighter is 3.16 tall. On a phone the pedestal is narrower so the fighters can be bigger.
- const DECK=.215;
+ const DECK=.215,SLIDE=26;
  function size(r,up){
   const phone=innerWidth<=760,ped=phone?1.75:2.75,grow=phone?0:.07;
   return {ped,unit:Math.min(r.width/(ped*1.04),r.height/((3.3+ped*.26)*(1+grow)))*(1+grow*up)};
  }
 
  function pick(id,focus){
-  picked=id;pickedAt=performance.now();
+  const again=id===picked&&intro[id]?.w>0;picked=id;pickedAt=performance.now();if(!again)greet(id);
   for(const c of cards){const on=c.dataset.id===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;if(on)root.style.setProperty('--cols',cards.map(x=>x===c?'1.75fr':'1fr').join(' '));if(on&&focus)c.focus({preventScroll:true});}
  }
  cards.forEach((c,i)=>{
@@ -91,7 +112,7 @@ window.JAYOSelect=(()=>{
   if(resolve)return Promise.resolve(null);
   cancelable=!first;root.hidden=false;document.documentElement.classList.add('sel-open');document.getElementById('battle-root').inert=true;
   if(!first){picked=rivals[0];arena=map.id;}
-  pick(picked);show('opponent');lift={};
+  pick(picked);show('opponent');lift={};pull={};
   if(!view)ready();
   if(view){
    raf=requestAnimationFrame(paint);

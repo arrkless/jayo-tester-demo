@@ -19,7 +19,7 @@ const JAYOCombatAssist=(()=>{
   const g=shot.contact||engine.trackingGeometry(shot.profile,Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y));
   const energy=shot.receiver.energy,moveCost=shot.contact?.movementCost??(shot.travel>=engine.trackingTuning.travelCostThreshold&&energy>=engine.trackingTuning.moveEnergyCost?engine.trackingTuning.moveEnergyCost:0);
   const eligible=(g.zone==='glancing'||g.intercept)&&energy-moveCost>=engine.trackingVolleyCost(shot);
-  const message=energy-moveCost<engine.trackingVolleyCost(shot)?'NEED ENERGY FOR RALLY':eligible?'STOP · TAP GREEN':g.zone==='direct'?'SLOW · MOVE TO RIM':'DODGE · MOVE BACK TO RIM';
+  const message=energy-moveCost<engine.trackingVolleyCost(shot)?'NEED ENERGY FOR RALLY':eligible?(engine.isKeeper(shot.receiver.athlete)?'RIM · TAP GREEN':'RIM · FLICK ON GREEN'):g.zone==='direct'?'SLOW · MOVE TO RIM':'DODGE · MOVE BACK TO RIM';
   return {eligible,message,geometry:g};
  }
  function poseFor(f,penalties){

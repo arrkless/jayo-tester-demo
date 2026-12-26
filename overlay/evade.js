@@ -3,6 +3,7 @@
 window.JAYOEvade=(()=>{
  const control=document.getElementById('evadeControl'),stick=document.getElementById('evadeStick'),label=document.getElementById('evadeStatus'),fighter=document.getElementById('pFighter'),stage=document.getElementById('stage');
  let aiming=null,active=null,offset={x:0,y:0},vector={x:0,y:0},pointer=null,origin=null,dragging=false,keys=new Set(),raf=0,resolveWindow=null,tapAt=null,tapEligible=false,attackRaf=0;
+ let thumb=null,flickSamples=[];
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const assisted=window.JAYOCombatAssist?.enabled!==false,deadzone=assisted?10:7,tapDuration=assisted?380:220;
  const gestureDeadzone=()=>assisted&&aiming?.returnAim?6:deadzone;
@@ -39,25 +40,58 @@ window.JAYOEvade=(()=>{
  }
  function keyVector(){input(Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a')),Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w')));}
  // Slightly shorter thumb travel; preserve tap/drag separation and normalized max speed.
- const pointerTravel=.30;
- function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<gestureDeadzone())return;dragging=true;input(dx/(r.width*pointerTravel),dy/(r.height*pointerTravel));}
- stick.addEventListener('pointerdown',e=>{if((!active&&!aiming)||pointer!==null)return;e.preventDefault();pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);});
+ const pointerTravel=.30,flickWindowMs=110;
+ // Record recent thumb positions only during an eligible green window. The
+ // flick is measured from the current held position, never the touch origin.
+ function syncFlick(now=performance.now()){
+  if(!assisted||!active?.tracking||pointer===null||!thumb||!window.JAYOCounter?.canFlick?.(now)){flickSamples=[];return;}
+  flickSamples=flickSamples.filter(p=>now-p.t<=flickWindowMs);
+  const last=flickSamples.at(-1);
+  if(!last||last.t!==now||last.x!==thumb.x||last.y!==thumb.y)flickSamples.push({x:thumb.x,y:thumb.y,t:now});
+ }
+ function flick(e,now,r){
+  syncFlick(now);
+  if(!flickSamples.length)return false;
+  const min=Math.max(12,Math.min(19,Math.min(r.width,r.height)*.15));
+  let best=null,dist=0;
+  for(const q of flickSamples){
+   const dx=e.clientX-q.x,dy=e.clientY-q.y,mag=Math.hypot(dx,dy);
+   if(mag>dist){dist=mag;best={dx,dy};}
+  }
+  if(dist<min||!best)return false;
+  const {dx,dy}=best,lane=Math.abs(dx)>=Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'backward':'forward');
+  return !!window.JAYOCounter?.captureFlick?.(now,lane);
+ }
+ function point(e){
+  const r=stick.getBoundingClientRect(),now=performance.now();
+  if(assisted&&active?.tracking&&flick(e,now,r))return true;
+  thumb={x:e.clientX,y:e.clientY};
+  const dx=e.clientX-origin.x,dy=e.clientY-origin.y;
+  if(!dragging&&Math.hypot(dx,dy)<gestureDeadzone())return false;
+  dragging=true;input(dx/(r.width*pointerTravel),dy/(r.height*pointerTravel));return false;
+ }
+ stick.addEventListener('pointerdown',e=>{if((!active&&!aiming)||pointer!==null)return;e.preventDefault();pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};thumb={...origin};flickSamples=[];dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);});
  stick.addEventListener('pointermove',e=>{if((active||aiming)&&e.pointerId===pointer){e.preventDefault();point(e);}});
  function release(e){
   if(e.pointerId!==pointer)return;
   const valid=e.type!=='pointercancel'&&e.type!=='lostpointercapture';
-  if(valid&&origin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>=gestureDeadzone()&&!dragging)point(e);
+  if(valid&&origin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
+   const changed=thumb&&Math.hypot(e.clientX-thumb.x,e.clientY-thumb.y)>0;
+   if((!dragging&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>=gestureDeadzone())||(assisted&&active?.tracking&&changed)){
+    if(point(e))return; // a final touch-up can complete a green flick
+   }
+  }
   const lane=aiming&&dragging?aimLane(vector):null;
   const error=aiming&&!aiming.returnAim&&aiming.chargeStart!==null?performance.now()-aiming.chargeStart-TurnEngine.attackTimingTuning.centerMs:null;
   const capture=valid&&active?.tracking&&(tapEligible||(assisted&&window.JAYOCounter?.canTap()))&&!dragging&&tapAt!==null&&performance.now()-tapAt<=tapDuration;
-  const downAt=tapAt;pointer=null;origin=null;dragging=false;tapAt=null;tapEligible=false;input(0,0);
+  const downAt=tapAt;pointer=null;origin=null;thumb=null;flickSamples=[];dragging=false;tapAt=null;tapEligible=false;input(0,0);
   if(aiming&&lane&&valid)endAim(lane,error);else if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}else if(capture)window.JAYOCounter?.captureTap(performance.now(),assisted?downAt:null);
  }
  stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);stick.addEventListener('lostpointercapture',release);
  window.addEventListener('keydown',e=>{if(aiming&&e.key==='Escape'){e.preventDefault();endAim();return;}if((!active&&!aiming)||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d'].includes(e.key)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();keys.add(e.key);if(aiming&&!aiming.returnAim)startCharge();keyVector();});
  window.addEventListener('keyup',e=>{if(keys.has(e.key)){const lane=aiming?aimLane(vector):null,error=aiming&&!aiming.returnAim&&aiming.chargeStart!==null?performance.now()-aiming.chargeStart-TurnEngine.attackTimingTuning.centerMs:null;keys.delete(e.key);keyVector();if(aiming&&lane&&!keys.size)endAim(lane,error);else if(aiming&&!aiming.returnAim&&!keys.size){clearCharge();label.textContent='DRAG & HOLD';}}});
- window.addEventListener('blur',()=>{keys.clear();pointer=null;origin=null;dragging=false;input(0,0);if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}});
- function stop(status='MOVE'){clearCharge();cancelAnimationFrame(raf);active=null;pointer=null;tapAt=null;tapEligible=false;keys.clear();input(0,0);control.dataset.defensePhase='idle';control.dataset.ready='false';stick.setAttribute('aria-disabled','true');label.textContent=status;control.style.setProperty('--evade-time','0%');}
+ window.addEventListener('blur',()=>{keys.clear();pointer=null;origin=null;thumb=null;flickSamples=[];dragging=false;input(0,0);if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}});
+ function stop(status='MOVE'){clearCharge();cancelAnimationFrame(raf);active=null;pointer=null;thumb=null;flickSamples=[];tapAt=null;tapEligible=false;keys.clear();input(0,0);control.dataset.defensePhase='idle';control.dataset.ready='false';stick.setAttribute('aria-disabled','true');label.textContent=status;control.style.setProperty('--evade-time','0%');}
  function reset(){const prior=aiming;aiming=null;prior?.onReset?.();control.dataset.aimLane='';stop();window.JAYOTimingHUD?.clear('return');if(resolveWindow){const r=resolveWindow;resolveWindow=null;r({distance:0,x:0,y:0,nx:0,ny:0});}position(0,0);}
  function begin(f,move,ms){
   reset();
@@ -74,10 +108,10 @@ window.JAYOEvade=(()=>{
   });
  }
  function recover(){stop();fighter.classList.add('evade-recover');position(0,0);setTimeout(()=>fighter.classList.remove('evade-recover'),280);}
- function trackingBegin(){reset();active={tracking:true};control.dataset.defensePhase='evade';control.dataset.ready='true';stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Move in any direction to evade the tracking shot');label.textContent='MOVE · TRACKING';}
+ function trackingBegin(){reset();active={tracking:true};control.dataset.defensePhase='evade';control.dataset.ready='true';stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label',assisted?'Hold and drag to move; flick on green to return':'Move in any direction to evade the tracking shot');label.textContent='MOVE · TRACKING';}
  function trackingVector(){return {...vector};}
  function trackingStatus(locked,guide=null){label.textContent=guide|| (locked?'MOVE · DODGE':'MOVE · TRACKING');}
  function trackingEnd(){stop('CONTACT');}
  function returnShift(movement){const bounds=stage.getBoundingClientRect(),radius=Math.min(88,bounds.width*.20,bounds.height*.23)*1.22;position((movement?.nx||0)*radius,(movement?.ny||0)*radius*.75);setTimeout(recover,240);}
- return {begin,reset,recover,aim,aimReturn,returnShift,trackingBegin,trackingVector,trackingStatus,trackingEnd};
+ return {begin,reset,recover,aim,aimReturn,returnShift,trackingBegin,trackingVector,trackingStatus,trackingEnd,syncFlick};
 })();

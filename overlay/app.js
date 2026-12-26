@@ -349,8 +349,10 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);charge(sender,shot.move,a,cp);}
  return new Promise(resolve=>{
   function finish(cancelled=false){stageEl.dataset.captureSlow='false';trackingCue(null,null,0,false);if(ball){window.JAYOBall?.detach(ball);ball.remove();}if(cancelled){trackingClear();resolve(null);return;}
+   const flickLane=manual&&timingStarted?window.JAYOCounter.returnLane():null;
    const error=manual?(timingStarted?window.JAYOCounter.end():null):aiTiming;
    const contact=TurnEngine.trackingResolve(shot,error);
+   if(contact.returned&&flickLane)contact.returnLane=flickLane;
    if(manual){window.JAYOEvade.trackingEnd();if(!timingStarted)window.JAYOTimingHUD?.clear('rally');}
    const hitPoint={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
    if(contact.returned){banner('PERFECT VOLLEY');effect('float-damage evade-text',hitPoint,750,'VOLLEY');if(!manual&&!reduced())window.JAYORigs.play(receiver,(receiver==='p'?p():e()).athlete.sport==='cricket'?'Cover_Drive':'Cannon_Shot');}
@@ -414,7 +416,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    const locked=shot.t>=tp.lockMs;
    trackingCue(shot,base,radius,true,locked);
    const guide=manual&&assisted&&locked&&!shot.committed?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine):null;
-    if(guide){const cue=$('#trackingLockState');if(cue)cue.textContent=guide.message;}
+    if(guide){const cue=$('#trackingLockState');if(cue)cue.textContent=window.JAYOCounter.canFlick(realNow)?'FLICK NOW · RETURN':guide.message;}
    const stage=$('#stage'),projectedAim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
    window.JAYOTrajectory.draw($('#trackingTrajectory'),{from,to:projectedAim,progress:clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),path,width:stage.clientWidth,height:stage.clientHeight,locked,manual,dpr:window.devicePixelRatio});
    if(timingStarted)window.JAYOCounter.update(now);
@@ -437,8 +439,9 @@ async function animateTrackingExchange(side,move,actor,target,token,placement,re
   TurnEngine.trackingExchangeAdvance(e,contact);
   if(contact.returned){
    if(receiver==='p'){
-    banner('CAPTURED · SWIPE TO RETURN');
-    nextPlacement=await window.JAYOEvade.aimReturn(window.JAYOCombatAssist.enabled?2400:900,TurnEngine.attackPlacement());
+    if(contact.returnLane){nextPlacement=contact.returnLane;banner('VOLLEY · '+nextPlacement.toUpperCase());}
+    else {banner('CAPTURED · SWIPE TO RETURN');
+     nextPlacement=await window.JAYOEvade.aimReturn(window.JAYOCombatAssist.enabled?2400:900,TurnEngine.attackPlacement());}
     if(token!==turnToken||!nextPlacement){trackingClear();return null;}
     if(!reduced())window.JAYORigs.play(receiver,p().athlete.sport==='cricket'?'Cover_Drive':'Cannon_Shot');
    }

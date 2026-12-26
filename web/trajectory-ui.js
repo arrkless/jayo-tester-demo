@@ -21,11 +21,19 @@ const JAYOTrajectory=(()=>{
  }
  // How big the bomb punt looks: 0 is its real size, 1 its biggest, at the top. It is back to real size before it lands. Looks only.
  function swell(t){t=clamp(t,0,1);if(t<.45)return Math.pow(Math.sin(t/.45*Math.PI/2),1.6);const k=(t-.45)/.45;return k>=1?0:Math.pow(Math.cos(k*Math.PI/2),1.6);}
+ /* Curve Shot: past the camera at a shallow angle and only part of the way to it, out wide, then a hard hook into the opponent.
+    bend.out is how far it swings past the opponent, bend.front how far it comes toward the viewer, in pixels. */
+ const PASS=.40;
+ function curlPoint(from,to,t,{out,front},most){
+  const c1={x:from.x+(to.x-from.x)*.55,y:from.y+front},c2={x:to.x+out,y:to.y+(from.y-to.y)*.32+front*.3},v=1-t,a=v*v*v,b=3*v*v*t,c=3*v*t*t,d=t*t*t;
+  const q=t<PASS?Math.sin(t/PASS*Math.PI/2):Math.pow(Math.cos((t-PASS)/(1-PASS)*Math.PI/2),2);
+  return {x:a*from.x+b*c1.x+c*c2.x+d*to.x,y:a*from.y+b*c1.y+c*c2.y+d*to.y,grow:1+(most-1)*q};
+ }
  /* Haaland's kicks: off the foot straight at the viewer, close to the lens, then curling away to the opponent. Looks only:
     it starts at `from`, ends exactly on `to` at t=1, and grow is 1 at both ends. most: how many times bigger it is at the lens. */
  const NEAR=.34;
- function lensPoint(from,to,t,{lens,most}){
-  t=clamp(t,0,1);
+ function lensPoint(from,to,t,{lens,most,bend}){
+  t=clamp(t,0,1);if(bend)return curlPoint(from,to,t,bend,most);
   // How near it is, in distance, not in size: that is why it rushes up at the lens and shrinks quickly once it is past it.
   const q=t<NEAR?Math.sin(t/NEAR*Math.PI/2):Math.pow(Math.cos((t-NEAR)/(1-NEAR)*Math.PI/2),1.5),grow=1/(1-(1-1/most)*q),k=(grow-1)/(most-1),u=t*t*(3-2*t);
   return {x:(from.x+(to.x-from.x)*u)*(1-k)+lens.x*k,y:(from.y+(to.y-from.y)*u)*(1-k)+lens.y*k,grow};
@@ -69,7 +77,7 @@ const JAYOTrajectory=(()=>{
   ctx.restore();
  }
  function clear(canvas){if(!canvas)return;canvas.hidden=true;delete canvas.dataset.locked;const ctx=canvas.getContext?.('2d');if(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);}}
- return {NEAR,point,lensPoint,swell,samples,draw,clear};
+ return {NEAR,PASS,point,lensPoint,swell,samples,draw,clear};
 })();
 if(typeof window!=='undefined')window.JAYOTrajectory=JAYOTrajectory;
 if(typeof module!=='undefined')module.exports=JAYOTrajectory;

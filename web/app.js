@@ -529,11 +529,13 @@ async function superSlideCoil(side,token,windupMs){
  await wait(S.COIL);if(token!==turnToken)fx.cancel();
 }
 // Haaland's kicks come out at the viewer and curl back to the opponent. Not his headers. Looks only: contact time and place are the engine's.
-function lensKick(a,move,path,depth,own,calm){
+function lensKick(a,move,path,depth,own,calm,dir=1){
  if(a.id!=='men-soccer-erling-haaland'||move.header||!depth&&path==='HIGH ARC')return null;
  const s=$('#stage'),W=s.clientWidth,H=s.clientHeight,big=Math.min(H*.36,W*.31)*(depth?.7:move.ultimate?1.2:1);
  // Reduce Motion keeps the forward curve, but the ball barely grows.
- return {lens:{x:W*(path==='CURVE'?.45:.53),y:H*(calm?.80:.82)},most:calm?1.3:Math.max(1.3,big/own)};
+ // Curve Shot is about the bend, so it stays further from the camera and the hook does the work.
+ if(path==='CURVE')return {bend:{out:dir*Math.min(W*.30,H*.65),front:H*.17},most:calm?1.3:Math.max(1.3,1+(big/own-1)*.33)};
+ return {lens:{x:W*.53,y:H*(calm?.80:.82)},most:calm?1.3:Math.max(1.3,big/own)};
 }
 function animateTrackingContact(shot,sender,receiver,token,policy){
  const tp=shot.profile,a=(sender==='p'?p():e()).athlete,above=!tp.depth&&window.JAYOOverhead?.ground?.()||null,base=above?.base||pos(receiver,'body');let from=pos(sender,'body');
@@ -623,7 +625,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(shot.t>=tp.lockMs,assisted&&shot.t>=tp.lockMs?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine).message:null);
    if(above&&!nearDown){nearDown=true;const kick=start+tp.windupMs;window.JAYOOverhead.down(kick+tp.flightMs*(window.JAYOOverhead.PEAK+.012),Math.max(120,start+tp.lockMs-40-kick-tp.flightMs*(window.JAYOOverhead.PEAK+.012)));}
    if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');window.JAYORigs.contact?.(sender);from=launchOrigin(sender,shot.move,a,true);if(slash)slash.strike(from,base);else animeRelease(sender,from,cp,base,tp.depth||0);if(bomb)banner((shot.move.ultimate?shot.move.name.toUpperCase():'BOMB PUNT')+(manual?' · RUN!':''));ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;ball.style.setProperty('--accuracy-scale',window.JAYOCombatAssist.ballScale(shot.move.acc));
-    if(ballCount<2){own=ball.offsetWidth||29;kick=lensKick(a,shot.move,path,tp.depth,own,reduced());}
+    if(ballCount<2){own=ball.offsetWidth||29;kick=lensKick(a,shot.move,path,tp.depth,own,reduced(),base.x>=from.x?1:-1);}
     if(ballCount>1){
      ball.classList.add('burst-ball');
      burst=window.JAYOBurst.begin({layer:$('#fx'),first:ball,from,count:ballCount,path,flightMs:tp.flightMs,sender,stage:stageEl,charge:shot.move.ultimate?1:0,trail:reduced()?null:(p,_,past)=>{if(signature&&!past)return;const tr=effect('trail',p,160);tr.style.color=past?'#7dff3c':cp.color;}});

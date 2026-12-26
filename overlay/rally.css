@@ -155,3 +155,8 @@
 @keyframes v96LimpIdle{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(2deg) translateY(-3px)}}
 @keyframes v96ArmIdle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(-4deg) translateY(1px)}}
 @media(prefers-reduced-motion:reduce){.stage .fighter[data-impairment="true"]:not(.rig-ready) img{animation:none}}
+
+/* V98: clearly signal the short directional return phase at phone sizes. */
+.stage .shared-defense[data-defense-phase="return-aim"] #evadeStick{outline:3px solid #c9ff32aa;outline-offset:3px;box-shadow:0 0 22px #b9fa4290}
+.stage .shared-defense[data-defense-phase="return-aim"] #evadeStatus{font-weight:900;letter-spacing:.035em}
+.stage .shared-defense[data-defense-phase="return-aim"] .aim-compass i{color:#ddff8f}

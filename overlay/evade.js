@@ -4,10 +4,11 @@ window.JAYOEvade=(()=>{
  const control=document.getElementById('evadeControl'),stick=document.getElementById('evadeStick'),label=document.getElementById('evadeStatus'),fighter=document.getElementById('pFighter'),stage=document.getElementById('stage');
  let aiming=null,active=null,offset={x:0,y:0},vector={x:0,y:0},pointer=null,origin=null,dragging=false,keys=new Set(),raf=0,resolveWindow=null,tapAt=null,tapEligible=false,attackRaf=0;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- const assisted=window.JAYOCombatAssist?.enabled!==false,deadzone=assisted?10:7,tapDuration=assisted?260:220;
+ const assisted=window.JAYOCombatAssist?.enabled!==false,deadzone=assisted?10:7,tapDuration=assisted?380:220;
+ const gestureDeadzone=()=>assisted&&aiming?.returnAim?6:deadzone;
  function position(x,y){offset={x,y};fighter.style.setProperty('--evade-x',x+'px');fighter.style.setProperty('--evade-y',y+'px');}
  function input(x,y){const len=Math.hypot(x,y)||1;vector={x:x/Math.max(1,len),y:y/Math.max(1,len)};if(active&&!active.tracking&&!active.engaged&&Math.hypot(vector.x,vector.y)>.2){active.engaged=true;position(offset.x+vector.x*active.radius*.16,offset.y+vector.y*active.radius*.12);}if(aiming){const lane=aimLane(vector);if(aiming.returnAim)label.textContent=lane?"RELEASE · "+lane.toUpperCase():"SWIPE TO RETURN";else if(aiming.chargeStart!==null)attackFeedback(performance.now());else label.textContent="DRAG & HOLD";control.dataset.aimLane=lane||"";}const travel=Math.min(19,stick.clientWidth*.27);stick.style.setProperty('--knob-x',vector.x*travel+'px');stick.style.setProperty('--knob-y',vector.y*travel+'px');}
- function aimLane(v){if(Math.hypot(v.x,v.y)<.24)return null;return Math.abs(v.x)>=Math.abs(v.y)?(v.x>0?'right':'left'):(v.y>0?'backward':'forward');}
+ function aimLane(v){if(Math.hypot(v.x,v.y)<(assisted&&aiming?.returnAim ? .16 : .24))return null;return Math.abs(v.x)>=Math.abs(v.y)?(v.x>0?'right':'left'):(v.y>0?'backward':'forward');}
  function clearCharge(){cancelAnimationFrame(attackRaf);attackRaf=0;control.dataset.attackPhase='';control.style.setProperty('--attack-progress','0%');if(aiming&&!aiming.returnAim){aiming.chargeStart=null;window.JAYOTimingHUD?.attackReady(TurnEngine.attackTimingProfile(aiming.athlete));}else window.JAYOTimingHUD?.clear('attack');}
  function attackFeedback(now){
   if(!aiming||aiming.returnAim||aiming.chargeStart===null)return;
@@ -39,18 +40,18 @@ window.JAYOEvade=(()=>{
  function keyVector(){input(Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a')),Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w')));}
  // Slightly shorter thumb travel; preserve tap/drag separation and normalized max speed.
  const pointerTravel=.30;
- function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<deadzone)return;dragging=true;input(dx/(r.width*pointerTravel),dy/(r.height*pointerTravel));}
+ function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<gestureDeadzone())return;dragging=true;input(dx/(r.width*pointerTravel),dy/(r.height*pointerTravel));}
  stick.addEventListener('pointerdown',e=>{if((!active&&!aiming)||pointer!==null)return;e.preventDefault();pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);});
  stick.addEventListener('pointermove',e=>{if((active||aiming)&&e.pointerId===pointer){e.preventDefault();point(e);}});
  function release(e){
   if(e.pointerId!==pointer)return;
   const valid=e.type!=='pointercancel'&&e.type!=='lostpointercapture';
-  if(valid&&origin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>=deadzone&&!dragging)point(e);
+  if(valid&&origin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>=gestureDeadzone()&&!dragging)point(e);
   const lane=aiming&&dragging?aimLane(vector):null;
   const error=aiming&&!aiming.returnAim&&aiming.chargeStart!==null?performance.now()-aiming.chargeStart-TurnEngine.attackTimingTuning.centerMs:null;
   const capture=valid&&active?.tracking&&(tapEligible||(assisted&&window.JAYOCounter?.canTap()))&&!dragging&&tapAt!==null&&performance.now()-tapAt<=tapDuration;
-  pointer=null;origin=null;dragging=false;tapAt=null;tapEligible=false;input(0,0);
-  if(aiming&&lane&&valid)endAim(lane,error);else if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}else if(capture)window.JAYOCounter?.captureTap(performance.now());
+  const downAt=tapAt;pointer=null;origin=null;dragging=false;tapAt=null;tapEligible=false;input(0,0);
+  if(aiming&&lane&&valid)endAim(lane,error);else if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}else if(capture)window.JAYOCounter?.captureTap(performance.now(),assisted?downAt:null);
  }
  stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);stick.addEventListener('lostpointercapture',release);
  window.addEventListener('keydown',e=>{if(aiming&&e.key==='Escape'){e.preventDefault();endAim();return;}if((!active&&!aiming)||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d'].includes(e.key)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();keys.add(e.key);if(aiming&&!aiming.returnAim)startCharge();keyVector();});
@@ -75,7 +76,7 @@ window.JAYOEvade=(()=>{
  function recover(){stop();fighter.classList.add('evade-recover');position(0,0);setTimeout(()=>fighter.classList.remove('evade-recover'),280);}
  function trackingBegin(){reset();active={tracking:true};control.dataset.defensePhase='evade';control.dataset.ready='true';stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Move in any direction to evade the tracking shot');label.textContent='MOVE · TRACKING';}
  function trackingVector(){return {...vector};}
- function trackingStatus(locked){label.textContent=locked?'MOVE · DODGE':'MOVE · TRACKING';}
+ function trackingStatus(locked,guide=null){label.textContent=guide|| (locked?'MOVE · DODGE':'MOVE · TRACKING');}
  function trackingEnd(){stop('CONTACT');}
  function returnShift(movement){const bounds=stage.getBoundingClientRect(),radius=Math.min(88,bounds.width*.20,bounds.height*.23)*1.22;position((movement?.nx||0)*radius,(movement?.ny||0)*radius*.75);setTimeout(recover,240);}
  return {begin,reset,recover,aim,aimReturn,returnShift,trackingBegin,trackingVector,trackingStatus,trackingEnd};

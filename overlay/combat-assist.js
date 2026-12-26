@@ -6,13 +6,21 @@ const JAYOCombatAssist=(()=>{
  // Display effective (context/release-adjusted) accuracy, from 65%=1.00 to
  // 100%=1.25, extrapolated gently below 65% to a minimum of .78.
  const ballScale=acc=>clamp(1+( (Number.isFinite(+acc)?+acc:85)-65)*.25/35,.78,1.25);
- function clock(start,profile,enabled,rate=.55){
-  const a=Math.max(0,profile.lockMs??0,profile.contactMs-70),b=Math.max(a,profile.centerMs+profile.windowMs/2),r=enabled?clamp(rate,.45,1):1;
+ function clock(start,profile,enabled,rate=.45){
+  const a=Math.max(0,profile.lockMs??profile.contactMs-70),b=Math.max(a,profile.centerMs+profile.windowMs/2),r=enabled?clamp(rate,.45,1):1;
   const realEnd=a+(b-a)/r;
   return {slowStart:a,slowEnd:b,rate:r,extraMs:realEnd-b,
    at(real){const t=Math.max(0,real-start);return start+(t<=a?t:t<realEnd?a+(t-a)*r:t-(realEnd-b));},
    slowed(real){const t=real-start;return r<1&&t>=a&&t<realEnd;}
   };
+ }
+ // Predict the contact zone after tracking lock; classification and cost remain authoritative.
+ function rallyGuide(shot,engine){
+  const g=shot.contact||engine.trackingGeometry(shot.profile,Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y));
+  const energy=shot.receiver.energy,moveCost=shot.contact?.movementCost??(shot.travel>=engine.trackingTuning.travelCostThreshold&&energy>=engine.trackingTuning.moveEnergyCost?engine.trackingTuning.moveEnergyCost:0);
+  const eligible=(g.zone==='glancing'||g.intercept)&&energy-moveCost>=engine.trackingVolleyCost(shot);
+  const message=energy-moveCost<engine.trackingVolleyCost(shot)?'NEED ENERGY FOR RALLY':eligible?'STOP · TAP GREEN':g.zone==='direct'?'SLOW · MOVE TO RIM':'DODGE · MOVE BACK TO RIM';
+  return {eligible,message,geometry:g};
  }
  function poseFor(f,penalties){
   const agi=penalties?.agility||0,vol=penalties?.volley||0;
@@ -21,7 +29,7 @@ const JAYOCombatAssist=(()=>{
  }
  const defenseMode=search=>new URLSearchParams(search||'').get('defense')==='classic'?'classic':'assist';
  const enabled=typeof location==='undefined'||defenseMode(location.search)==='assist';
- return {ballScale,clock,poseFor,defenseMode,enabled};
+ return {ballScale,clock,rallyGuide,poseFor,defenseMode,enabled};
 })();
 if(typeof window!=='undefined')window.JAYOCombatAssist=JAYOCombatAssist;
 if(typeof module!=='undefined')module.exports=JAYOCombatAssist;

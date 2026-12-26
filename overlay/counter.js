@@ -44,7 +44,18 @@ window.JAYOCounter=(()=>{
   window.JAYOTimingHUD?.volleyFrame(s,now,clean?'clean':amber?'deflect':'miss',label.textContent,true);
   return true;
  }
- function captureTap(now=performance.now()){return canTap()&&press(windowState.timeSource?windowState.timeSource(now):now);}
+ function captureTap(now=performance.now(),downAt=null){
+  if(!canTap())return false;
+  const s=windowState,toVirtual=t=>s.timeSource?s.timeSource(t):t;
+  let stamp=toVirtual(now);
+  // Assisted: recognize a short stationary tap that *starts* on green, even
+  // when the finger lifts slightly late. Never backdate beyond the same tap.
+  if(s.assist&&Number.isFinite(downAt)&&downAt<=now&&now-downAt<=380){
+   const down=toVirtual(downAt);
+   if(Math.abs(down-s.center)<Math.abs(stamp-s.center))stamp=down;
+  }
+  return press(stamp);
+ }
  // Pointer gestures in tracking are classified by JAYOEvade; this listener is
  // retained only for the legacy counter preview. Accessibility activation and
  // C key are single-click equivalents of a short stationary tap.

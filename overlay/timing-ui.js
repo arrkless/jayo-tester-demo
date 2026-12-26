@@ -42,9 +42,9 @@ window.JAYOTimingHUD=(()=>{
   const message=quality==='perfect'?'PERFECT RELEASE':quality==='good'?'GOOD RELEASE':error<0?'EARLY RELEASE':'LATE RELEASE';
   paint({...attackSpec(profile),now:profile.centerMs+error,phase:quality,message,result:true});
  }
- function incoming(start,profile,now,canMove=true,contactShown=false){
+ function incoming(start,profile,now,canMove=true,contactShown=false,guide=null){
   paint({type:'rally',title:profile.depth?'RALLY TIMING':'VOLLEY TIMING',start,center:start+profile.centerMs,end:start+profile.totalMs,now,
-    phase:'incoming',available:false,message:!canMove?'NEED ENERGY':contactShown?'MOVE · DODGE':'MOVE · WAIT FOR GREEN'});
+    phase:'incoming',available:!!guide?.eligible,green:guide?.eligible?guide.geometry.cleanWindowMs/2:0,amber:guide?.eligible?profile.windowMs/2:0,message:guide?.message||(!canMove?'NEED ENERGY':contactShown?'MOVE · DODGE':'MOVE · WAIT FOR GREEN')});
  }
  function volleyFrame(s,now,phase,message,result=false){
   // width and cleanWidth are the same values used by captureTap/press;

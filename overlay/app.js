@@ -376,6 +376,9 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
   function frame(realNow){
    if(token!==turnToken){finish(true);return;}
    const now=clock.at(realNow),elapsed=now-start;stageEl.dataset.captureSlow=String(clock.slowed(realNow)&&!shot.committed);
+    // Do not strand a captured ball in the incoming animation: hand control
+    // directly to the return phase on the very next frame.
+    if(assisted&&manual&&shot.committed){finish();return;}
    // Exactly the same fixed steps as trackingSimulate. Human input replaces the policy vector.
    const n=TurnEngine.trackingTuning.ticks,interval=tp.contactMs/n;
    while(step<n&&elapsed>=(step+1)*interval){
@@ -383,7 +386,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
     TurnEngine.trackingStep(shot,input,(++step)*interval);
    }
    trackingOffset(receiver,shot.x,shot.y);
-   if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(shot.t>=tp.lockMs);
+   if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(shot.t>=tp.lockMs,assisted&&shot.t>=tp.lockMs?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine).message:null);
    if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;ball.style.setProperty('--accuracy-scale',window.JAYOCombatAssist.ballScale(shot.move.acc));}
    if(ball){
     const t=clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),aim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
@@ -409,11 +412,12 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    if(manual&&timingStarted&&!shot.committed)window.JAYOCounter.setOpportunity(shot.contact?.canVolley,shot.contact?.cleanWindowMs);
    const locked=shot.t>=tp.lockMs;
    trackingCue(shot,base,radius,true,locked);
-   if(manual&&clock.slowed(realNow)&&!shot.committed){const cue=$('#trackingLockState');if(cue)cue.textContent=shot.contact?.canVolley?'SLOW · TAP GREEN':'SLOW · MOVE TO RIM';}
+   const guide=manual&&assisted&&locked&&!shot.committed?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine):null;
+    if(guide){const cue=$('#trackingLockState');if(cue)cue.textContent=guide.message;}
    const stage=$('#stage'),projectedAim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
    window.JAYOTrajectory.draw($('#trackingTrajectory'),{from,to:projectedAim,progress:clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),path,width:stage.clientWidth,height:stage.clientHeight,locked,manual,dpr:window.devicePixelRatio});
    if(timingStarted)window.JAYOCounter.update(now);
-   else if(manual)window.JAYOTimingHUD?.incoming(start,tp,now,shot.receiver.energy>0,contactShown);
+   else if(manual)window.JAYOTimingHUD?.incoming(start,tp,now,shot.receiver.energy>0,contactShown,guide);
    if(elapsed>=tp.totalMs){finish();return;}requestAnimationFrame(frame);
   }requestAnimationFrame(frame);
  });
@@ -433,7 +437,7 @@ async function animateTrackingExchange(side,move,actor,target,token,placement,re
   if(contact.returned){
    if(receiver==='p'){
     banner('CAPTURED · SWIPE TO RETURN');
-    nextPlacement=await window.JAYOEvade.aimReturn(window.JAYOCombatAssist.enabled?1400:900,TurnEngine.attackPlacement());
+    nextPlacement=await window.JAYOEvade.aimReturn(window.JAYOCombatAssist.enabled?2400:900,TurnEngine.attackPlacement());
     if(token!==turnToken||!nextPlacement){trackingClear();return null;}
     if(!reduced())window.JAYORigs.play(receiver,p().athlete.sport==='cricket'?'Cover_Drive':'Cannon_Shot');
    }

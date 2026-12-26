@@ -37,7 +37,9 @@ window.JAYOEvade=(()=>{
   });
  }
  function keyVector(){input(Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a')),Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w')));}
- function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<deadzone)return;dragging=true;input(dx/(r.width*.34),dy/(r.height*.34));}
+ // Slightly shorter thumb travel; preserve tap/drag separation and normalized max speed.
+ const pointerTravel=.30;
+ function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<deadzone)return;dragging=true;input(dx/(r.width*pointerTravel),dy/(r.height*pointerTravel));}
  stick.addEventListener('pointerdown',e=>{if((!active&&!aiming)||pointer!==null)return;e.preventDefault();pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);});
  stick.addEventListener('pointermove',e=>{if((active||aiming)&&e.pointerId===pointer){e.preventDefault();point(e);}});
  function release(e){

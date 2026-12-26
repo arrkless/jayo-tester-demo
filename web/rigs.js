@@ -583,18 +583,18 @@ function chestCradle(model,values,idle,amount,kind='arm'){
 function blendPose(a,b,f){return b.map((v,i)=>{let u=a[i];let q=v.rotation;if(dot(u.rotation,q)<0)q=q.map(x=>-x);return{translation:u.translation.map((x,k)=>x+(v.translation[k]-x)*f),rotation:norm(u.rotation.map((x,k)=>x+(q[k]-x)*f)),scale:u.scale.map((x,k)=>x+(v.scale[k]-x)*f)}});}
 // Sustained fatigue is presentation only: preserve the authored reactions and use a
 // compact, grounded single-leg hop built on the same shared bone hierarchy.
-function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0){
+// How much a fighter favours one leg, 0 to 1. A leg injury shows from the first hit; anyone low on health ends up on one leg,
+// wherever they were hit, and still holds their arm, head or side.
+const limpOf=(region,hp,floor=0)=>{const low=Math.min(1,Math.max(0,(48-hp)/16));return hp<=0?0:region==='leg'?Math.max(low,Math.min(1,Math.max(floor,(65-hp)/30))):low;};
+function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null){
  const region=['arm','head','leg','body'].includes(injury)?injury:'body';
- const severity=Math.min(1,Math.max(severityFloor,0,(65-hp)/40)),critical=Math.min(1,Math.max(0,(35-hp)/10));
+ const severity=Math.min(1,Math.max(severityFloor,0,(65-hp)/40)),limp=limpOf(region,hp,severityFloor);
  const wave=reduced?.5:.5+.5*Math.sin(now/490);
  const name=region==='arm'?'Arm_Grab':region==='head'?'Head_Clutch':'Limp';
  const phase=region==='arm'?.46+.09*wave:region==='head'?.27+.06*wave:.38+.18*wave;
  const time=model.clips[name].duration*phase;
  const mix=severity*(region==='arm'||region==='head'?.84+.14*wave:.43+.35*wave);
  let values=blendPose(idle,poseRaw(model,model.clips[name],time),mix);
- if(region==='head')return {values,name,time,mix};
- // The left leg supports weight; bend and lift the right leg. At critical HP,
- // it stays lifted through the landing, then the supporting leg makes a small hop.
  const get=(v,n)=>v[model.j.nodes.findIndex(x=>x.name===n)];
  const mulQ=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
  function rot(n,x,y,z){const v=get(values,n);if(!v)return;for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mulQ(v.rotation,q);}}
@@ -605,6 +605,24 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0){
  const joint=(v,n)=>jointTransform(v,n).position;
  const copyBone=n=>{const k=ids.get(n);if(k!==undefined)values[k]={...idle[k],translation:[...idle[k].translation],rotation:[...idle[k].rotation],scale:[...idle[k].scale]};};
  const lowerBody=['pelvis','thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'];
+ // One leg takes all the weight, straight under the body. The other is folded up behind, clear of the ground, and stays up
+ // through every landing. Standing still they hop now and then to keep their balance; moving, they hop all the way.
+ const go=gait&&!reduced?gait.amount:0,cycle=(now%1250)/1250,strength=Math.min(1,Math.max(0,(limp-.45)/.4));
+ const still=cycle<.42?Math.sin(Math.PI*cycle/.42):0,stride=gait?Math.abs(Math.sin(gait.phase*.45)):0;
+ const hop=reduced?0:strength*(.20*still*(1-go)+.34*stride*go);
+ const land=reduced?0:strength*((1-go)*Math.max(0,1-Math.abs(cycle-.50)/.13)+go*Math.max(0,1-stride*2.6));
+ function oneLeg(){
+  if(!(limp>0))return;
+  const base=joint(idle,'foot.L'),other=joint(idle,'foot.R'),pelvis=get(values,'pelvis');
+  for(const n of lowerBody){const v=get(values,n),rest=model.j.nodes[ids.get(n)];if(!v)continue;let q=rest.rotation||[0,0,0,1];if(dot(v.rotation,q)<0)q=q.map(x=>-x);v.rotation=norm(v.rotation.map((x,k)=>x+(q[k]-x)*limp));}
+  rot('thigh.R',-.62*limp-.10*hop,0,-.10*limp);rot('shin.R',(1.72+.25*land)*limp,0,0);rot('foot.R',.35*limp,0,0);
+  const bend=.17*limp+.24*land;rot('thigh.L',-bend,0,.13*limp);rot('shin.L',2*bend,0,0);rot('foot.L',-bend,0,-.13*limp);
+  rot('spine',.07*limp+.10*land,0,-.09*limp);rot('chest',.03*limp,0,.05*limp);
+  // Put the standing foot flat on the ground between where the two feet were, and the body above it.
+  const foot=joint(values,'foot.L'),goal=[base[0]+(base[0]*.35+other[0]*.65-base[0])*.62*limp,base[1]+hop,base[2]+(other[2]-base[2])*.5*limp];
+  for(let k=0;k<3;k++)pelvis.translation[k]+=goal[k]-foot[k];
+ }
+ if(region==='head'){oneLeg();if(limp>0)holdBatLow(hop);return {values,name,time,mix};}
  // Keep Kohli's equipment hand in its familiar low carrying position instead
  // of letting a torso hunch swing the rigid bat up into his face.
  function holdBatLow(hop=0){
@@ -624,7 +642,7 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0){
  }
  if(region==='arm'){
   for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])copyBone(n);
-  chestCradle(model,values,idle,severity*(.92+.08*wave),'arm');holdBatLow();
+  chestCradle(model,values,idle,severity*(.92+.08*wave),'arm');oneLeg();holdBatLow(hop);
   return {values,name,time,mix:mix*.20};
  }
  if(region==='body'){
@@ -639,24 +657,15 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0){
   const baseL=joint(idle,'foot.L'),baseR=joint(idle,'foot.R'),l=joint(values,'foot.L'),r=joint(values,'foot.R'),pelvis=get(values,'pelvis');
   pelvis.translation[1]+=Math.max(baseL[1]-l[1],baseR[1]-r[1]);
   pelvis.translation[2]-=.12*bend;
-  holdBatLow();
+  oneLeg();holdBatLow(hop);
   return {values,name,time,mix:mix*.22};
  }
- const cycle=reduced?0:(now%1300)/1300, hop=!reduced?critical*Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,(cycle-.17)/.46)))):0;
- const spring=!reduced?critical*Math.max(0,1-Math.abs(cycle-.76)/.12):0;
  // Use the idle lower-body baseline (not the previously authored two-foot limp).
- for(const n of lowerBody)copyBone(n);
- const lift=severity*((.60+.17*wave)*(1-critical)+critical);
- rot('thigh.R',-.77*lift,0,-.04*lift);rot('shin.R',1.04*lift,0,0);rot('foot.R',-.18*lift,0,0);
- rot('thigh.L',-(.08+.09*spring)*severity,0,.235*severity);rot('shin.L',(.14+.15*spring)*severity,0,0);rot('foot.L',-.09*severity,0,0);
- rot('spine',.10*severity,0,-.08*severity);rot('chest',.06*severity,0,.04*severity);
- // Align the support ankle to its original height, so the foot cannot sink
- // into the arena on landing. The jump itself is small, not a second dodge.
- const base=joint(idle,'foot.L'),support=joint(values,'foot.L'),pelvis=get(values,'pelvis');
- if(base&&support&&pelvis){pelvis.translation[1]+=base[1]-support[1]+.17*hop;pelvis.translation[0]+=.12*severity;}
+ for(const n of [...lowerBody,'spine','chest'])copyBone(n);
+ oneLeg();
  for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])copyBone(n);
  chestCradle(model,values,idle,severity*(.90+.1*wave),'leg');
- holdBatLow(.17*hop);
+ holdBatLow(hop);
  return {values,name,time,mix:mix*.30};
 }
 function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p){let v=values[i],m=mul(p,trs(v.translation,v.rotation,v.scale));matrices[i]=m;for(let k of j.nodes[i].children||[])walk(k,m);}for(let root of j.scenes[j.scene||0].nodes)walk(root,I());let bones=new Float32Array(24*16);for(let k=0;k<24;k++)bones.set(k<model.skin.joints.length?mul(matrices[model.skin.joints[k]],model.ibm.slice(k*16,k*16+16)):I(),k*16);return bones;}
@@ -666,6 +675,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  // V106: high-knee lateral sprint cycle at 80% of V105 cadence. Direction and distance are read from the
  // existing engine; all motion below is pose-only, including the grounded gait.
  const RUN_RATE=.80;
+ const gait=now=>({amount:Math.min(1,moveEnvelope(now)*1.2),phase:motion.phase+Math.min(80,Math.max(0,now-motion.changed))*.019});
  let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};
  function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};}
  function moveTo(x,y){
@@ -680,8 +690,8 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  }
  function moveEnvelope(now){return motion.power*Math.max(0,1-Math.max(0,now-motion.changed-80)/150);}
  function motionPose(model,values,now,az){
-  const amp=moveEnvelope(now);if(!amp||healthHP<=25||matchMedia('(prefers-reduced-motion: reduce)').matches)return values;
-  const legHurt=injuryRegion==='leg'&&(injurySeverity>0||healthHP<65),armHurt=injuryRegion==='arm'&&(injurySeverity>0||healthHP<65);
+  const limp=limpOf(injuryRegion,healthHP,injurySeverity),amp=moveEnvelope(now);if(!amp||matchMedia('(prefers-reduced-motion: reduce)').matches)return values;
+  const legHurt=limp>.2,armHurt=injuryRegion==='arm'&&(injurySeverity>0||healthHP<65);
   const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
   model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
   const byName=n=>values[ids.get(n)];
@@ -703,7 +713,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   }
   if(legHurt){
    // Respect the sustained limp and arm hold. Non-lateral moves keep an agile dodge.
-   const a=amp*(legHurt?.18:1);
+   const a=amp*.30;
    rot('pelvis',.04*dy*a,.16*dx*a,-.12*dx*a);
    rot('spine',.28*dy*a,.22*dx*a,-.40*dx*a);
    rot('chest',.10*dy*a,-.16*dx*a,-.13*dx*a);
@@ -792,7 +802,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if((name==="Rally_Return"||active.clips[name].sportSpec?.phase==="return")&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
  // Laptops draw every action frame at up to 60 a second and breathing at 30; phones keep the lighter pace.
  const laptop=!!window.JAYOKeys?.on;
- let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<=25&&injuryRegion==='leg')?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
+ let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&limpOf(injuryRegion,healthHP,injurySeverity)>.45)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
  // Release-frame override samples the live full-resolution renderer, not QA.
  function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
  function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const roomy=custom(currentId)||active.hasBat&&!!active.clips[clip]?.intro,own=roomy||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;
@@ -817,14 +827,14 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  // Only the idle pose is affected. Attacks, defense, dodges, KO and clip QA stay unchanged.
  if(injurySample){const f=fatiguePose(active,next,injurySample.region,20,injurySample.phase,false);next=blendPose(next,f.values,smoothBlend(injurySample.blend));fatigueMix=f.mix*smoothBlend(injurySample.blend);fatigueTime=f.time;fatigueName=f.name;}
  else if(testTime===null&&clip==='Idle'&&healthHP>0&&(healthHP<65||injurySeverity>0)&&active.clips.Limp){
-   const f=fatiguePose(active,next,injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity);
+   const f=fatiguePose(active,next,injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity,gait(now));
    next=f.values;fatigueMix=f.mix;fatigueTime=f.time;fatigueName=f.name;
  }
  // Do not let cosmetic non-combat poses override an active injured limb.
  // Damaging return variants use the regional reaction, not a cosmetic override.
  const protective=healthHP>0&&(injurySeverity>0||healthHP<65);
  if(testTime===null&&protective&&(c.cosmetic||c.choreo&&!c.base)){
-  const f=fatiguePose(active,pose(active,active.clips.Idle,0),injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity);
+  const f=fatiguePose(active,pose(active,active.clips.Idle,0),injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity,gait(now));
   // A hurt athlete can lift the free arm in a modest victory gesture
   // while the injured leg, bat carry, and protected arm remain intact.
   if(clip==='Victory'&&injuryRegion==='leg'){

@@ -382,35 +382,77 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
 
  const cache=new Map();let lastVP=null,lastBones=null,clock=null,healthHP=100,injuryRegion='body',injurySeverity=0;let active=null,currentId='',clip='Idle',start=performance.now(),hold=false,serial=0,ready=false,previousPose=null,shownPose=null,previousDelta=null,blendStart=0,blendDuration=130,cam={az:0,zoom:1,y:0},goal={az:0,zoom:1,y:0},cameraPhase="idle",pausedUntil=0,last=0;
  try{setup();}catch(error){console.error(error);return {set:()=>{},play:()=>{},reset:()=>{},camera:()=>{}};}
- // Continuous visual motion receives normalized engine positions; it never writes
- // into the engine. A short directional pose envelope decays after movement stops.
+ // V104: full lateral sprint cycle. Direction and distance are read from the
+ // existing engine; all motion below is pose-only, including the grounded gait.
  let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0};
- function clearMotion(){motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0};}
+ function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0};}
  function moveTo(x,y){
   const now=performance.now(),dx=x-motion.x,dy=y-motion.y,len=Math.hypot(dx,dy);motion.x=x;motion.y=y;
   if(len<=.0001)return;
-  const strength=Math.min(1,.42+len*8);
-  motion.dx=dx/len;motion.dy=dy/len;motion.power=strength;motion.changed=now;motion.phase+=len*13;
+  const dt=now-motion.changed,reverse=dx*motion.dx+dy*motion.dy<0;
+  // Start on an emphatic high-knee key pose instead of barely moving.
+  if(dt>220)motion.phase=Math.PI*.5;
+  else motion.phase+=Math.max(0,Math.min(60,dt))*.019+len*2.2;
+  if(reverse)motion.phase+=Math.PI*.3;
+  motion.dx=dx/len;motion.dy=dy/len;motion.power=Math.min(1,.84+len*7);motion.changed=now;
  }
- function moveEnvelope(now){return motion.power*Math.max(0,1-(now-motion.changed)/175);}
+ function moveEnvelope(now){return motion.power*Math.max(0,1-Math.max(0,now-motion.changed-80)/150);}
  function motionPose(model,values,now,az){
   const amp=moveEnvelope(now);if(!amp||healthHP<=25||matchMedia('(prefers-reduced-motion: reduce)').matches)return values;
   const legHurt=injuryRegion==='leg'&&(injurySeverity>0||healthHP<65),armHurt=injuryRegion==='arm'&&(injurySeverity>0||healthHP<65);
-  const sideSign=Math.cos(az)<0?-1:1,dx=motion.dx*sideSign,dy=motion.dy,limb=amp*(legHurt?.18:1);
-  const byName=n=>values[model.j.nodes.findIndex(v=>v.name===n)];
-  function rot(n,x,y,z){const v=byName(n);if(!v)return;for(const [axis,angle] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(angle/2)];q[axis]=Math.sin(angle/2);const a=v.rotation,b=q;v.rotation=norm([a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]);}}
-  // A sharp torso tilt and opposing shoulder line sell speed without changing feet/root x/z.
-  rot('pelvis',.04*dy*limb,.16*dx*limb,-.12*dx*limb);
-  rot('spine',.28*dy*limb,.22*dx*limb,-.40*dx*limb);
-  rot('chest',.10*dy*limb,-.16*dx*limb,-.13*dx*limb);
-  rot('neck',-.12*dy*limb,0,.12*dx*limb);
-  if(!legHurt){
-   const stride=Math.sin(motion.phase+(now-motion.changed)*.014)*amp;
-   const hips=byName('pelvis');if(hips)hips.translation=[hips.translation[0],hips.translation[1]-.065*amp,hips.translation[2]];
-   rot('thigh.L',-.25*stride-.14*amp,0,.11*dx*amp);rot('thigh.R',.25*stride-.14*amp,0,.11*dx*amp);
-   rot('shin.L',.19*amp+.25*Math.max(0,stride),0,0);rot('shin.R',.19*amp+.25*Math.max(0,-stride),0,0);
+  const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+  model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
+  const byName=n=>values[ids.get(n)];
+  const mulQ=(a,b)=>norm([a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]);
+  function rot(n,x,y,z){const v=byName(n);if(!v)return;for(const [axis,angle] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(angle/2)];q[axis]=Math.sin(angle/2);v.rotation=mulQ(v.rotation,q);}}
+  function jointY(n){
+   let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}
+   let m=I();for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));}return m[13];
   }
-  if(!armHurt&&!model.hasBat){rot('upper_arm.L',-.26*amp,0,.19*amp);rot('upper_arm.R',.27*amp,0,-.19*amp);}
+  const sideSign=Math.cos(az)<0?-1:1,dx=motion.dx*sideSign,dy=motion.dy;
+  const lateral=Math.abs(motion.dx)>.58;
+  if(legHurt||!lateral){
+   // Respect the sustained limp and arm hold. Non-lateral moves keep an agile dodge.
+   const a=amp*(legHurt?.18:1);
+   rot('pelvis',.04*dy*a,.16*dx*a,-.12*dx*a);
+   rot('spine',.28*dy*a,.22*dx*a,-.40*dx*a);
+   rot('chest',.10*dy*a,-.16*dx*a,-.13*dx*a);
+   rot('neck',-.12*dy*a,0,.12*dx*a);
+   if(!legHurt){
+    const stride=Math.sin(motion.phase+Math.min(80,now-motion.changed)*.019)*amp;
+    rot('thigh.L',-.32*stride-.14*amp,0,.11*dx*amp);rot('thigh.R',.32*stride-.14*amp,0,.11*dx*amp);
+    rot('shin.L',.19*amp+.25*Math.max(0,stride),0,0);rot('shin.R',.19*amp+.25*Math.max(0,-stride),0,0);
+   }
+   if(!armHurt&&!model.hasBat){rot('upper_arm.L',-.26*amp,0,.19*amp);rot('upper_arm.R',.27*amp,0,-.19*amp);}
+   return values;
+  }
+  const hips=byName('pelvis'),ground=Math.min(jointY('foot.L'),jointY('foot.R'));
+  const phase=motion.phase+Math.min(80,Math.max(0,now-motion.changed))*.019;
+  const wave=Math.sin(phase),twist=Math.cos(phase),run=amp;
+  // Face the direction of screen travel, rather than sliding while facing
+  // forward. World-up yaw uses the same camera azimuth as the renderer.
+  const rawYaw=az+Math.sign(motion.dx)*Math.PI*.48;
+  const yaw=Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw))*run;
+  if(hips){const q=[0,Math.sin(yaw/2),0,Math.cos(yaw/2)];hips.rotation=mulQ(q,hips.rotation);}
+  rot('pelvis',.11*run,.11*wave*run,0);
+  rot('spine',.40*run,-.17*wave*run,.045*twist*run);
+  rot('chest',.15*run,.24*wave*run,-.055*twist*run);
+  rot('neck',-.25*run,0,0);
+  // High front knee, long rear extension, deeply folded recovery leg, and
+  // reciprocal arm pumps. No root x/z displacement: actual clearance is unchanged.
+  for(const [side,w] of [['L',wave],['R',-wave]]){
+   const front=Math.max(0,w),back=Math.max(0,-w);
+   rot('thigh.'+side,(-1.06*front+.84*back)*run,0,.065*(side==='L'?1:-1)*run);
+   rot('shin.'+side,(.12+1.18*front+.44*back)*run,0,0);
+   rot('foot.'+side,(-.22*front-.30*back)*run,0,0);
+   if(!armHurt&&(side==='L'||!model.hasBat)){
+    rot('upper_arm.'+side,(.72*front-.88*back)*run,0,(side==='L'?.12:-.12)*run);
+    rot('forearm.'+side,-(.65+.34*back)*run,0,0);
+   }
+  }
+  // Match the original support ankle height and add a tiny airborne beat.
+  // This keeps the extended stride from sinking into the painted floor.
+  if(hips){const displaced=Math.min(jointY('foot.L'),jointY('foot.R'));const correction=Math.max(-.68,Math.min(.24,ground-displaced));hips.translation=[hips.translation[0],hips.translation[1]+correction+.055*Math.pow(Math.abs(twist),2)*run,hips.translation[2]];}
   return values;
  }
  const injuryBlendMs=460;
@@ -509,5 +551,5 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,clearMotion};
 }
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
-return {move:(side,x,y)=>views[side].moveTo?.(x,y),clearMotion:side=>views[side].clearMotion?.(),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing)=>views[side].play(clip,freeze,timing),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+return {move:(side,x,y)=>views[side].moveTo?.(x,y),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing)=>views[side].play(clip,freeze,timing),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();

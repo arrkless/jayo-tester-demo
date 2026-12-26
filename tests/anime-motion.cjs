@@ -47,8 +47,42 @@ function idleFrame(side,move,reduce){
  if(move)api.move(side,...move);
  step(80);return snap(side);
 }
+// Reconstruct real rest-joint positions so submitted skin matrices can be
+// measured as anatomical ankle positions rather than arbitrary matrix diffs.
+function rigBind(id){
+ const file=id.includes('haaland')?'Erling_Haaland.glb':'Virat_Kohli.glb',b=fs.readFileSync(path.join(root,'assets','rigs',file));
+ const gltf=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString('utf8'));
+ const parents=new Map();gltf.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
+ const mat=(n)=>{const [x,y,z,w]=n.rotation||[0,0,0,1],[a,b,c]=n.scale||[1,1,1],t=n.translation||[0,0,0];return [(1-2*y*y-2*z*z)*a,(2*x*y+2*w*z)*a,(2*x*z-2*w*y)*a,0,(2*x*y-2*w*z)*b,(1-2*x*x-2*z*z)*b,(2*y*z+2*w*x)*b,0,(2*x*z+2*w*y)*c,(2*y*z-2*w*x)*c,(1-2*x*x-2*y*y)*c,0,...t,1];};
+ const mul=(a,b)=>Array.from({length:16},(_,i)=>{const j=Math.floor(i/4),k=i%4;return [0,1,2,3].reduce((s,l)=>s+a[l*4+k]*b[j*4+l],0);});
+ function world(i){const local=mat(gltf.nodes[i]);return parents.has(i)?mul(world(parents.get(i)),local):local;}
+ return ['foot.L','foot.R'].map(name=>{const i=gltf.nodes.findIndex(n=>n.name===name);return{joint:gltf.skins[0].joints.indexOf(i),p:world(i).slice(12,15)};});
+}
+function ankle(bones,j){
+ const m=bones.slice(j.joint*16,j.joint*16+16),[x,y,z]=j.p;
+ return [m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14]];
+}
+function sprintSamples(side,id,dir){
+ const bind=rigBind(id),az=side==='p'?(id.includes('haaland')?-.38:-2.31):.52;
+ reduced=false;api.reset();step(220);const neutral=snap(side);
+ const neutralFloor=Math.min(...bind.map(j=>ankle(neutral,j)[1]));
+ const lead=[],lift=[],floor=[];
+ let x=0;api.clearMotion(side,x,0);
+ for(let i=0;i<24;i++){
+  x+=dir*.045;api.move(side,x,0);step(36);
+  const [a,b]=bind.map(j=>ankle(snap(side),j));
+  lead.push((a[0]-b[0])*Math.cos(az)-(a[2]-b[2])*Math.sin(az));lift.push(a[1]-b[1]);
+  floor.push(Math.min(a[1],b[1])-neutralFloor);
+ }
+ const m={leadMin:Math.min(...lead),leadMax:Math.max(...lead),liftMin:Math.min(...lift),liftMax:Math.max(...lift),floorMin:Math.min(...floor),floorMax:Math.max(...floor)};
+ console.log('stride',side,id.split('-').at(-1),dir,JSON.stringify(m));
+ assert(m.leadMin<-.35&&m.leadMax>.35,'long alternating screen-space stride missing');
+ assert(m.liftMin<-.18&&m.liftMax>.18,'both legs must visibly lift');
+ assert(m.floorMin>-.14&&m.floorMax<.20,'support ankle should remain near original floor');
+ api.clearMotion(side,x,0);step(350);
+}
 (async()=>{
- let attacks=0,dodges=0,directions=0,injuries=0;
+ let attacks=0,dodges=0,directions=0,injuries=0,sprints=0;
  for(const roster of [ids,[...ids].reverse()]){
   await Promise.all([api.set('p',roster[0]),api.set('e',roster[1])]);
   for(const side of ['p','e']){
@@ -73,12 +107,13 @@ function idleFrame(side,move,reduce){
    }
    const right=idleFrame(side,[.23,0],false),left=idleFrame(side,[-.23,0],false);
    assert(diff(right,left)>.08,'opposite movement should have distinct pose');
+   for(const dir of [1,-1]){sprintSamples(side,roster[side==='p'?0:1],dir);sprints++;}
    api.health(side,20,'leg',1);
    reduced=false;api.reset();step(500);api.move(side,.25,0);step(100);
    assert(records[side].bones.every(Number.isFinite),'critical leg remains finite');
    assert(api.verifyInjury(side,'leg').ok);assert(api.verifyInjury(side,'arm').ok);injuries+=2;
   }
  }
- assert(attacks>=12&&directions===24&&dodges===12&&injuries===8);
- console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; combat hash checked when requested.');
+ assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8);
+ console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; combat hash checked when requested.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

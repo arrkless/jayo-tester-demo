@@ -1,5 +1,5 @@
 'use strict';
-importScripts('turn.js?v=v94-injury-stats','probability.js?v=v85-attack-window');
+importScripts('turn.js?v=v101-rally-15','probability.js?v=v85-attack-window');
 onmessage=e=>{
  const q=e.data;
  try{

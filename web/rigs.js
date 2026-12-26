@@ -591,9 +591,9 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
  const severity=Math.min(1,Math.max(severityFloor,0,(65-hp)/40)),limp=limpOf(region,hp,severityFloor);
  const wave=reduced?.5:.5+.5*Math.sin(now/490);
  const name=region==='arm'?'Arm_Grab':region==='head'?'Head_Clutch':'Limp';
- const phase=region==='arm'?.46+.09*wave:region==='head'?.27+.06*wave:.38+.18*wave;
+ const phase=region==='arm'?.46+.09*wave:region==='head'?.30+.03*wave:.38+.18*wave;
  const time=model.clips[name].duration*phase;
- const mix=severity*(region==='arm'||region==='head'?.84+.14*wave:.43+.35*wave);
+ const mix=severity*(region==='head'?.95+.03*wave:region==='arm'?.84+.14*wave:.43+.35*wave);
  let values=blendPose(idle,poseRaw(model,model.clips[name],time),mix);
  const get=(v,n)=>v[model.j.nodes.findIndex(x=>x.name===n)];
  const mulQ=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
@@ -607,7 +607,7 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
  const lowerBody=['pelvis','thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'];
  // One leg takes all the weight, straight under the body. The other is folded up behind, clear of the ground, and stays up
  // through every landing. Standing still they hop now and then to keep their balance; moving, they hop all the way.
- const go=gait&&!reduced?gait.amount:0,cycle=(now%1250)/1250,strength=Math.min(1,Math.max(0,(limp-.45)/.4));
+ const go=gait&&!reduced?gait.amount:0,cycle=(now%2600)/1250,strength=Math.min(1,Math.max(0,(limp-.45)/.4));
  const still=cycle<.42?Math.sin(Math.PI*cycle/.42):0,stride=gait?Math.abs(Math.sin(gait.phase*.45)):0;
  const hop=reduced?0:strength*(.20*still*(1-go)+.34*stride*go);
  const land=reduced?0:strength*((1-go)*Math.max(0,1-Math.abs(cycle-.50)/.13)+go*Math.max(0,1-stride*2.6));
@@ -622,7 +622,21 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
   const foot=joint(values,'foot.L'),goal=[base[0]+(base[0]*.35+other[0]*.65-base[0])*.62*limp,base[1]+hop,base[2]+(other[2]-base[2])*.5*limp];
   for(let k=0;k<3;k++)pelvis.translation[k]+=goal[k]-foot[k];
  }
- if(region==='head'){oneLeg();if(limp>0)holdBatLow(hop);return {values,name,time,mix};}
+ // With a bat in hand the sway is smaller, to keep it off the lifted leg.
+ // Worn out: slow, heavy breaths that lift the shoulders and drop them again, the head following late, and the whole upper
+ // body swaying as if it is hard to stay up. A gulp of air in, a long breath out. It grows as health falls.
+ const tired=Math.min(1,Math.max(0,(68-hp)/43)),BREATH=2300,SWAY=3900,gulp=t=>{t=((t%1)+1)%1;return t<.36?.5-.5*Math.cos(Math.PI*t/.36):.5+.5*Math.cos(Math.PI*(t-.36)/.64);};
+ const air=reduced?.35:gulp(now/BREATH),late=reduced?.35:gulp(now/BREATH-.11),roll=reduced?0:model.hasBat?.6:1,side=roll*Math.sin(2*Math.PI*now/SWAY),lag=roll*Math.sin(2*Math.PI*now/SWAY-.7),drift=reduced?0:Math.sin(2*Math.PI*now/(SWAY*1.31)+1);
+ function breathe(){
+  if(!(tired>0))return;
+  // Hands on the head move with the chest, so the head itself stays between them.
+  const w=tired*(1-.35*go),h=region==='head'?.25:region==='body'?1:1.35,k=region==='body'?1:1.6,ch=get(values,'chest');
+  rot('spine',(.20-.24*air+.05*drift)*w*k,.05*lag*w,.105*side*w);rot('chest',(.13-.21*air)*w*k,.04*side*w,.075*lag*w);
+  rot('neck',(.10-.15*late)*w*h,0,-.05*side*w*h);rot('head',(.16-.27*late+.05*drift)*w*h,.05*lag*w*h,-.07*lag*w*h);
+  if(ch)ch.translation[1]+=(.075*air-.02)*w;
+  if(region==='body'){for(const [s,x] of model.hasBat?[['L',1]]:[['L',1],['R',-1]]){rot('upper_arm.'+s,(.10*late-.03)*w,0,x*.11*air*w);rot('forearm.'+s,-.10*late*w,0,0);}}
+ }
+ if(region==='head'){oneLeg();breathe();holdBatLow(hop);return {values,name,time,mix};}
  // Keep Kohli's equipment hand in its familiar low carrying position instead
  // of letting a torso hunch swing the rigid bat up into his face.
  function holdBatLow(hop=0){
@@ -642,7 +656,7 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
  }
  if(region==='arm'){
   for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])copyBone(n);
-  chestCradle(model,values,idle,severity*(.92+.08*wave),'arm');oneLeg();holdBatLow(hop);
+  chestCradle(model,values,idle,severity*(.92+.08*wave),'arm');oneLeg();breathe();holdBatLow(hop);
   return {values,name,time,mix:mix*.20};
  }
  if(region==='body'){
@@ -657,7 +671,7 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
   const baseL=joint(idle,'foot.L'),baseR=joint(idle,'foot.R'),l=joint(values,'foot.L'),r=joint(values,'foot.R'),pelvis=get(values,'pelvis');
   pelvis.translation[1]+=Math.max(baseL[1]-l[1],baseR[1]-r[1]);
   pelvis.translation[2]-=.12*bend;
-  oneLeg();holdBatLow(hop);
+  oneLeg();breathe();holdBatLow(hop);
   return {values,name,time,mix:mix*.22};
  }
  // Use the idle lower-body baseline (not the previously authored two-foot limp).
@@ -665,7 +679,7 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
  oneLeg();
  for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])copyBone(n);
  chestCradle(model,values,idle,severity*(.90+.1*wave),'leg');
- holdBatLow(hop);
+ breathe();holdBatLow(hop);
  return {values,name,time,mix:mix*.30};
 }
 function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p){let v=values[i],m=mul(p,trs(v.translation,v.rotation,v.scale));matrices[i]=m;for(let k of j.nodes[i].children||[])walk(k,m);}for(let root of j.scenes[j.scene||0].nodes)walk(root,I());let bones=new Float32Array(24*16);for(let k=0;k<24;k++)bones.set(k<model.skin.joints.length?mul(matrices[model.skin.joints[k]],model.ibm.slice(k*16,k*16+16)):I(),k*16);return bones;}
@@ -802,7 +816,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if((name==="Rally_Return"||active.clips[name].sportSpec?.phase==="return")&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
  // Laptops draw every action frame at up to 60 a second and breathing at 30; phones keep the lighter pace.
  const laptop=!!window.JAYOKeys?.on;
- let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&limpOf(injuryRegion,healthHP,injurySeverity)>.45)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
+ let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<65)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
  // Release-frame override samples the live full-resolution renderer, not QA.
  function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
  function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const roomy=custom(currentId)||active.hasBat&&!!active.clips[clip]?.intro,own=roomy||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;

@@ -1,5 +1,5 @@
 'use strict';
-// Low on health, every fighter stands on one leg and hops, wherever they were hit, on the real packed models.
+// Low on health, every fighter stands on one leg, hops, breathes hard and sways, wherever they were hit, on the real packed models.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const hook='return {set,play,reset,camera,';let src=read('rigs.js');assert.equal(src.split(hook).length,2);
@@ -38,12 +38,22 @@ const cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+
    assert(hops>=2&&hops<=4,id+' hops '+hops+' times a second when moving');
    const a=hurt(region,hp,300,true),b=hurt(region,hp,900,true);assert(lifted(a)>.35&&Math.abs(at(a,'foot.L')[1]-ground)<.005&&Math.abs(at(b,'foot.L')[1]-ground)<.005,'Reduce Motion stands still on one leg');
   }
+  // Breathing: chest and head heave slowly, the body sways, more as health falls. The head stays between the hands holding it.
+  const span=(region,hp,calm,n,axis)=>{let lo=9,hi=-9,was=null,step=0;for(let now=0;now<11700;now+=30){const v=hurt(region,hp,now,calm),f=at(v,'foot.L'),x=at(v,n)[axis]-f[axis];lo=Math.min(lo,x);hi=Math.max(hi,x);if(was!==null)step=Math.max(step,Math.abs(x-was));was=x;}assert(step<.05,'no jerks: '+step.toFixed(3));return hi-lo;};
+  const heave=[];
+  for(const region of ['body','arm','head','leg']){
+   const [low,mid]=[15,50].map(hp=>span(region,hp,false,'head',2)),sway=span(region,15,false,'head',0);heave.push(low);
+   assert(low>.25,`${id}, ${region}: the head only goes ${low.toFixed(2)} back and forth`);assert(sway>(m.hasBat?.12:.2),`${id}, ${region}: sways ${sway.toFixed(2)}`);
+   assert(mid>.06&&mid<low*.8,`${id}, ${region}: heavier as health falls, ${mid.toFixed(2)} then ${low.toFixed(2)}`);
+   assert(span(region,15,true,'head',2)<.001&&span(region,15,true,'head',0)<.001,'Reduce Motion does not heave');
+  }
+  {const gap=v=>Math.hypot(...at(v,'head').map((x,k)=>x-at(v,'hand.L')[k])),all=[];for(let now=0;now<11700;now+=60)all.push(gap(hurt('head',15,now)));if(process.env.PRINT)console.log(id,'hand to head',Math.min(...all).toFixed(2),Math.max(...all).toFixed(2));assert(Math.max(...all)<.3,'his hand stays on his head: '+Math.max(...all).toFixed(2));}
   // Healthy fighters are untouched by other hits; a leg injury shows early, and more as health drops.
   for(const region of ['body','arm','head'])assert.equal(rig.limpOf(region,60,0),0);
   const early=lifted(hurt('leg',55,0,true,.3))-lifted(idle),late=lifted(hurt('leg',25,0,true,.3))-lifted(idle);assert(early>.03&&late>early*2,'a leg injury builds up');
   let was=0;for(let hp=100;hp>0;hp--)for(const region of ['arm']){const l=rig.limpOf(region,hp,0);assert(l>=was&&l-was<.1);was=l;}assert.equal(was,1);assert.equal(rig.limpOf('leg',0,.8),0,'not once they are out');
   if(m.hasBat)assert(bat>.12,'the bat goes through his leg: '+bat.toFixed(2));
-  console.log(id.padEnd(34),'hurt foot at least',least.toFixed(2),'up, hops',top.toFixed(2),m.hasBat?'bat clear of leg by '+bat.toFixed(2):'');
+  console.log(id.padEnd(34),'head heaves',Math.min(...heave).toFixed(2)+'+','hurt foot at least',least.toFixed(2),'up, hops',top.toFixed(2),m.hasBat?'bat clear of leg by '+bat.toFixed(2):'');
  }
  console.log('Limp: '+PLAYABLE.length+' fighters, 4 kinds of hit');
 })().catch(e=>{console.error(e);process.exit(1);});

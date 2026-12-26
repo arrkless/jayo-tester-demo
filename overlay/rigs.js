@@ -382,7 +382,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
 
  const cache=new Map();let lastVP=null,lastBones=null,clock=null,healthHP=100,injuryRegion='body',injurySeverity=0;let active=null,currentId='',clip='Idle',start=performance.now(),hold=false,serial=0,ready=false,previousPose=null,shownPose=null,previousDelta=null,blendStart=0,blendDuration=130,cam={az:0,zoom:1,y:0},goal={az:0,zoom:1,y:0},cameraPhase="idle",pausedUntil=0,last=0;
  try{setup();}catch(error){console.error(error);return {set:()=>{},play:()=>{},reset:()=>{},camera:()=>{}};}
- // V104: full lateral sprint cycle. Direction and distance are read from the
+ // V105: high-knee lateral sprint cycle. Direction and distance are read from the
  // existing engine; all motion below is pose-only, including the grounded gait.
  let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0};
  function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0};}
@@ -438,12 +438,12 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   rot('spine',.40*run,-.17*wave*run,.045*twist*run);
   rot('chest',.15*run,.24*wave*run,-.055*twist*run);
   rot('neck',-.25*run,0,0);
-  // High front knee, long rear extension, deeply folded recovery leg, and
+  // Above-hip anime front knee (longer apex), unchanged rear extension, folded recovery leg, and
   // reciprocal arm pumps. No root x/z displacement: actual clearance is unchanged.
   for(const [side,w] of [['L',wave],['R',-wave]]){
-   const front=Math.max(0,w),back=Math.max(0,-w);
-   rot('thigh.'+side,(-1.06*front+.84*back)*run,0,.065*(side==='L'?1:-1)*run);
-   rot('shin.'+side,(.12+1.18*front+.44*back)*run,0,0);
+   const front=Math.pow(Math.max(0,w),.78),back=Math.max(0,-w);
+   rot('thigh.'+side,(-1.88*front+.84*back)*run,0,.065*(side==='L'?1:-1)*run);
+   rot('shin.'+side,(.12+1.60*front+.44*back)*run,0,0);
    rot('foot.'+side,(-.22*front-.30*back)*run,0,0);
    if(!armHurt&&(side==='L'||!model.hasBat)){
     rot('upper_arm.'+side,(.72*front-.88*back)*run,0,(side==='L'?.12:-.12)*run);

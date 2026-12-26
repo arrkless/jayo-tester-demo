@@ -56,7 +56,7 @@ function rigBind(id){
  const mat=(n)=>{const [x,y,z,w]=n.rotation||[0,0,0,1],[a,b,c]=n.scale||[1,1,1],t=n.translation||[0,0,0];return [(1-2*y*y-2*z*z)*a,(2*x*y+2*w*z)*a,(2*x*z-2*w*y)*a,0,(2*x*y-2*w*z)*b,(1-2*x*x-2*z*z)*b,(2*y*z+2*w*x)*b,0,(2*x*z+2*w*y)*c,(2*y*z-2*w*x)*c,(1-2*x*x-2*y*y)*c,0,...t,1];};
  const mul=(a,b)=>Array.from({length:16},(_,i)=>{const j=Math.floor(i/4),k=i%4;return [0,1,2,3].reduce((s,l)=>s+a[l*4+k]*b[j*4+l],0);});
  function world(i){const local=mat(gltf.nodes[i]);return parents.has(i)?mul(world(parents.get(i)),local):local;}
- return ['foot.L','foot.R'].map(name=>{const i=gltf.nodes.findIndex(n=>n.name===name);return{joint:gltf.skins[0].joints.indexOf(i),p:world(i).slice(12,15)};});
+ return ['foot.L','foot.R','thigh.L','thigh.R','shin.L','shin.R'].map(name=>{const i=gltf.nodes.findIndex(n=>n.name===name);return{joint:gltf.skins[0].joints.indexOf(i),p:world(i).slice(12,15)};});
 }
 function ankle(bones,j){
  const m=bones.slice(j.joint*16,j.joint*16+16),[x,y,z]=j.p;
@@ -65,19 +65,22 @@ function ankle(bones,j){
 function sprintSamples(side,id,dir){
  const bind=rigBind(id),az=side==='p'?(id.includes('haaland')?-.38:-2.31):.52;
  reduced=false;api.reset();step(220);const neutral=snap(side);
- const neutralFloor=Math.min(...bind.map(j=>ankle(neutral,j)[1]));
- const lead=[],lift=[],floor=[];
+ const neutralFloor=Math.min(...bind.slice(0,2).map(j=>ankle(neutral,j)[1]));
+ const lead=[],lift=[],floor=[],kneeL=[],kneeR=[];
+ const femurL=Math.hypot(...bind[4].p.map((p,i)=>p-bind[2].p[i])),femurR=Math.hypot(...bind[5].p.map((p,i)=>p-bind[3].p[i]));
  let x=0;api.clearMotion(side,x,0);
  for(let i=0;i<24;i++){
   x+=dir*.045;api.move(side,x,0);step(36);
-  const [a,b]=bind.map(j=>ankle(snap(side),j));
+  const [a,b,hipL,hipR,knL,knR]=bind.map(j=>ankle(snap(side),j));
+  kneeL.push((knL[1]-hipL[1])/femurL);kneeR.push((knR[1]-hipR[1])/femurR);
   lead.push((a[0]-b[0])*Math.cos(az)-(a[2]-b[2])*Math.sin(az));lift.push(a[1]-b[1]);
   floor.push(Math.min(a[1],b[1])-neutralFloor);
  }
- const m={leadMin:Math.min(...lead),leadMax:Math.max(...lead),liftMin:Math.min(...lift),liftMax:Math.max(...lift),floorMin:Math.min(...floor),floorMax:Math.max(...floor)};
+ const m={leadMin:Math.min(...lead),leadMax:Math.max(...lead),liftMin:Math.min(...lift),liftMax:Math.max(...lift),floorMin:Math.min(...floor),floorMax:Math.max(...floor),peakKneeL:Math.max(...kneeL),peakKneeR:Math.max(...kneeR)};
  console.log('stride',side,id.split('-').at(-1),dir,JSON.stringify(m));
  assert(m.leadMin<-.35&&m.leadMax>.35,'long alternating screen-space stride missing');
  assert(m.liftMin<-.18&&m.liftMax>.18,'both legs must visibly lift');
+ assert(m.peakKneeL>.04&&m.peakKneeR>.04,'both knees must peak above hip height');
  assert(m.floorMin>-.14&&m.floorMax<.20,'support ankle should remain near original floor');
  api.clearMotion(side,x,0);step(350);
 }

@@ -9,7 +9,7 @@ const ids=['men-soccer-erling-haaland','men-cricket-virat-kohli'];
 if(process.env.JAYO_EXPECT_ENGINE_SHA)assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'turn.js'))).digest('hex'),process.env.JAYO_EXPECT_ENGINE_SHA,'combat engine changed');
 assert(app.includes('trackingOffset(receiver,shot.x,shot.y,base)'),'real incoming live contact must supply movement');
 assert(app.includes('window.JAYORigs.move?.(side,x,y)'),'tracked offsets must reach skeleton');
-assert(app.includes('from=launchOrigin(sender,shot.move,a,true);animeRelease'),'actual projectile releases from contact limb');
+assert(app.includes('from=launchOrigin(sender,shot.move,a,true);if(slash)slash.strike(from,base);else animeRelease'),'actual projectile releases from contact limb');
 assert(app.includes("trackingOffset('p',0,0);trackingOffset('e',0,0)"),'reset both fighters');
 assert(html.includes('rigs.js?v=')&&html.includes('rally.css?v=')&&html.includes('app.js?v='));
 assert(css.includes('.anime-dash-trail')&&css.includes('.anime-release-slash')&&css.includes('prefers-reduced-motion:reduce'));
@@ -33,7 +33,7 @@ for(const side of ['p','e']){
 let canvasIndex=0;
 const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,createElement:()=>hosts[canvasIndex++===0?'p':'e'].canvasFactory(),getElementById:()=>null};
 const win={JAYOSportMotion:Sports};let reduced=false;
-const ctx=vm.createContext({window:win,document,performance:{now:()=>now},requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:q=>({matches:q.includes("prefers-reduced-motion")&&reduced}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});
+const ctx=vm.createContext({window:win,document,performance:{now:()=>now},setTimeout,Response,DecompressionStream,Uint32Array,requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:q=>({matches:q.includes("prefers-reduced-motion")&&reduced}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return new Response(b);}});
 vm.runInContext(read('data.js'),ctx);
 vm.runInContext(rigs,ctx);
 const api=win.JAYORigs;
@@ -52,7 +52,7 @@ function idleFrame(side,move,reduce){
 // Reconstruct real rest-joint positions so submitted skin matrices can be
 // measured as anatomical ankle positions rather than arbitrary matrix diffs.
 function rigBind(id){
- const file=id.includes('haaland')?'Erling_Haaland.glb':'Virat_Kohli.glb',b=fs.readFileSync(path.join(root,'assets','rigs',file));
+ const file=id.includes('haaland')?'Erling_Haaland.glb.pack':'Virat_Kohli.glb.pack',b=require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,'assets','rigs',file)));
  const gltf=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString('utf8'));
  const parents=new Map();gltf.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
  const mat=(n)=>{const [x,y,z,w]=n.rotation||[0,0,0,1],[a,b,c]=n.scale||[1,1,1],t=n.translation||[0,0,0];return [(1-2*y*y-2*z*z)*a,(2*x*y+2*w*z)*a,(2*x*z-2*w*y)*a,0,(2*x*y-2*w*z)*b,(1-2*x*x-2*z*z)*b,(2*y*z+2*w*x)*b,0,(2*x*z+2*w*y)*c,(2*y*z-2*w*x)*c,(1-2*x*x-2*y*y)*c,0,...t,1];};

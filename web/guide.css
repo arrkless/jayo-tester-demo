@@ -1,0 +1,83 @@
+/* How-to-play guide, practice coach and first-time tips. Pictures are small SVGs animated here. */
+#defenseIntro{--go:#b8fa35;padding:14px;width:min(430px,calc(100vw - 16px));max-width:430px;max-height:min(96dvh,660px)}
+#defenseIntro .guide-head{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+#defenseIntro .guide-light{flex:none;width:26px;height:26px;border-radius:50%;background:var(--go);box-shadow:0 0 14px #b8fa3599}
+#defenseIntro h2{font-size:22px;line-height:1.1;margin:0}
+#defenseIntro .guide-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#defenseIntro .guide-card{min-width:0;margin:0;border:1px solid #465666;border-radius:10px;background:#111c27;overflow:hidden}
+#defenseIntro .guide-card svg{display:block;width:100%;height:clamp(66px,13dvh,104px);background:#0c151e}
+#defenseIntro .guide-card figcaption{padding:7px 9px 9px}
+#defenseIntro .guide-card small{display:block;font-size:10px;font-weight:900;letter-spacing:.08em;line-height:1.2;color:#a9c3d3}
+#defenseIntro .guide-card.is-attack{border-color:#b69042}
+#defenseIntro .guide-card.is-attack small{color:#ffda75}
+#defenseIntro .guide-card b{display:block;font-size:15px;line-height:1.2;margin:2px 0 3px}
+#defenseIntro .guide-card span{display:block;font-size:13px;line-height:1.3;color:#d3dde6}
+#defenseIntro .guide-card em{font-style:normal;font-weight:800;color:var(--go)}
+#guideRival{margin:9px 2px 0;font-size:13px;line-height:1.35;color:#d3dde6}
+#guideRival b{color:#ff9a88}
+#defenseIntro .guide-actions{display:grid;gap:7px;margin-top:11px}
+#defenseIntro .guide-actions button{width:100%;min-height:44px;font-size:15px;padding:8px 12px}
+@media(max-width:359px){#defenseIntro .guide-card span{font-size:12px}}
+/* Short, wide screens: one row of four. */
+@media(max-height:560px) and (min-width:600px){
+ #defenseIntro{width:min(760px,calc(100vw - 16px));max-width:760px}
+ #defenseIntro .guide-grid{grid-template-columns:repeat(4,1fr)}
+ #defenseIntro .guide-actions{grid-template-columns:1fr 1fr}
+}
+
+/* Pictures. Every part of one picture shares the same loop length. */
+.gp *{transform-box:view-box;animation-timing-function:linear;animation-iteration-count:infinite;animation-fill-mode:both}
+.gp .me{fill:#7cc4ee}.gp .foe{fill:#ff8a70}.gp .ball{fill:#fff}.gp .zone{fill:#ff995033;stroke:#ffbf58;stroke-width:1.6;stroke-dasharray:4 3}
+.gp .pad{fill:#1a2733;stroke:#c9d6e0;stroke-width:1.8}.gp .thumb{fill:#dfe8ee}.gp .lit{fill:#b8fa35;opacity:0}.gp .path{stroke:#ffffff3d;stroke-width:1.4;stroke-dasharray:3 4;fill:none}
+.gp .charge{fill:none;stroke:#ffc56b;stroke-width:4;stroke-dasharray:126;stroke-dashoffset:126;transform:rotate(-90deg);transform-origin:36px 50px}
+.gp .hit{fill:none;stroke:#fff;stroke-width:2.4;opacity:0}
+
+.gp-attack *{animation-duration:3s}
+.gp-attack .thumb{animation-name:gpa-thumb}@keyframes gpa-thumb{0%,8%{transform:none}20%,64%{transform:translate(11px,-5px)}68%,100%{transform:none}}
+.gp-attack .charge{animation-name:gpa-charge}@keyframes gpa-charge{0%,12%{stroke-dashoffset:126;stroke:#ffc56b;opacity:1}54%{stroke-dashoffset:0;stroke:#ffc56b}55%,66%{stroke-dashoffset:0;stroke:#b8fa35;opacity:1}70%,100%{stroke-dashoffset:0;stroke:#b8fa35;opacity:0}}
+.gp-attack .lit{animation-name:gpa-lit}@keyframes gpa-lit{0%,54%{opacity:0}55%,66%{opacity:1}70%,100%{opacity:0}}
+.gp-attack .ball{animation-name:gpa-ball}@keyframes gpa-ball{0%,66%{transform:none;opacity:1}84%{transform:translate(54px,-24px);opacity:1}86%,100%{transform:translate(54px,-24px);opacity:0}}
+.gp-attack .hit{animation-name:gpa-hit;transform-origin:138px 34px}@keyframes gpa-hit{0%,83%{opacity:0;transform:scale(.4)}85%{opacity:1;transform:scale(.6)}97%,100%{opacity:0;transform:scale(1.5)}}
+
+.gp-dodge *{animation-duration:2.8s}
+.gp-dodge .ball{animation-name:gpd-ball}@keyframes gpd-ball{0%,28%{transform:none;opacity:1}72%{transform:translate(-69px,37px);opacity:1}76%,100%{transform:translate(-69px,37px);opacity:0}}
+.gp-dodge .me{animation-name:gpd-me}@keyframes gpd-me{0%,34%{transform:none}60%,92%{transform:translate(-37px,4px)}100%{transform:none}}
+.gp-dodge .foe{animation-name:gpd-foe;transform-origin:138px 40px}@keyframes gpd-foe{0%,14%{transform:none}24%{transform:rotate(14deg)}30%{transform:rotate(-14deg)}42%,100%{transform:none}}
+.gp-dodge .hit{animation-name:gpd-hit;transform-origin:64px 74px}@keyframes gpd-hit{0%,71%{opacity:0;transform:scale(.4)}73%{opacity:1;transform:scale(.6)}90%,100%{opacity:0;transform:scale(1.3)}}
+
+.gp-return *{animation-duration:2.8s}
+.gp-return .ball{animation-name:gpr-ball}@keyframes gpr-ball{0%,12%{transform:none}52%{transform:translate(-78px,20px)}80%,100%{transform:translate(3px,-3px)}}
+.gp-return .me{animation-name:gpr-me}@keyframes gpr-me{0%,26%{transform:none}42%,90%{transform:translate(-15px,1px)}100%{transform:none}}
+.gp-return .lit{animation-name:gpr-lit}@keyframes gpr-lit{0%,43%{opacity:0}45%,60%{opacity:1}66%,100%{opacity:0}}
+.gp-return .thumb{animation-name:gpr-thumb}@keyframes gpr-thumb{0%,26%{transform:none}32%,47%{transform:translate(-6px,0)}54%,62%{transform:translate(12px,-4px)}70%,100%{transform:none}}
+.gp-return .hit{animation-name:gpr-hit;transform-origin:54px 52px}@keyframes gpr-hit{0%,51%{opacity:0;transform:scale(.4)}53%{opacity:1;transform:scale(.6)}66%,100%{opacity:0;transform:scale(1.4)}}
+
+.gp-rally *{animation-duration:4s}
+.gp-rally .ball{animation-name:gpy-ball}@keyframes gpy-ball{0%{transform:none}24%{transform:translate(90px,0)}44%{transform:none}61%{transform:translate(90px,0)}75%{transform:none}88%{transform:translate(118px,0);opacity:1}90%,100%{transform:translate(118px,0);opacity:0}}
+.gp-rally .foe{animation-name:gpy-foe}@keyframes gpy-foe{0%,74%{transform:none}84%,96%{transform:translate(4px,-22px)}100%{transform:none}}
+.gp-rally .n{fill:#b8fa35;font:900 17px Inter,Arial,sans-serif;text-anchor:middle;opacity:0}
+.gp-rally .n1{animation-name:gpy-n1}@keyframes gpy-n1{0%,23%{opacity:0}25%,43%{opacity:1}44%,100%{opacity:0}}
+.gp-rally .n2{animation-name:gpy-n2}@keyframes gpy-n2{0%,43%{opacity:0}45%,60%{opacity:1}61%,100%{opacity:0}}
+.gp-rally .n3{animation-name:gpy-n3}@keyframes gpy-n3{0%,60%{opacity:0}62%,74%{opacity:1}76%,100%{opacity:0}}
+/* Reduced motion: hold each picture on the frame that explains it. */
+@media(prefers-reduced-motion:reduce){.gp *{animation-play-state:paused!important}.gp-attack *{animation-delay:-1.8s!important}.gp-dodge *{animation-delay:-1.7s!important}.gp-return *{animation-delay:-1.35s!important}.gp-rally *{animation-delay:-1.4s!important}}
+
+/* Practice coach and tips sit beside the stick, clear of the fighters' heads and the HUDs. */
+#practiceCoach,#battleTip{position:absolute;z-index:9;left:8px;bottom:8px;width:min(400px,calc(100% - 132px));box-sizing:border-box;border-radius:11px;background:#101a24f2;border:1.5px solid #8ea2b2;color:#f4f7fa;box-shadow:0 6px 18px #0007}
+#practiceCoach[hidden],#battleTip[hidden],#practiceCoach [hidden]{display:none}
+#practiceCoach{padding:8px 10px;transition:border-color .1s}
+#practiceCoach .coach-top{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:900;letter-spacing:.06em;color:#ffda75}
+#practiceDots{display:inline-flex;gap:4px}
+#practiceDots i{width:8px;height:8px;border-radius:50%;background:#3d4d5b}#practiceDots i[data-state=now]{background:#ffda75}#practiceDots i[data-state=done]{background:#b8fa35}
+#practiceText{margin:4px 0 0;font-size:16px;font-weight:800;line-height:1.22;min-height:2.44em}
+#practiceSkip{margin-left:auto;background:none;border:0;color:#c5d3dc;font:inherit;font-size:12px;letter-spacing:0;text-decoration:underline;padding:8px 6px;margin-block:-8px;margin-right:-6px;min-height:36px;cursor:pointer}
+#practiceStart{width:100%;min-height:44px;margin-top:6px;font-size:15px}
+#practiceCoach[data-tone=go]{border-color:#b8fa35;background:#22350ff5}#practiceCoach[data-tone=go] #practiceText{color:#ccff6a;font-size:20px}
+#practiceCoach[data-tone=good]{border-color:#b8fa35}#practiceCoach[data-tone=miss]{border-color:#ffc56b}
+#battleTip{padding:9px 11px;font-size:14px;font-weight:700;line-height:1.3;pointer-events:none;border-color:#b8fa35}
+.arena-shell[data-practice=attack] #moves .move:not(:disabled):not(.recover-move):not(.aim-selected){animation:guide-pick 1.1s ease-in-out infinite}
+@keyframes guide-pick{50%{box-shadow:0 0 0 3px #ffda75}}
+.arena-shell[data-practice] .recover-move{opacity:.4;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.arena-shell[data-practice=attack] #moves .move:not(:disabled):not(.recover-move):not(.aim-selected){animation:none;box-shadow:0 0 0 3px #ffda75}}
+/* The dodge lesson says "Run!", so the battle's own "move to rim" cues stay out of its way. */
+.arena-shell[data-practice=dodge] .tracking-lock-state,.arena-shell[data-practice=dodge] #evadeStatus{visibility:hidden}

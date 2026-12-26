@@ -1,0 +1,139 @@
+'use strict';
+/* JAYO 3D arenas. Draws a baked, unlit GLB behind the fighters, lined up with the 2D arena art.
+   If WebGL or the download fails, a still of the same 3D arena is shown instead. */
+window.JAYOArena3D=(()=>{
+// Each arena keeps the camera its Blender scene was built for, measured on a 900-wide picture:
+// f focal length, h height, d distance, y horizon line. pivot is the turning point between the fighters.
+const VERSION='5',WIDTH=900,CX=450;
+const ARENA={
+ sunstone:{f:640,h:3.9,d:17.5,y:120,pivot:5.2},
+ future:{f:712,h:4.6,d:20.4,y:90,pivot:4.6},
+ coliseum:{f:852,h:3.9,d:22.7,y:150,pivot:3.4},
+ jade:{f:625,h:5.7,d:21.6,y:90,pivot:4.9},
+ paradise:{f:583,h:5.57,d:22.5,y:70,pivot:4.9}
+};
+// Material names in the GLB that get a live shine on top of the baked light.
+const KIND={gold:1,glass:2,water:3};
+const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+let canvas,gl,prog,u={},current=null,box=null,yaw=0,raf=0,lastDraw=0,failed=false;
+const status={ready:false,id:null,frames:0,error:null,triangles:0};
+const VS=`#version 300 es
+layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;layout(location=2) in vec2 uv;layout(location=3) in vec3 light;
+uniform float scale;uniform vec4 cam;uniform vec4 proj;uniform vec2 rot;out vec2 t;out vec3 n;out vec3 v;out vec3 w;out vec3 col;
+void main(){col=mix(light*12.92,1.055*pow(max(light,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,light));vec3 p=pos*scale;t=uv;w=p;
+ // turn the world about the point between the fighters, then view straight along -z
+ vec3 q=vec3(p.x,p.y,p.z-cam.z);q=vec3(rot.x*q.x+rot.y*q.z,q.y,-rot.y*q.x+rot.x*q.z);q.z+=cam.z;
+ n=vec3(rot.x*nor.x+rot.y*nor.z,nor.y,-rot.y*nor.x+rot.x*nor.z);
+ float z=cam.y-q.z;v=vec3(q.x,q.y-cam.x,q.z-cam.y);
+ gl_Position=vec4(proj.x*q.x+proj.y*z,proj.z*(q.y-cam.x)+proj.w*z,z-.6,z);}`;
+const FS=`#version 300 es
+precision mediump float;in vec2 t;in vec3 n;in highp vec3 v;in highp vec3 w;in vec3 col;uniform bool points;uniform sampler2D map;uniform int kind;uniform highp float time;out vec4 o;
+void main(){vec3 c=points?col:texture(map,t).rgb;
+ if(kind==1){vec3 r=reflect(normalize(v),normalize(n));
+  float s=pow(max(dot(r,normalize(vec3(.62,.72,.35))),0.),14.);float band=smoothstep(.05,.45,r.y)*.16;c+=c*band+vec3(1.,.86,.55)*s*.5;}
+ else if(kind==2){vec3 r=reflect(normalize(v),normalize(n));
+  float s=pow(max(dot(r,normalize(vec3(.5,.6,.62))),0.),20.);c+=vec3(.55,.75,.9)*smoothstep(-.1,.9,r.y)*.22+vec3(1.)*s*.35;}
+ else if(kind==3){
+  highp float far=length(v);float fade=1./(1.+far*.012);
+  if(abs(normalize(n).y)<.8){ // falling water: streaks running down
+   highp float x=w.x*5.+w.z*3.;float s=sin(x*2.3+sin(w.y*1.3+time*5.))*.5+sin(x*5.1+w.y*.7+time*7.)*.3+sin(w.y*3.+time*9.+x)*.2;c+=vec3(.9,1.,1.)*s*.16;}
+  else{ // flat water: drifting light net
+   highp vec2 q=w.xz*.62;q+=vec2(sin(q.y*1.7+time*.7),sin(q.x*1.5-time*.6))*.45;
+   float a=1.-abs(sin(q.x*1.9+sin(q.y*1.3+time*.4)));float b=1.-abs(sin(q.y*2.1+sin(q.x*1.6-time*.5)));
+   c+=vec3(.55,.95,1.)*(pow(a,5.)+pow(b,5.))*.2*fade;c*=1.+.07*sin(w.x*.35+w.z*.21+time*.3)*fade;}
+ }
+ o=vec4(c,1.);}`;
+function init(){
+ canvas=document.createElement('canvas');canvas.className='arena-3d';canvas.setAttribute('aria-hidden','true');
+ gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power'});if(!gl)throw Error('WebGL2 unavailable');
+ const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x;};
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+ for(const k of ['scale','cam','proj','rot','kind','points','map','time'])u[k]=gl.getUniformLocation(prog,k);
+ canvas.addEventListener('webglcontextlost',()=>{failed=true;if(wanted)failStill(wanted);status.ready=false;canvas.remove();cancelAnimationFrame(raf);raf=0;});
+ document.querySelector('.arena-bg').append(canvas);
+}
+// Downloads are kept, so changing arena only has to decode. A dropped connection is tried again.
+const files=new Map();
+function download(id){
+ if(!files.has(id))files.set(id,(async()=>{
+  for(let n=0;;n++)try{const r=await fetch('assets/arenas/'+id+'.glb?v='+VERSION);if(!r.ok)throw Error('Arena '+r.status);return await r.arrayBuffer();}
+  catch(e){if(n===3)throw e;await new Promise(r=>setTimeout(r,500*2**n));}
+ })().catch(e=>{files.delete(id);throw e;}));
+ return files.get(id);
+}
+// Get ready before the arena screen: this one into graphics memory, the others onto the device.
+function prepare(id){if(!wanted||wanted!==id)show(id);for(const k in ARENA)download(k).catch(()=>{});}
+async function load(id){
+ const buf=await download(id),dv=new DataView(buf);
+ if(dv.getUint32(0,true)!==0x46546C67)throw Error('Not a GLB');
+ const jl=dv.getUint32(12,true),g=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))),bin=28+jl;
+ const bytes=i=>{const b=g.bufferViews[i];return new Uint8Array(buf,bin+(b.byteOffset||0),b.byteLength);};
+ const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
+ const tex=await Promise.all(g.textures.map(async t=>{
+  const im=g.images[t.extensions?.EXT_texture_webp?.source??t.source],bmp=await createImageBitmap(new Blob([bytes(im.bufferView)],{type:im.mimeType}));
+  const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,bmp);bmp.close?.();gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return x;}));
+ const draws=[],vbo={},buffers=[];let tris=0;
+ for(const node of g.nodes)for(const p of g.meshes[node.mesh].primitives){
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  [['POSITION',3],['NORMAL',3],['TEXCOORD_0',2],['COLOR_0',3]].forEach(([k,n],loc)=>{if(p.attributes[k]===undefined)return;const a=g.accessors[p.attributes[k]],bv=g.bufferViews[a.bufferView];
+   if(!vbo[a.bufferView]){buffers.push(vbo[a.bufferView]=gl.createBuffer());gl.bindBuffer(gl.ARRAY_BUFFER,vbo[a.bufferView]);gl.bufferData(gl.ARRAY_BUFFER,bytes(a.bufferView),gl.STATIC_DRAW);}
+   gl.bindBuffer(gl.ARRAY_BUFFER,vbo[a.bufferView]);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,a.componentType,!!a.normalized,bv.byteStride||0,a.byteOffset||0);});
+  const ia=g.accessors[p.indices];const ib=gl.createBuffer();buffers.push(ib);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,bytes(ia.bufferView),gl.STATIC_DRAW);
+  const m=g.materials[p.material];tris+=ia.count/3;draws.push({vao,count:ia.count,type:ia.componentType,scale:node.scale?.[0]??1,tex:tex[m.pbrMetallicRoughness.baseColorTexture?.index]||null,kind:KIND[m.name]||0});
+ }
+ gl.bindVertexArray(null);return {id,draws,tris,tex,buffers};
+}
+// Only the arena on screen stays in graphics memory, so phones never hold all five.
+function free(s){if(!s||!gl)return;s.draws.forEach(d=>gl.deleteVertexArray(d.vao));s.buffers.forEach(b=>gl.deleteBuffer(b));s.tex.forEach(x=>gl.deleteTexture(x));}
+function paint(now=0){
+ const A=ARENA[current.id],w=box.w,h=box.h,phone=matchMedia('(max-width:760px)').matches,dpr=Math.min(devicePixelRatio||1,phone?1.5:2,1920/Math.max(w,h)),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+ if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+ const k=box.iw/WIDTH,left=(w-box.iw)/2;
+ gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.55,.73,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
+ gl.uniform1f(u.time,(now/1000)%3600);gl.uniform4f(u.cam,A.h,A.d,A.pivot,0);gl.uniform2f(u.rot,Math.cos(yaw),Math.sin(yaw));
+ gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*CX)/w-1,2*k*A.f/h,1-2*(box.top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
+ for(const d of current.draws){gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,d.count,d.type,0);}
+ gl.bindVertexArray(null);status.frames++;
+}
+// Slow drift at rest; swings a few degrees with each attack so the depth is visible. 30 frames a second is enough at rest; laptops get 60 during the swing.
+function aim(now){const cine=document.querySelector('#stage')?.dataset.cine;const drift=Math.sin(now/5200)*.03;return cine==='windup'?-.085:cine==='release'?-.03:cine==='impact'?.075:drift;}
+// Arena screen: the same canvas moves into the big preview and the camera pans slowly across the arena.
+// It starts at one side each time an arena is picked, crosses over about 11 seconds, then drifts back.
+const PAN=.085,PAN_MS=11000;let preview=null,stash=null;
+function previewFrame(now){
+ const w=preview.host.clientWidth,h=preview.host.clientHeight;if(!w||!h)return;
+ preview.began??=now;const k=reduced.matches?.5:(1-Math.cos((now-preview.began)/PAN_MS*Math.PI))/2;
+ yaw=reduced.matches?0:PAN*(2*k-1);
+ const iw=Math.max(w,h/preview.shape)*(1.10-.05*k),top=(h-iw*preview.shape)*preview.focus;box={id:current.id,w,h,iw,top};paint(now);canvas.classList.add('on');
+}
+function startPreview(host,id,{shape=9/16,focus=.5}={}){
+ try{if(!gl&&!failed)init();}catch(e){failed=true;}
+ if(failed){failStillIn(host,id);return;}
+ if(!preview)stash=box;preview={host,shape,focus,began:null};if(canvas.parentElement!==host)host.prepend(canvas);
+ if(wanted!==id)show(id);else run();
+}
+function stopPreview(){if(!preview)return;preview=null;box=stash;document.querySelector('.arena-bg').prepend(canvas);}
+function frame(now){raf=0;if(!current||!(box||preview)||failed)return;
+ if(preview){if(!document.hidden&&now-lastDraw>=(window.JAYOKeys?.on?14:31)){lastDraw=now;previewFrame(now);}raf=requestAnimationFrame(frame);return;}
+ const stage=document.querySelector('#stage');
+ if(!document.hidden&&canvas.offsetParent!==null&&stage?.dataset.cine!=='portrait'&&now-lastDraw>=(window.JAYOKeys?.on&&stage?.dataset.cine?14:31)){const dt=Math.min(100,now-lastDraw);lastDraw=now;yaw+=(aim(now)-yaw)*(1-Math.exp(-dt/220));paint(now);}
+ raf=requestAnimationFrame(frame);}
+function run(){if(!current||!(box||preview)||failed)return;if(preview){if(!raf)raf=requestAnimationFrame(frame);return;}if(reduced.matches){yaw=0;paint();}else if(!raf)raf=requestAnimationFrame(frame);}
+reduced.addEventListener?.('change',()=>{cancelAnimationFrame(raf);raf=0;run();});
+let wanted=null;
+async function show(id){
+ // The arena on screen stays until the new one is ready to draw, so there is never a gap or a flat picture between them.
+ wanted=id;if(!ARENA[id])return;if(failed){failStill(id);return;}
+ try{if(!gl)init();const s=await load(id);if(wanted!==id||failed){free(s);return;}
+  const old=current;current=s;free(old);if(preview){preview.began=null;lastDraw=0;}status.ready=true;status.id=id;status.triangles=s.tris;if(box&&!preview){paint();canvas.classList.add('on');}run();}
+ catch(e){if(wanted===id){wanted=null;failStill(id);}status.error=String(e);console.warn('3D arena unavailable, using a still',e);}
+}
+// Only when the 3D arena can't be shown at all.
+const failStillIn=(host,id)=>{host.style.background='#101a24 url("assets/arenas/'+id+'.webp?v='+VERSION+'") center/cover';};
+function failStill(id){canvas?.classList.remove('on');for(const h of [preview?.host,document.querySelector('.arena-bg')])if(h)failStillIn(h,id);}
+function layout(b){if(preview){stash=b;return;}box=b;if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed){paint();canvas.classList.add('on');run();}}
+return {layout,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
+})();

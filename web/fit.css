@@ -1,0 +1,121 @@
+/* The whole battle, attack buttons included, fits on one screen. Layout only. */
+@media (min-width:761px) and (min-height:501px) {
+  .top{padding-block:8px}
+  main{padding-block:6px 10px}
+  .arena-header{margin:0 0 6px}
+  /* What is left after the header, timing strip, momentum strip and one row of buttons. */
+  .arena-shell .stage,.arena-shell.four-attacks .stage{height:clamp(290px,calc(100svh - 326px),900px);min-height:290px}
+
+  .momentum-panel:not(.expanded){display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;align-items:center;gap:0 14px;margin-top:4px;padding:3px 12px}
+  .momentum-panel:not(.expanded) .prob-head,.momentum-panel:not(.expanded) .prob-body{display:contents}
+  .momentum-panel:not(.expanded) .prob-head>div{grid-column:1;grid-row:1}
+  .momentum-panel:not(.expanded) .prob-head strong{font-size:14px}
+  .momentum-panel:not(.expanded) .prob-player{grid-column:2;grid-row:1;font-size:20px}
+  .momentum-panel:not(.expanded) #momentumGraph{grid-column:3;grid-row:1;height:32px}
+  .momentum-panel:not(.expanded) .prob-opponent{grid-column:4;grid-row:1;font-size:20px}
+  .momentum-panel:not(.expanded) .prob-expand{grid-column:5;grid-row:1}
+  .momentum-panel:not(.expanded) .prob-foot{display:none}
+
+  /* V113's Recover bar and card style, with the four attacks side by side because a laptop is wide, not tall. */
+  .arena-shell .battle-panel{margin-top:4px;position:relative}
+  .arena-shell:not(.team-battle) .action-top{display:none}
+  .arena-shell:not(.team-battle) .action-top:has(#energyHelp[data-mobile-status="true"]){display:flex;position:absolute;z-index:3;left:0;right:0;top:0;height:34px;margin:0;justify-content:center;pointer-events:none}
+  .arena-shell:not(.team-battle) .action-top .tabs{display:none}
+  .arena-shell:not(.team-battle) .action-top #energyHelp{padding:4px 14px;border-radius:6px;font-size:13px;font-weight:700;background:#101923;border:1px solid #526276}
+  .arena-shell #moves.attack-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px}
+  .arena-shell .attack-grid .move{position:relative;min-height:66px;height:66px;padding:4px 8px;gap:2px;border-radius:6px 12px 6px 12px}
+  .arena-shell .attack-grid .move .type{font-size:11px;line-height:1.1}
+  .arena-shell .attack-grid .move b{font-size:clamp(16px,1.5vw,21px);line-height:1.1}
+  .arena-shell .attack-grid .move .stats{font-size:12px;line-height:1.15}
+  .arena-shell .attack-grid .ultimate-move{display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:center;align-content:center}
+  .arena-shell .attack-grid .ultimate-move b,.arena-shell .attack-grid .ultimate-move .stats{grid-column:1/-1}
+  .arena-shell .attack-grid .ultimate-move .type{grid-column:1;grid-row:1}
+  .arena-shell .attack-grid .ultimate-move .ult-charge{grid-column:2;grid-row:1;justify-self:end;font-size:11px;line-height:1.1}
+  .arena-shell .attack-grid .ultimate-move .ult-meter{display:none}
+  .arena-shell .attack-grid .recover-move{display:grid;grid-column:1/-1;grid-row:1;grid-template-columns:1fr auto 1fr;align-items:center;min-height:34px;height:34px;padding:2px 14px;border-radius:6px 12px 6px 12px}
+  .arena-shell .attack-grid .recover-move b{grid-column:1;grid-row:1;justify-self:start;font-size:17px}
+  .arena-shell .attack-grid .recover-move .stats{grid-column:2;grid-row:1;color:#91ebc5;font-size:14px;font-weight:800}
+  .arena-shell .attack-grid .recover-move .type,.arena-shell .attack-grid .recover-move .stats>span:last-child{display:none}
+  .arena-shell .attack-grid .recover-move .recover-mobile-caption{display:block;grid-column:3;grid-row:1;justify-self:end;color:#b7c4d3;font-size:11px;font-weight:700}
+  .arena-shell .switch-help:empty{display:none}
+}
+/* Laptops: slim health panels at the sides leave the middle of the arena to bigger fighters. */
+@media (min-width:1001px) and (min-height:501px) {
+  .stage[data-team-size="1"] .hud{width:27%;max-width:390px;padding:7px 12px 8px 70px}
+  .stage[data-team-size="1"] .enemy-hud{padding:7px 70px 8px 12px}
+  .stage[data-team-size="1"] .hud-portrait{width:60px;height:74px}
+  .stage[data-team-size="1"] .hud-role,.stage[data-team-size="1"] .signature-passive{display:none}
+  .stage[data-team-size="1"] .hud h3{margin:3px 0}
+  .stage[data-team-size="1"]:not([data-cine="portrait"]) #pFighter{left:13%;width:48%;height:var(--p-size,70%)}
+  .stage[data-team-size="1"]:not([data-cine="portrait"]) #eFighter{right:18%;width:34%;height:var(--e-size,56%)}
+  .stage[data-team-size="1"] .move-banner{top:auto;bottom:8px;font-size:22px;letter-spacing:0;padding:.15em .7em}
+}
+/* Key hints, only with a mouse or trackpad. */
+.key-hint,.key-words{display:none}
+kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8ea2b2;border-bottom-width:2px;border-radius:4px;background:#17212b;color:#f4f7fa;font:700 11px/1.35 Arial,sans-serif;text-align:center}
+.has-keys .key-words{display:inline}
+.has-keys .touch-words{display:none}
+.has-keys .stage .key-hint{display:flex;flex-direction:column;gap:3px;align-items:center;margin-top:4px;font-size:11px;font-weight:700;color:#dbe5ee;text-shadow:0 1px 3px #000;white-space:nowrap}
+.has-keys .key-hint kbd+kbd{margin-left:2px}
+.has-keys .attack-grid .move{position:relative}
+.has-keys .attack-grid .move[data-move]::before{position:absolute;left:8px;top:6px;content:"1";min-width:17px;border:1px solid #8ea2b2;border-bottom-width:2px;border-radius:4px;background:#17212b;color:#f4f7fa;font:700 11px/14px Arial,sans-serif;text-align:center}
+.has-keys .attack-grid .move[data-move="1"]::before{content:"2"}
+.has-keys .attack-grid .move[data-move="2"]::before{content:"3"}
+.has-keys .attack-grid .move[data-move="3"]::before{content:"4"}
+.has-keys .attack-grid .move[data-move="4"]::before{content:"5"}
+.has-keys .attack-grid .ultimate-move .type{padding-left:22px}
+.has-keys .attack-grid .recover-move b{padding-left:20px}
+@media (min-width:761px) and (min-height:501px) and (max-height:720px) {
+  .top{padding-block:4px}
+  .top .brand small{display:none}
+  .arena-shell .stage,.arena-shell.four-attacks .stage{height:clamp(270px,calc(100svh - 294px),900px);min-height:270px}
+}
+
+/* Phones: messages get their own strip under the health panels, clear of both fighters. */
+@media (max-width:760px),(max-height:500px) {
+  .stage .move-banner{top:var(--mobile-hud-clearance,120px);max-width:96%;padding:.12em .6em;font-size:15px;line-height:20px;letter-spacing:0;white-space:nowrap;text-shadow:none}
+}
+
+@media (max-width:760px) and (orientation:portrait) {
+  .arena-header{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;min-height:34px}
+  .arena-header>div:first-child,.arena-header .initiative-info{display:none}
+  .arena-header .turn-header{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:7px;min-width:0;white-space:nowrap}
+  .arena-header .head-tools{display:flex;flex-direction:row;flex-wrap:nowrap;gap:5px}
+  .stage[data-team-size="1"] .hud-role,.stage[data-team-size="1"] .signature-passive{display:none}
+  .stage[data-team-size="1"] .hud-statline{font-size:clamp(7.5px,2.15vw,9px);letter-spacing:-.1px;white-space:nowrap}
+  .stage[data-team-size="1"] .hud h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* The status line sits on the Recover bar, so the buttons never jump when it appears. */
+  .arena-shell.four-attacks:not(.team-battle) .actions{position:relative}
+  .arena-shell.four-attacks:not(.team-battle) .actions:has(.attack-grid .recover-move) .action-top{position:absolute;z-index:3;top:0;left:0;right:0;height:44px;pointer-events:none;align-items:center}
+  .arena-shell.four-attacks:not(.team-battle) .action-top #energyHelp{flex:0 0 auto;width:auto;padding:4px 10px;border-radius:6px;font-weight:700;background:#101923;border:1px solid #526276}
+  .arena-header .head-tools .outline{min-height:32px;padding:4px 7px;font-size:11px;white-space:nowrap}
+  .arena-shell .stage,.arena-shell.four-attacks .stage{height:clamp(270px,calc(100svh - 324px),560px);min-height:270px}
+}
+
+/* A phone on its side: battlefield on the left, buttons in a column on the right. */
+@media (max-height:500px) and (orientation:landscape) {
+  .top{display:none}
+  main{padding:4px max(6px,env(safe-area-inset-right)) 4px max(6px,env(safe-area-inset-left))}
+  .arena-header{flex-wrap:nowrap;margin:0 0 4px;min-height:30px;gap:8px}
+  .arena-header .eyebrow,.arena-header .initiative-info{display:none}
+  .arena-header h1{font-size:15px;margin:0;white-space:nowrap}
+  .arena-header .outline{min-height:30px;padding:3px 9px;font-size:12px}
+  .arena-header .round{padding:3px 9px}
+  .arena-shell,.arena-shell.four-attacks{display:grid;grid-template-columns:minmax(0,1fr) clamp(176px,25vw,220px);grid-template-rows:auto auto;gap:4px 6px}
+  .arena-shell .stage,.arena-shell.four-attacks .stage{grid-column:1;grid-row:1;height:calc(100svh - 84px);min-height:230px}
+  .arena-shell .timing-panel{grid-column:1;grid-row:2;margin:0}
+  .arena-shell .battle-panel{grid-column:2;grid-row:1/3;margin:0}
+  .arena-shell .momentum-panel,.arena-shell .action-top .tabs,.arena-shell .attack-grid .recover-move .recover-mobile-caption{display:none!important}
+  .arena-shell.four-attacks:not(.team-battle) .actions:has(.attack-grid .recover-move),.arena-shell .actions{display:flex;flex-direction:column;gap:4px;height:calc(100svh - 52px);min-height:260px;padding:0}
+  .arena-shell .action-top{margin:0;min-height:0}
+  .arena-shell .action-top #energyHelp{padding:0;font-size:10px;line-height:1.15}
+  .arena-shell.four-attacks:not(.team-battle) .actions:has(.attack-grid .recover-move) .attack-grid,.arena-shell #moves.attack-grid{display:grid;grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr);flex:1;min-height:0;gap:4px}
+  .arena-shell #moves.attack-grid .move{grid-column:1;grid-row:auto;min-height:0;height:auto;padding:2px 6px;gap:1px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+  .arena-shell #moves.attack-grid .move .type,.arena-shell #moves.attack-grid .ult-meter{display:none}
+  .arena-shell #moves.attack-grid .move b{font-size:14px;line-height:1.1}
+  .arena-shell #moves.attack-grid .move .stats{font-size:10px;gap:6px;white-space:nowrap;flex-wrap:nowrap}
+  .arena-shell #moves.attack-grid .ult-charge{font-size:9px;line-height:1}
+  .arena-shell .switch-help:empty{display:none}
+  .stage .hud .hud-portrait,.stage .hud .hud-statline,.stage .hud .hud-role,.stage .signature-passive{display:none}
+  .stage .hud,.stage .enemy-hud{width:42%;padding:5px 8px}
+}

@@ -57,8 +57,10 @@ if(typeof ResizeObserver==='function'){
 }
 const pilotMoves={'Cannon Shot':'Cannon_Shot','Curve Shot':'Curve_Shot','Rocket Header':'Rocket_Header','Six Smash':'Six_Smash','Cover Drive':'Cover_Drive','Sweep Strike':'Sweep_Strike','Thunder Volley':'Cannon_Shot','King’s Six':'Six_Smash','Power Finish':'Cannon_Shot','Power Drive':'Six_Smash'};
 const guardClip=a=>a.sport==='cricket'?'Forward_Block':'Body_Shield';
-const moveClip=(m,a)=>m.type==='Defense'?guardClip(a):m.ultimate?'Ultimate_Attack':m.name==='Counter Return'?'Rally_Return':pilotMoves[m.name]||(a.sport==='cricket'?'Cover_Drive':'Cannon_Shot');
+const baseMoveClip=(m,a)=>m.type==='Defense'?guardClip(a):m.ultimate?'Ultimate_Attack':m.name==='Counter Return'?'Rally_Return':pilotMoves[m.name]||(a.sport==='cricket'?'Cover_Drive':'Cannon_Shot');
+const moveClip=(m,a)=>{const base=baseMoveClip(m,a);return m.type==='Defense'?base:window.JAYOSportMotion?.attack(a.sport,m,base)||base;};
 const regionalChoreo=(prefix,region)=>prefix+'_'+({head:'Head',arm:'Arm',leg:'Leg',body:'Body'}[region]||'Body');
+const rallyClip=(athlete,phase)=>window.JAYOSportMotion?.rally(athlete?.sport,phase)||({ready:'Capture_Ready',control:'Capture_Control',return:'Rally_Return'})[phase];
 function playCosmetic(side,name,hold=false,timing=null){if(reduced())return false;return window.JAYORigs.play(side,name,hold,timing);}
 function entrance(token){
  for(const side of ['p','e']){
@@ -388,7 +390,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  const signature=!reduced()&&shot.move.ultimate?window.JAYOSignature?.begin(stageEl,a.sport==='cricket'?'king':'thunder',sender):null;
  if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.attackTiming(tp.windupMs):[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);charge(sender,shot.move,a,cp);
   if(signature){signature.charge(()=>launchOrigin(sender,shot.move,a),()=>pos(sender,'body'),tp.windupMs);const title=effect('ultimate-title-v108',{x:stageEl.clientWidth/2,y:stageEl.clientHeight*.27},tp.windupMs+250,shot.move.name.toUpperCase());title.style.setProperty('--ult-color',cp.color);}
- }else if(tp.depth){window.JAYORigs.play(sender,'Rally_Return',false,!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.returnTiming():[[0,CONTACT],[.20,.98],[.48,CLIP_END]]);}
+ }else if(tp.depth){window.JAYORigs.play(sender,rallyClip(a,'return'),false,!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.returnTiming():[[0,CONTACT],[.20,.98],[.48,CLIP_END]]);}
  return new Promise(resolve=>{
   function finish(cancelled=false){stageEl.dataset.captureSlow='false';window.JAYOFloorTarget?.clear($('#floorTarget'));window.JAYORigs.cue?.(receiver,false);trackingCue(null,null,0,false);if(ball){window.JAYOBall?.detach(ball);ball.remove();}if(cancelled){signature?.cancel();trackingClear();resolve(null);return;}
    const flickLane=manual&&timingStarted?window.JAYOCounter.returnLane():null;
@@ -400,7 +402,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    // Exactly one bounded cosmetic outcome based on the resolved contact.
    window.JAYOAnimeCues?.contact($('#fx'),contact.zone==='miss'&&contact.moved?pos(receiver,'body'):hitPoint,from,contact,cp,reduced());
    if(signature){if(contact.returned||contact.caught||contact.zone==='miss')signature.fade(hitPoint);else signature.impact(hitPoint,!!contact.deflected,1);}
-   if(contact.returned){banner('PERFECT VOLLEY');effect('float-damage evade-text',hitPoint,750,'VOLLEY');playCosmetic(receiver,'Capture_Control',true,[[0,0],[.08,.46]]);}
+   if(contact.returned){banner('PERFECT VOLLEY');effect('float-damage evade-text',hitPoint,750,'VOLLEY');playCosmetic(receiver,rallyClip(shot.receiver.athlete,'control'),true,[[0,0],[.08,.46]]);}
    else if(contact.caught){banner('PERFECT CATCH');effect('float-damage evade-text',hitPoint,800,'CAUGHT');playCosmetic(receiver,'Capture_Control');}
    else if(contact.deflected){banner('POWER DEFLECTED');effect('float-damage evade-text',hitPoint,850,'DEFLECTED');if(contact.damage>0)effect('float-damage',{x:hitPoint.x,y:hitPoint.y+30},950,'-'+formatDamage(contact.damage));if(!reduced()){if(!(contact.damage>0))window.JAYORigs.play(receiver,'Glancing_Deflect');if(!window.JAYOAnimeCues){let spark=effect('guard-spark',hitPoint,400);spark.style.setProperty('--fxcolor','#ffc56b');}if(a.sport==='soccer')deflectSoccerBall(receiver,hitPoint,cp).catch(()=>{});}if(contact.damage>0){const region=contact.injuryRegion||'body';showInjury(receiver,region,contact.damage,hitPoint,false);window.JAYORigs.play(receiver,regionalChoreo('Deflect',region),false,reduced()?null:reactionTiming(region));pulse($(receiver==='p'?'#pFighter':'#eFighter'),'hit-'+region,900);}}
    else if(contact.zone==='miss'){banner(contact.moved?'DODGED':'MISSED');effect('float-damage evade-text',base,700,contact.moved?'DODGED':'MISS');
@@ -620,6 +622,11 @@ function finish(title){if(state.done)return;const odds=title==='VICTORY!'?window
 function drawMaps(){$('#mapGrid').innerHTML=ARENAS.map(a=>'<button class="map-card '+(a.id===map.id?'selected':'')+'" data-arena="'+a.id+'"><img src="'+arenaAsset(a)+'" alt="'+a.name+'"><span>'+a.name+'</span></button>').join('');$$('[data-arena]').forEach(b=>b.onclick=()=>{setMap(ARENAS.find(a=>a.id===b.dataset.arena));$('#mapsDialog').close();});}
 $('#mapBtn').onclick=()=>{clearPlacement();drawMaps();$('#mapsDialog').showModal()};$$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).close());$$('[data-tab]').forEach(b=>b.onclick=()=>{if(!['Attack','Switch'].includes(b.dataset.tab))return;clearPlacement();activeTab=b.dataset.tab;render()});$('#restart').onclick=newBattle;
 const pilotList=[['p','Perfect foot counter','Cannon_Shot','Counter'],['e','Perfect bat counter','Cover_Drive','Counter'],['p','Thunder Volley','Cannon_Shot','Ultimate'],['e','King’s Six','Six_Smash','Ultimate'],['p','Cannon Shot','Cannon_Shot','Attack'],['p','Curve Shot','Curve_Shot','Attack'],['p','Rocket Header','Rocket_Header','Attack'],['e','Six Smash','Six_Smash','Attack'],['e','Cover Drive','Cover_Drive','Attack'],['e','Sweep Strike','Sweep_Strike','Attack'],['p','Body Shield','Body_Shield','Defense'],['p','Sidestep dodge','Sidestep_Dodge','Dodge'],['p','Duck dodge','Duck_Dodge','Dodge'],['p','Jump dodge','Jump_Dodge','Dodge'],['e','Forward Block','Forward_Block','Defense'],['e','Bat Deflection','Forward_Block','Defense'],['p','Head clutch','Head_Clutch','Reaction'],['e','Bat-safe head recoil','Head_Clutch','Reaction'],['e','Arm grab','Arm_Grab','Reaction'],['p','Limp','Limp','Reaction'],['e','Body recoil','Body_Recoil','Reaction'],['p','Critical one-leg hop','Limp','Fatigue'],['e','Critical one-leg hop','Limp','Fatigue'],['p','Critical arm hold','Arm_Grab','Fatigue'],['e','Critical arm hold','Arm_Grab','Fatigue'],['p','Critical head clutch','Head_Clutch','Fatigue'],['e','Critical head clutch','Head_Clutch','Fatigue'],['p','Critical body fatigue','Body_Recoil','Fatigue'],['e','Critical body fatigue','Body_Recoil','Fatigue'],['e','Partial Six · 2 of 6 hit','Six_Smash','Fatigue']];
+// The animation pilot exposes each sport as a separate production family.
+const sportPilotCategories=['Soccer · Windup','Soccer · Rally','Cricket · Windup','Cricket · Rally'];
+for(const [side,sport,label] of [['p','soccer','Soccer'],['e','cricket','Cricket']]){
+ for(const spec of window.JAYOSportMotion?.library(sport)||[])pilotList.push([side,spec.label,spec.name,label+' · '+spec.category]);
+}
 // Public play hides QA tools by default. Explicit URL flags retain the developer workflow.
 const devParams=new URLSearchParams(location.search);
 const devMode=devParams.get('dev')==='1'||devParams.has('qa');
@@ -629,15 +636,19 @@ $('.top-actions').hidden=!devMode;
 $('.top-actions').classList.toggle('dev-mode',devMode);
 $('#pilotBtn').onclick=()=>{
  if(!devMode||busy)return;
- $('#pilotGrid').innerHTML=['Attack','Defense','Counter','Dodge','Reaction','Ultimate','Fatigue'].map(type=>'<section><h3>'+type+'</h3><div class="pilot-buttons">'+pilotList.map((row,i)=>row[3]===type?'<button class="move" data-preview="'+i+'"><span class="type">'+(type==='Reaction'?(row[1]==='Bat-safe head recoil'?'Kohli':row[1]==='Head clutch'?'Haaland':'Shared'):row[0]==='p'?'Haaland':'Kohli')+'</span><b>'+row[1]+'</b></button>':'').join('')+'</div></section>').join('');
+ $('#pilotGrid').innerHTML=[...sportPilotCategories,'Attack','Defense','Counter','Dodge','Reaction','Ultimate','Fatigue'].map(type=>'<section><h3>'+type+'</h3><div class="pilot-buttons">'+pilotList.map((row,i)=>row[3]===type?'<button class="move" data-preview="'+i+'"><span class="type">'+(type==='Reaction'?(row[1]==='Bat-safe head recoil'?'Kohli':row[1]==='Head clutch'?'Haaland':'Shared'):row[0]==='p'?'Haaland':'Kohli')+'</span><b>'+row[1]+'</b></button>':'').join('')+'</div></section>').join('');
  $$('[data-preview]').forEach(b=>b.onclick=()=>previewPilot(+b.dataset.preview));
  $('#pilotDialog').showModal();refreshQA();
 };
 async function previewPilot(i){
  if(busy)return;$('#pilotDialog').close();
  if(mode!==1||p()?.athlete.id!==defaultIds[0]||e()?.athlete.id!==rivals[0]||state.done){mode=1;selected=[defaultIds[0]];newBattle(true);await wait(500);}
- let [side,name,clip,type]=pilotList[i],f=side==='p'?p():e();busy=true;state.turn=side;render();$('#turnStatus').textContent='ANIMATION PREVIEW';banner(name.toUpperCase());
- if(type==='Attack'||type==='Ultimate'){let m=f.moves.find(m=>m.name===name);await animateAttack(side,m,f.athlete,{hit:true,damage:30,blocked:false},attackRegion(m),true);}
+ let [side,name,clip,type]=pilotList[i],f=side==='p'?p():e();if(sportPilotCategories.includes(type)&&!await ensureQARigs()){log('Animation unavailable: check 3D loading.');return;}busy=true;state.turn=side;render();$('#turnStatus').textContent='ANIMATION PREVIEW';banner(name.toUpperCase());
+ if(sportPilotCategories.includes(type)){
+  camera(side,type.endsWith('Windup')?'windup':'idle');
+  window.JAYORigs.play(side,clip,true);
+  await wait(type.endsWith('Windup')||clip.endsWith('_Return')?1500:650);
+ }else if(type==='Attack'||type==='Ultimate'){let m=f.moves.find(m=>m.name===name);await animateAttack(side,m,f.athlete,{hit:true,damage:30,blocked:false},attackRegion(m),true);}
  else if(type==='Counter'){const other=side==='p'?'e':'p',a=other==='p'?p():e(),m=a.moves.find(m=>m.name===(other==='p'?'Cannon Shot':'Cover Drive'))||a.moves[0];await animateAttack(other,m,a.athlete,{accurate:true,hit:true,blocked:false,dodged:false,damage:m.damage},'arm',true,true);}
  else if(name==='Bat Deflection'){const a=p(),m=a.moves.find(m=>m.name==='Cannon Shot');await animateAttack('p',m,a.athlete,{hit:true,blocked:true,damage:m.damage*.5},'arm',true);}
  else if(type==='Fatigue'){if(name.startsWith('Partial Six')){const m=f.moves.find(m=>m.name==='Six Smash');await animateAttack(side,m,f.athlete,{hit:true,dodged:true,partialDodge:true,hitBalls:2,damage:m.damage/3,blocked:false},'body',true);}else {window.JAYORigs.reset();const injury=clip==='Arm_Grab'?'arm':clip==='Head_Clutch'?'head':clip==='Body_Recoil'?'body':'leg';window.JAYORigs.health?.(side,20,injury);const host=$(side==='p'?'#pFighter':'#eFighter');host.dataset.fatigue='critical';host.dataset.injury=injury;camera(side,'impact');await wait(4400);window.JAYORigs.health?.(side,f.hp,f.injury);camera(side,'idle');await wait(650);}}
@@ -647,7 +658,15 @@ async function previewPilot(i){
 }
 
 const qaNames=['Idle','Cannon_Shot','Curve_Shot','Rocket_Header','Six_Smash','Cover_Drive','Sweep_Strike','Body_Shield','Forward_Block','Head_Clutch','Arm_Grab','Limp','Body_Recoil','Knockdown','Power_Kick','Bat_Swing','Sidestep_Dodge','Duck_Dodge','Jump_Dodge','Forward_Run','Backpedal','Pivot_Plant','Brake_Stop','Backward_Dodge','Capture_Ready','Capture_Control','Rally_Return','Glancing_Deflect','Failed_Rally','Light_Fatigue','Recover_Energy','Arena_Entrance','Switch_Out','Switch_In','Victory','Defeat','Ultimate_Attack','Deflect_Head','Deflect_Arm','Deflect_Leg','Deflect_Body','Failed_Rally_Head','Failed_Rally_Arm','Failed_Rally_Leg','Failed_Rally_Body'];
-function refreshQA(){$('#qaClip').innerHTML=qaNames.map(c=>'<option value="'+c+'">'+c.replaceAll('_',' ')+'</option>').join('');}
+function qaClips(side){return [...qaNames,...(window.JAYOSportMotion?.library(side==='p'?'soccer':'cricket')||[]).map(c=>c.name)];}
+function refreshQA(){
+ const side=$('#qaSide').value,old=$('#qaClip').value,sport=side==='p'?'soccer':'cricket';
+ const specific=window.JAYOSportMotion?.library(sport)||[];
+ const opt=(name,label)=>'<option value="'+name+'">'+label+'</option>';
+ $('#qaClip').innerHTML=['Windup','Rally'].map(category=>'<optgroup label="'+(side==='p'?'Soccer':'Cricket')+' · '+category+'">'+specific.filter(c=>c.category===category).map(c=>opt(c.name,c.label)).join('')+'</optgroup>').join('')+'<optgroup label="Shared library">'+qaNames.map(c=>opt(c,c.replaceAll('_',' '))).join('')+'</optgroup>';
+ if(qaClips(side).includes(old))$('#qaClip').value=old;
+}
+$('#qaSide').onchange=refreshQA;
 async function ensureQARigs(){
  if(mode!==1||p()?.athlete.id!==defaultIds[0]||e()?.athlete.id!==rivals[0]||state.done){mode=1;selected=[defaultIds[0]];newBattle(true);}
  for(let i=0;i<80;i++){if(['p','e'].every(side=>window.JAYORigs.status(side).ready))return true;await wait(250);}
@@ -670,8 +689,8 @@ $('#injuryRun').onclick=()=>reviewInjuries(['leg','arm','head','body']);
 $('#fatigueRun').onclick=()=>reviewInjuries(['arm','leg']);
 $('#qaRun').onclick=async()=>{let btn=$('#qaRun'),out=$('#qaResult');btn.disabled=true;$('#qaPlay').disabled=true;out.textContent='Loading both character rigs…';try{
  if(!await ensureQARigs())throw Error('Both 3D rigs must finish loading.');
- const rows=[];for(const side of ['p','e'])for(const clip of qaNames){const r=window.JAYORigs.verifyOne(side,clip);rows.push({...r,side});out.textContent=rows.length+'/'+(qaNames.length*2)+' tested · '+rows.filter(x=>x.ok).length+' passed';await wait(35);}
- const passed=rows.filter(r=>r.ok).length;out.textContent=passed+'/'+(qaNames.length*2)+' clips passed · '+(passed*13)+' pose samples · '+passed+' WebGL draw calls'+(passed===qaNames.length*2?'':'. Failed: '+rows.filter(r=>!r.ok).map(r=>r.side+' '+r.name+' '+r.error).join('; '));out.dataset.passed=String(passed);
+ const rows=[],total=qaClips('p').length+qaClips('e').length;for(const side of ['p','e'])for(const clip of qaClips(side)){const r=window.JAYORigs.verifyOne(side,clip);rows.push({...r,side});out.textContent=rows.length+'/'+total+' tested · '+rows.filter(x=>x.ok).length+' passed';await wait(35);}
+ const passed=rows.filter(r=>r.ok).length;out.textContent=passed+'/'+total+' clips passed · '+(passed*13)+' pose samples · '+passed+' WebGL draw calls'+(passed===total?'':'. Failed: '+rows.filter(r=>!r.ok).map(r=>r.side+' '+r.name+' '+r.error).join('; '));out.dataset.passed=String(passed);
  }catch(e){out.textContent='Test incomplete: '+e.message;}finally{btn.disabled=false;$('#qaPlay').disabled=false;window.JAYORigs.reset();}};
 
 // The battle is not initialized until the player claims the starter box and enters.

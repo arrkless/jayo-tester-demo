@@ -5,7 +5,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const {T,R,M}=Function(read('data.js')+'\n'+read('turn.js')+';return {T:TurnEngine,R:ROSTER,M:MOVES}')();
-const A=require(path.join(root,'combat-assist.js')),I=require(path.join(root,'injury-ui.js')),Cues=require(path.join(root,'anime-cues.js'));
+const A=require(path.join(root,'combat-assist.js')),I=require(path.join(root,'injury-ui.js')),Cues=require(path.join(root,'anime-cues.js')),Sports=require(path.join(root,'sport-motion.js'));
 const app=read('app.js'),rigs=read('rigs.js'),css=read('rally.css'),html=read('index.html');
 const clips={body:'Body_Recoil',head:'Head_Clutch',arm:'Arm_Grab',leg:'Limp'};
 const ids=['men-soccer-erling-haaland','men-cricket-virat-kohli'];
@@ -43,7 +43,7 @@ for(const side of ['p','e']){
 }
 let canvasIndex=0;
 const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,createElement:()=>hosts[canvasIndex++===0?'p':'e'].canvasFactory(),getElementById:()=>null};
-const win={JAYOAnimeCues:{contact(layer,point,from,result,profile,reduce){cueCalls.push({result,kind:Cues.kind(result),point,from,reduce});}},JAYOInjury:I,JAYOCombatAssist:A,JAYOCounter:{returnLane:()=>null,end:()=>null},JAYOEvade:{trackingEnd(){}},JAYOTimingHUD:{clear(){}}};
+const win={JAYOSportMotion:Sports,JAYOAnimeCues:{contact(layer,point,from,result,profile,reduce){cueCalls.push({result,kind:Cues.kind(result),point,from,reduce});}},JAYOInjury:I,JAYOCombatAssist:A,JAYOCounter:{returnLane:()=>null,end:()=>null},JAYOEvade:{trackingEnd(){}},JAYOTimingHUD:{clear(){}}};
 const ctx=vm.createContext({window:win,document,performance:{now:()=>now},requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:()=>({matches:false}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});
 vm.runInContext(rigs,ctx);
 const api=win.JAYORigs;
@@ -154,7 +154,7 @@ function applied(actor,target,move,contact){
     contacts++;
    }
    const {shot}=contactShot(P[other],P[side],'arm');let before=playCalls.length,labels=fxCalls.filter(x=>x.kind==='injury-callout').length;
-   const ret=terminal(shot,0,side);assert(ret.returned&&ret.damage===0&&ret.injuryRegion===null);assert.equal(fxCalls.filter(x=>x.kind==='injury-callout').length,labels);assert(!playCalls.slice(before).some(x=>Object.values(clips).includes(x.clip)));negative++;
+   const ret=terminal(shot,0,side);assert(ret.returned&&ret.damage===0&&ret.injuryRegion===null);assert.equal(playCalls.at(-1).clip,Sports.rally(P[side].athlete.sport,'control'),'live returned shot must enter correct sport capture stance');assert.equal(fxCalls.filter(x=>x.kind==='injury-callout').length,labels);assert(!playCalls.slice(before).some(x=>Object.values(clips).includes(x.clip)));negative++;
    const {shot:miss}=contactShot(P[other],P[side],'arm');miss.contact=null;miss.t=miss.profile.contactMs-.01;miss.aimX=miss.profile.interceptRadius+1;T.trackingStep(miss,{x:0,y:0},miss.profile.contactMs);
    before=playCalls.length;labels=fxCalls.filter(x=>x.kind==='injury-callout').length;const missed=terminal(miss,null,side);
    assert.equal(missed.zone,'miss');assert.equal(missed.damage,0);assert.equal(fxCalls.filter(x=>x.kind==='injury-callout').length,labels);assert(!playCalls.slice(before).some(x=>Object.values(clips).includes(x.clip)));negative++;

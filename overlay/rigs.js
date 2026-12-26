@@ -211,6 +211,13 @@ async function getModel(url){let response=await fetch(url);if(!response.ok)throw
    bases['Deflect_'+region]=base;bases['Failed_Rally_'+region]=base;
  }
  for(const [name,base] of Object.entries(bases))clips[name]={procedural:name,choreo:true,base,duration:clips[base].duration,channels:[]};
+ const sport=hasBat?'cricket':'soccer';
+ // Named sport families exist only on the appropriate rig. Shared legacy
+ // clips stay available for production QA and non-sport-specific actions.
+ for(const spec of window.JAYOSportMotion?.library(sport)||[]){
+   if(spec.base&&!clips[spec.base])continue;
+   clips[spec.name]={procedural:spec.name,choreo:true,sportSpec:spec,base:spec.base,duration:spec.base?clips[spec.base].duration:spec.duration,channels:[]};
+ }
  return{j,primitives,skin,ibm,clips,center,corrections,hasBat:url.includes('Virat_Kohli'),evadeDir:side==='p'?-1:1};}
 function sampleCorrectives(model,clip,t,out){
  out.fill(0);
@@ -261,6 +268,62 @@ function choreoPose(model,c,t){
  const crouch=(a)=>{for(const side of ['L','R']){rot('thigh.'+side,-.28*a,0,0);rot('shin.'+side,.51*a,0,0);rot('foot.'+side,-.20*a,0,0);}rot('spine',.34*a,0,0);rot('chest',.12*a,0,0);};
  const batCarry=(a,w=0)=>{if(model.hasBat){rot('upper_arm.R',(.38-.22*w)*a,0,-.38*a);rot('forearm.R',-.16*a,0,0);rot('hand.R',(.25-.12*w)*a,0,-.46*a);}};
  const arms=(a,w=0)=>{rot('upper_arm.L',(-.54+.35*w)*a,0,.16*a);rot('forearm.L',-.52*a,0,0);if(!model.hasBat){rot('upper_arm.R',(-.50-.35*w)*a,0,-.16*a);rot('forearm.R',-.48*a,0,0);}else batCarry(a,w);};
+ // Sport-separated windup and rally choreography. Arm/bat and foot contact
+ // at the authored keyframe are never changed; only the loading and recovery
+ // silhouettes receive extra motion. No change to root X/Z, target or clock.
+ if(c.sportSpec){
+   const spec=c.sportSpec,cricket=spec.sport==='cricket';
+   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   if(c.base){
+    if(reduced||Math.abs(t-contact)<1e-7)return v;
+    const before=t<contact,p=before?t/contact:(t-contact)/Math.max(.001,c.duration-contact);
+    const a=Math.sin(Math.PI*Math.max(0,Math.min(1,p)));
+    const power=spec.style==='ultimate'?1.28:spec.style==='power'?1.08:spec.style==='return'?.78:.86,k=power*a;
+    if(cricket){
+      // Bat is bound to the right-hand joint. Preserve arm/wrist grip geometry
+      // from the authored stroke, and coil the whole upper body as one unit.
+      const low=spec.style==='sweep',drive=spec.style==='drive'||spec.style==='return';
+      rot('pelvis',low?.13*k:.04*k,(before?-.20:.18)*k,0);
+      rot('spine',(before?(low?.32:.11):.15)*k,(before?-.18:.20)*k,0);
+      rot('chest',(before?-.10:.12)*k,(before?-.32:.36)*k,(before?-.13:.11)*k);
+      if(low){rot('thigh.L',-.24*k,0,.08*k);rot('shin.L',.30*k,0,0);}
+      else if(!drive){rot('thigh.R',.13*k,0,-.05*k);rot('shin.R',.18*k,0,0);}
+      // A composed head and balanced lead leg read as a real batting setup.
+      rot('neck',-.06*k,(before?.10:-.08)*k,0);
+    }else{
+      const header=spec.style==='header',curve=spec.style==='curve';
+      rot('pelvis',0,(before?-.29:.31)*k,(before?-.11:.10)*k);
+      rot('spine',(before?(header?-.31:-.16):.20)*k,(curve?.20:.10)*k,0);
+      rot('chest',(before?-.13:.17)*k,(before?-.23:.24)*k,.08*k);
+      if(header){rot('thigh.L',-.19*k,0,0);rot('thigh.R',-.19*k,0,0);rot('shin.L',.25*k,0,0);rot('shin.R',.23*k,0,0);}
+      else{rot('thigh.R',(before?.30:-.18)*k,0,0);rot('shin.R',(before?.34:.12)*k,0,0);rot('foot.R',-.10*k,0,0);}
+      rot('upper_arm.L',(before?-.32:.18)*k,0,.27*k);rot('upper_arm.R',(before?.24:-.20)*k,0,-.22*k);
+    }
+   }else{
+    if(reduced)return v;
+    const a=spec.phase==='ready'?ready:Math.min(1,ease(u*3.7));
+    if(cricket){
+      // Receive with the compact authored drive preparation rather than
+      // the generic hand catch. The bat never detaches from its grip.
+      const loaded=pose(model,model.clips.Cover_Drive,spec.phase==='ready'?.18:.27);
+      v=blendPose(v,loaded,(spec.phase==='ready'?.68:.90)*a);
+      rot('spine',.07*a,-.12*a,0);rot('chest',.09*a,-.14*a,0);
+      rot('thigh.L',-.09*a,0,0);rot('shin.L',.15*a,0,0);
+    }else{
+      // One planted leg and a light elevated trapping foot, arms as balance.
+      rot('thigh.L',-.16*a,0,.04*a);rot('shin.L',.28*a,0,0);
+      rot('thigh.R',-(spec.phase==='ready'?.36:.67)*a,0,-.12*a);
+      rot('shin.R',.36*a,0,0);rot('foot.R',-.22*a,0,0);
+      rot('pelvis',0,-.18*a,-.08*a);rot('spine',.20*a,0,.11*a);
+      rot('upper_arm.L',-.24*a,0,.42*a);rot('upper_arm.R',.18*a,0,-.39*a);
+      rot('forearm.L',-.24*a,0,0);rot('forearm.R',-.29*a,0,0);
+    }
+   }
+   // Restore original support height (including original header jump height).
+   const h=get('pelvis'),lowest=Math.min(jointY('foot.L'),jointY('foot.R'));
+   if(h)h.translation=[h.translation[0],h.translation[1]+Math.max(-.35,Math.min(.30,floor-lowest)),h.translation[2]];
+   return v;
+ }
  // Exact authored release for both derived attacks. Only the anticipatory
  // silhouette and follow-through differ from the underlying attack.
  if(name==='Rally_Return'||name==='Ultimate_Attack'){
@@ -576,8 +639,8 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   pendingCosmetic=['Arena_Entrance','Switch_In'].includes(name)?{name,id:currentId,time:performance.now()}:null;return false;
  }pendingCosmetic=null;captureCue=false;cueMix=0;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const hit=/^(Head_Clutch|Arm_Grab|Limp|Body_Recoil|Deflect_|Failed_Rally_|Glancing_Deflect|Knockdown)/.test(name);
- const fresh=name==='Capture_Control'||name==='Capture_Ready';
- blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if(name==="Rally_Return"&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
+ const fresh=name==='Capture_Control'||name==='Capture_Ready'||active.clips[name].sportSpec?.phase==='control'||active.clips[name].sportSpec?.phase==='ready';
+ blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if((name==="Rally_Return"||active.clips[name].sportSpec?.phase==="return")&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
  let lastFrame=0,testing=false;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<=25&&injuryRegion==='leg')?70:33))return;lastFrame=now;draw(now);}
  // Release-frame override samples the live full-resolution renderer, not QA.
  function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
@@ -615,7 +678,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   // Ease into and out of the ready stance, without overriding a hurt limb or
   // delaying the actionable green window. Delta refers only to renderer time.
   cueMix=allowCue?cueMix+(wantCue-cueMix)*Math.min(1,delta*1.7):0;
-  if(cueMix>.005){const ready=pose(active,active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70*cueMix);}
+  if(cueMix>.005){const readyName=window.JAYOSportMotion?.rally(active.hasBat?'cricket':'soccer','ready')||'Capture_Ready';const ready=pose(active,active.clips[readyName]||active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70*cueMix);}
  }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);gl.uniformMatrix4fv(locBone,false,lastBones);for(let p of active.primitives){
  const hasCorrection=!!active.corrections?.clips?.[c.base||(c.procedural?'Idle':clip)];
  if(hasCorrection||fatigueMix>0||p.dirty||previousDelta){

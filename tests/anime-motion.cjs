@@ -3,7 +3,7 @@
 // production renderer. This proves pose changes and release preservation, not GPU pixels.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
-const Cues=require(path.join(root,'anime-cues.js'));
+const Cues=require(path.join(root,'anime-cues.js')),Sports=require(path.join(root,'sport-motion.js'));
 const rigs=read('rigs.js'),app=read('app.js'),css=read('rally.css'),html=read('index.html');
 const ids=['men-soccer-erling-haaland','men-cricket-virat-kohli'];
 if(process.env.JAYO_EXPECT_ENGINE_SHA)assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'turn.js'))).digest('hex'),process.env.JAYO_EXPECT_ENGINE_SHA,'combat engine changed');
@@ -32,7 +32,7 @@ for(const side of ['p','e']){
 }
 let canvasIndex=0;
 const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,createElement:()=>hosts[canvasIndex++===0?'p':'e'].canvasFactory(),getElementById:()=>null};
-const win={};let reduced=false;
+const win={JAYOSportMotion:Sports};let reduced=false;
 const ctx=vm.createContext({window:win,document,performance:{now:()=>now},requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:q=>({matches:q.includes("prefers-reduced-motion")&&reduced}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});
 vm.runInContext(rigs,ctx);
 const api=win.JAYORigs;
@@ -117,7 +117,7 @@ function sprintSamples(side,id,dir){
  api.clearMotion(side,x,0);step(350);
 }
 (async()=>{
- let attacks=0,dodges=0,directions=0,injuries=0,sprints=0,newClips=0,derivedContacts=0,exactSnaps=0;
+ let attacks=0,dodges=0,directions=0,injuries=0,sprints=0,newClips=0,derivedContacts=0,exactSnaps=0,sportClips=0,sportSnaps=0;
  for(const roster of [ids,[...ids].reverse()]){
   await Promise.all([api.set('p',roster[0]),api.set('e',roster[1])]);
   for(const side of ['p','e']){
@@ -140,7 +140,7 @@ function sprintSamples(side,id,dir){
    reduced=false;
    for(const clip of ['Sidestep_Dodge','Jump_Dodge','Duck_Dodge']){assert(api.verifyOne(side,clip).ok);dodges++;}
    const extras=['Forward_Run','Backpedal','Pivot_Plant','Brake_Stop','Backward_Dodge','Capture_Ready','Capture_Control','Rally_Return','Glancing_Deflect','Failed_Rally','Light_Fatigue','Recover_Energy','Arena_Entrance','Switch_Out','Switch_In','Victory','Defeat','Ultimate_Attack','Deflect_Head','Deflect_Arm','Deflect_Leg','Deflect_Body','Failed_Rally_Head','Failed_Rally_Arm','Failed_Rally_Leg','Failed_Rally_Body'];
-   assert.equal(status.clips.length,45);
+   assert.equal(status.clips.length,52);
    for(const clip of extras){assert(status.clips.includes(clip),clip+' missing');const result=api.verifyOne(side,clip);assert(result.ok,clip+': '+JSON.stringify(result));newClips++;}
    // Both derived attacks must preserve the exact underlying contact.
    for(const [derived,base] of [['Rally_Return',status.id?.includes('virat')?'Cover_Drive':(roster[side==='p'?0:1].includes('virat')?'Cover_Drive':'Cannon_Shot')],['Ultimate_Attack',roster[side==='p'?0:1].includes('virat')?'Six_Smash':'Cannon_Shot']]){
@@ -149,7 +149,26 @@ function sprintSamples(side,id,dir){
      if(derived==='Ultimate_Attack')step(812);
      assert(api.contact(side));assert(diff(snap(side),release)<.00001,derived+' live contact differed');exactSnaps++;derivedContacts++;
    }
+   const sport=roster[side==='p'?0:1].includes('virat')?'cricket':'soccer';
+   const catalog=Sports.library(sport),otherSports=Sports.library(sport==='soccer'?'cricket':'soccer');
+   assert(catalog.every(c=>status.clips.includes(c.name)));assert(otherSports.every(c=>!status.clips.includes(c.name)));
    const neutral=idleFrame(side,null,false);
+   for(const spec of catalog){
+     assert(api.verifyOne(side,spec.name).ok,spec.name+' rig clip failed');sportClips++;
+     if(spec.base){
+       const baseRelease=clipFrame(side,spec.base,625,true),sportRelease=clipFrame(side,spec.name,625,false);
+       assert(diff(baseRelease,sportRelease)<.00001,spec.name+' altered authored release');
+       const baseline=clipFrame(side,spec.base,300,false),variation=clipFrame(side,spec.name,300,false);
+       assert(diff(baseline,variation)>.012,spec.name+' missing sport-specific loading pose');
+       assert(api.play(side,spec.name,false,spec.phase==='return'?Cues.returnTiming():Cues.attackTiming(460)));if(spec.phase!=='return')step(413);
+       assert(api.contact(side));assert(diff(snap(side),baseRelease)<.00001,spec.name+' exact live contact not preserved');sportSnaps++;
+     }else{
+       const old=clipFrame(side,spec.phase==='ready'?'Capture_Ready':'Capture_Control',250,false);
+       const fresh=clipFrame(side,spec.name,250,false);
+       assert(diff(fresh,neutral)>.025&&diff(fresh,old)>.025,spec.name+' not a distinct sport pose');
+     }
+   }
+
    for(const clip of ['Capture_Ready','Capture_Control','Recover_Energy','Victory','Defeat','Forward_Run','Backpedal']){
      assert(diff(clipFrame(side,clip,180,false),neutral)>.005,clip+' must change bones');
    }
@@ -169,6 +188,6 @@ function sprintSamples(side,id,dir){
    assert(api.verifyInjury(side,'leg').ok);assert(api.verifyInjury(side,'arm').ok);injuries+=2;
   }
  }
- assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8&&newClips===104&&derivedContacts===8&&exactSnaps===32);
- console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; '+newClips+' choreography checks, '+exactSnaps+' exact live contact-frame draws; combat hash checked when requested.');
+ assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8&&newClips===104&&derivedContacts===8&&exactSnaps===32&&sportClips===28&&sportSnaps===20);
+ console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; '+newClips+' choreography checks, '+exactSnaps+' original exact live contact-frame draws, '+sportClips+' sport-specific clip checks and '+sportSnaps+' exact sport contact draws; combat hash checked when requested.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

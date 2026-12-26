@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'site');
 const html=fs.readFileSync(path.join(root,'run-preview.html'),'utf8'),js=fs.readFileSync(path.join(root,'run-preview.js'),'utf8');
-assert(html.includes('rigs.js?v=v107-wide-bat-swing')&&html.includes('run-preview.js?v=106'));assert(!html.includes('turn.js')&&!html.includes('app.js'));assert(fs.existsSync(path.join(root,'run-preview.css')));
+assert(html.includes('rigs.js?v=v108-animation-master')&&html.includes('run-preview.js?v=106'));assert(!html.includes('turn.js')&&!html.includes('app.js'));assert(fs.existsSync(path.join(root,'run-preview.css')));
 function harness(reduce=false){
  let now=0,raf=[],moves=[],sets=[],clears=[],listeners={};
  const element=()=>({disabled:false,style:{setProperty(k,v){this[k]=v;}},textContent:'',setAttribute(k,v){this[k]=v;}});

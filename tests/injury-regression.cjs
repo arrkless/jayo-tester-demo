@@ -56,10 +56,11 @@ const snap=side=>{assert(records[side].bones&&records[side].draws>0,'no rendered
 const effect=(kind,p,d,text)=>{fxCalls.push({kind,text});return {dataset:{},style:{setProperty(){}},remove(){}};};
 const P={};
 const ui=Function('window','TurnEngine','$','asset','pos','pulse','effect','fxElement','reduced','guardClip','formatDamage','setTimeout','p','e',reactionHelpers+'\n'+timingHelper+'\n'+presentation+'\n'+renderSync+';return {react,showInjury,syncFighterVisuals};')(win,T,$,a=>a.id,()=>({x:100,y:100}),(x,name)=>pulseCalls.push(name),effect,(kind,x,y,text)=>effect(kind,{x,y},0,text),()=>false,()=> 'Body_Shield',n=>String(n),()=>{},()=>P.p,()=>P.e);
-const execFinish=Function('deps', 'const {stageEl,trackingCue,ball,trackingClear,manual,timingStarted,window,aiTiming,TurnEngine,shot,base,radius,receiver,a,cp,banner,effect,reduced,p,e,guardClip,deflectSoccerBall,camera,burst,react,showInjury,formatDamage,resolve}=deps;'+finish+'\nfinish();');
+const cosmeticHelpers=extract('const regionalChoreo=', 'function entrance(');
+const execFinish=Function('deps', 'const {stageEl,trackingCue,ball,trackingClear,manual,timingStarted,window,aiTiming,TurnEngine,shot,base,radius,receiver,a,cp,banner,effect,reduced,p,e,guardClip,deflectSoccerBall,camera,burst,react,showInjury,formatDamage,resolve,signature,$,pulse,reactionTiming,evadeClip}=deps;'+cosmeticHelpers+finish+'\nfinish();');
 function terminal(shot,error,receiver,deflected){
  let actual;
- execFinish({stageEl:{dataset:{}},trackingCue(){},ball:null,trackingClear(){},manual:false,timingStarted:false,window:win,aiTiming:error,TurnEngine:T,shot,base:{x:100,y:100},radius:80,receiver,a:(receiver==='p'?P.e:P.p).athlete,cp:{},banner(){},effect,reduced:()=>false,p:()=>P.p,e:()=>P.e,guardClip:()=> 'Body_Shield',deflectSoccerBall:async()=>{},camera(){},burst(){},react:ui.react,showInjury:ui.showInjury,formatDamage:n=>String(n),resolve:r=>actual=r});
+ execFinish({signature:null,$,pulse:(el,name)=>pulseCalls.push(name),reactionTiming:Function(timingHelper+';return reactionTiming')(),evadeClip:()=> 'Sidestep_Dodge',stageEl:{dataset:{}},trackingCue(){},ball:null,trackingClear(){},manual:false,timingStarted:false,window:win,aiTiming:error,TurnEngine:T,shot,base:{x:100,y:100},radius:80,receiver,a:(receiver==='p'?P.e:P.p).athlete,cp:{},banner(){},effect,reduced:()=>false,p:()=>P.p,e:()=>P.e,guardClip:()=> 'Body_Shield',deflectSoccerBall:async()=>{},camera(){},burst(){},react:ui.react,showInjury:ui.showInjury,formatDamage:n=>String(n),resolve:r=>actual=r});
  return actual;
 }
 function contactShot(actor,target,region,{power=false,depth=0}={}){
@@ -145,8 +146,9 @@ function applied(actor,target,move,contact){
     const before=playCalls.length,impact=terminal(shot,mid,side);
     assert(impact.deflected&&impact.damage>0&&impact.injuryRegion===region,'damaging deflection expected');
     const names=playCalls.slice(before).map(x=>x.clip);
-    assert.equal(names.at(-1),clips[region],'damaging amber deflection must end with correct region reaction');
-    assert.equal(names.filter(n=>n===clips[region]).length,1);
+    const regional='Deflect_'+region[0].toUpperCase()+region.slice(1);
+    assert.deepEqual(names,[regional],'damaging amber deflection must play exactly one correct regional variant');
+    assert(api.verifyOne(side,regional).ok);
     contacts++;
    }
    const {shot}=contactShot(P[other],P[side],'arm');let before=playCalls.length,labels=fxCalls.filter(x=>x.kind==='injury-callout').length;

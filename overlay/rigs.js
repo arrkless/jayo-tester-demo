@@ -199,10 +199,22 @@ async function getModel(url){let response=await fetch(url);if(!response.ok)throw
  const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  try{if(primitives.length===1)corrections=await loadCorrectives(url,primitives[0].vertexCount);}catch(err){console.warn('JAYO corrective load fallback:',err);}
  for(const name of ['Sidestep_Dodge','Duck_Dodge','Jump_Dodge'])clips[name]={procedural:name,duration:1,channels:[]};
+ const hasBat=url.includes('Virat_Kohli');
+ // V108 original bone-space production clips. Shared rig names, distinct
+ // sport-specific posing; authored attack contact is retained exactly.
+ const newDur={Forward_Run:1,Backpedal:1,Pivot_Plant:.42,Brake_Stop:.36,Backward_Dodge:.65,
+   Capture_Ready:.35,Capture_Control:.46,Failed_Rally:.55,Light_Fatigue:1.4,Recover_Energy:.50,
+   Arena_Entrance:.46,Switch_Out:.35,Switch_In:.45,Victory:1.5,Defeat:1.25};
+ for(const [name,duration] of Object.entries(newDur))clips[name]={procedural:name,choreo:true,duration,channels:[]};
+ const bases={Rally_Return:hasBat?'Cover_Drive':'Cannon_Shot',Ultimate_Attack:hasBat?'Six_Smash':'Cannon_Shot',Glancing_Deflect:hasBat?'Forward_Block':'Body_Shield'};
+ for(const [region,base] of Object.entries({Head:'Head_Clutch',Arm:'Arm_Grab',Leg:'Limp',Body:'Body_Recoil'})){
+   bases['Deflect_'+region]=base;bases['Failed_Rally_'+region]=base;
+ }
+ for(const [name,base] of Object.entries(bases))clips[name]={procedural:name,choreo:true,base,duration:clips[base].duration,channels:[]};
  return{j,primitives,skin,ibm,clips,center,corrections,hasBat:url.includes('Virat_Kohli'),evadeDir:side==='p'?-1:1};}
 function sampleCorrectives(model,clip,t,out){
  out.fill(0);
- const isDodge=!!model.clips[clip]?.procedural;const frames=model.corrections?.clips?.[isDodge?'Idle':clip]?.frames; if(isDodge)t=0;if(!frames?.length)return false;
+ const desc=model.clips[clip],base=desc?.base||(desc?.procedural?'Idle':clip);const frames=model.corrections?.clips?.[base]?.frames; if(desc?.procedural&&!desc.base)t=0;if(!frames?.length)return false;
  const f=1+t*model.corrections.fps;let k=0;while(k<frames.length-1&&frames[k+1].frame<=f)k++;
  const a=frames[k],b=frames[Math.min(k+1,frames.length-1)],w=a===b?0:Math.max(0,Math.min(1,(f-a.frame)/(b.frame-a.frame)));
  function add(s,w){if(w<=0)return;const fac=s.scale*w;for(let i=0;i<s.count;i++){let p=s.indices[i]*3,q=i*3;out[p]+=s.deltas[q]*fac;out[p+1]+=s.deltas[q+1]*fac;out[p+2]+=s.deltas[q+2]*fac;}}
@@ -236,7 +248,72 @@ function evadePose(model,name,t){
  }
  return values;
 }
-function poseRaw(model,sourceClip,t){if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined)values[i][c.path]=sample(c,t);}return values;}
+// Pose-only choreography. No lateral root translation, collision or timing changes.
+function choreoPose(model,c,t){
+ const name=c.procedural,u=Math.max(0,Math.min(1,t/(c.duration||1))),wave=Math.sin(Math.PI*2*u),ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const env=Math.sin(Math.PI*u),entry=1-ease(u),ready=ease(u),contact=15/24;
+ let v=c.base?pose(model,model.clips[c.base],Math.min(t,model.clips[c.base].duration)):poseRaw(model,model.clips.Idle,0);
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function rot(n,x,y,z){const a=get(n);if(!a)return;for(const [i,k] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ function jointY(n){let k=ids.get(n),chain=[];while(k!==undefined){chain.unshift(k);k=parents.get(k);}let m=I();for(const i of chain){const a=v[i];m=mul(m,trs(a.translation,a.rotation,a.scale));}return m[13];}
+ const floor=Math.min(jointY('foot.L'),jointY('foot.R')),hip=get('pelvis');
+ const crouch=(a)=>{for(const side of ['L','R']){rot('thigh.'+side,-.28*a,0,0);rot('shin.'+side,.51*a,0,0);rot('foot.'+side,-.20*a,0,0);}rot('spine',.34*a,0,0);rot('chest',.12*a,0,0);};
+ const batCarry=(a,w=0)=>{if(model.hasBat){rot('upper_arm.R',(.38-.22*w)*a,0,-.38*a);rot('forearm.R',-.16*a,0,0);rot('hand.R',(.25-.12*w)*a,0,-.46*a);}};
+ const arms=(a,w=0)=>{rot('upper_arm.L',(-.54+.35*w)*a,0,.16*a);rot('forearm.L',-.52*a,0,0);if(!model.hasBat){rot('upper_arm.R',(-.50-.35*w)*a,0,-.16*a);rot('forearm.R',-.48*a,0,0);}else batCarry(a,w);};
+ // Exact authored release for both derived attacks. Only the anticipatory
+ // silhouette and follow-through differ from the underlying attack.
+ if(name==='Rally_Return'||name==='Ultimate_Attack'){
+   if(Math.abs(t-contact)<1e-7||matchMedia('(prefers-reduced-motion: reduce)').matches)return v;
+   const phase=t<contact?t/contact:(t-contact)/Math.max(.001,c.duration-contact),a=Math.sin(Math.PI*Math.max(0,Math.min(1,phase)));
+   const big=name==='Ultimate_Attack',f=big?1:.65;
+   rot('spine',(t<contact?-.27:.20)*a*f,.20*a*f,0);rot('chest',(t<contact?-.20:.12)*a*f,-.30*a*f,.13*a*f);
+   rot('upper_arm.L',-(big?.68:.48)*a,0,.18*a);rot('forearm.L',-.25*a,0,0);
+   if(!model.hasBat)rot('upper_arm.R',.25*a,0,-.12*a);
+   return v;
+ }
+ // Glancing and failed returns that cause damage preserve the exact
+ // region-specific reaction and its corrective frames, adding only an
+ // early flinch or a defensive recoil accent.
+ if(c.base){
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return v;
+   const a=Math.sin(Math.PI*Math.min(1,u/.35))*.65;
+   rot('spine',(name.startsWith('Deflect')||name==='Glancing_Deflect'?-.18:.22)*a,0,.12*model.evadeDir*a);
+   rot('chest',.13*a,-.25*model.evadeDir*a,0);
+   if(!model.hasBat)rot('upper_arm.L',-.22*a,0,.18*a);
+   return v;
+ }
+ if(name==='Forward_Run'||name==='Backpedal'||name==='Arena_Entrance'||name==='Switch_In'||name==='Switch_Out'){
+   const walking=name==='Arena_Entrance'||name==='Switch_In'||name==='Switch_Out',a=walking?env:.88,back=name==='Backpedal',w=walking?Math.sin(4*Math.PI*u):wave;
+   rot('spine',(back?-.20:.32)*a,0,.045*w*a);rot('chest',.07*a,.13*w*a,0);
+   for(const [side,k] of [['L',w],['R',-w]]){const f=Math.max(0,k),b=Math.max(0,-k);rot('thigh.'+side,(back?.58:-1.02)*f*a+(back?-.62:.56)*b*a,0,0);rot('shin.'+side,(.10+.84*f+.42*b)*a,0,0);rot('foot.'+side,-.24*f*a,0,0);
+    if(side==='L'||!model.hasBat){rot('upper_arm.'+side,.62*k*a,0,(side==='L'?.09:-.09)*a);rot('forearm.'+side,-.48*a,0,0);}}
+   batCarry(a,-w);
+ }else if(name==='Pivot_Plant'||name==='Brake_Stop'||name==='Backward_Dodge'){
+   const a=name==='Backward_Dodge'?env:Math.sin(Math.PI*Math.min(1,u*1.35));crouch(.70*a);
+   const k=name==='Pivot_Plant'?1:0;
+   rot('pelvis',0,.33*model.evadeDir*a*k,-.10*model.evadeDir*a*k);rot('chest',name==='Backward_Dodge'?-.56*a:-.23*a,-.18*model.evadeDir*a*k,0);
+   rot('thigh.L',-.28*a,0,.16*a);rot('thigh.R',.16*a,0,-.12*a);arms(.66*a);
+ }else if(name==='Capture_Ready'||name==='Capture_Control'){
+   const a=name==='Capture_Ready'?ready:Math.min(1,ease(u*4));crouch(.60*a);
+   rot('chest',.16*a,0,0);arms(a);if(!model.hasBat){rot('upper_arm.L',-.22*a,0,-.15*a);rot('upper_arm.R',-.22*a,0,.15*a);}
+   if(name==='Capture_Control'){rot('spine',-.18*a,0,0);rot('forearm.L',-.40*a,0,0);if(!model.hasBat)rot('forearm.R',-.40*a,0,0);}
+ }else if(name==='Failed_Rally'){
+   crouch(.65*env);rot('spine',.38*env,0,.18*env*model.evadeDir);arms(.75*env,wave);
+ }else if(name==='Light_Fatigue'||name==='Recover_Energy'){
+   const a=name==='Light_Fatigue'?.18*(.6+.4*Math.sin(Math.PI*2*u)):.80*env;
+   crouch(a);rot('neck',.18*a,0,0);rot('upper_arm.L',.18*a,0,.20*a);if(!model.hasBat)rot('upper_arm.R',.18*a,0,-.20*a);else batCarry(.40*a);
+ }else if(name==='Victory'){
+   const a=Math.min(1,ease(u*3)),pump=.15*Math.sin(u*Math.PI*5);
+   rot('spine',-.13*a,0,0);rot('upper_arm.L',(-1.7+pump)*a,0,.28*a);rot('forearm.L',-.68*a,0,0);
+   if(!model.hasBat){rot('upper_arm.R',(-1.48-pump)*a,0,-.27*a);rot('forearm.R',-.68*a,0,0);}else batCarry(.9*a,-.7);
+ }else if(name==='Defeat'){
+   crouch(.78*ready);rot('neck',.42*ready,0,0);rot('head',.22*ready,0,0);rot('upper_arm.L',.18*ready,0,.08*ready);batCarry(.4*ready);
+ }
+ if(hip){const lowest=Math.min(jointY('foot.L'),jointY('foot.R'));hip.translation=[hip.translation[0],hip.translation[1]+Math.max(-.5,Math.min(.35,floor-lowest)),hip.translation[2]];}
+ return v;
+}
+function poseRaw(model,sourceClip,t){if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined)values[i][c.path]=sample(c,t);}return values;}
 // Anatomical two-bone cradle: wrists land high across the torso, elbows
 // point down/out instead of curling both fists toward the hips.
 function chestCradle(model,values,idle,amount,kind='arm'){
@@ -385,8 +462,8 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  // V106: high-knee lateral sprint cycle at 80% of V105 cadence. Direction and distance are read from the
  // existing engine; all motion below is pose-only, including the grounded gait.
  const RUN_RATE=.80;
- let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0};
- function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0};}
+ let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};
+ function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};}
  function moveTo(x,y){
   const now=performance.now(),dx=x-motion.x,dy=y-motion.y,len=Math.hypot(dx,dy);motion.x=x;motion.y=y;
   if(len<=.0001)return;
@@ -394,7 +471,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   // Start on an emphatic high-knee key pose instead of barely moving.
   if(dt>220)motion.phase=Math.PI*.5;
   else motion.phase+=(Math.max(0,Math.min(60,dt))*.019+len*2.2)*(Math.abs(dx/len)>.58?RUN_RATE:1);
-  if(reverse)motion.phase+=Math.PI*.3;
+  if(reverse){motion.phase+=Math.PI*.3;motion.pivotAt=now;}
   motion.dx=dx/len;motion.dy=dy/len;motion.power=Math.min(1,.84+len*7);motion.changed=now;
  }
  function moveEnvelope(now){return motion.power*Math.max(0,1-Math.max(0,now-motion.changed-80)/150);}
@@ -412,7 +489,15 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   }
   const sideSign=Math.cos(az)<0?-1:1,dx=motion.dx*sideSign,dy=motion.dy;
   const lateral=Math.abs(motion.dx)>.58;
-  if(legHurt||!lateral){
+  if(!legHurt&&!lateral){
+   const name=dy*(side==='p'?1:-1)<0?'Forward_Run':'Backpedal',period=2*Math.PI,cycle=((motion.phase+Math.min(80,now-motion.changed)*.019)%period+period)%period/period;
+   const depth=choreoPose(model,model.clips[name],cycle);
+   // Blend from the existing idle/injury pose; no simulated distance changes.
+   let blended=blendPose(values,depth,.83*amp);
+   if(armHurt)for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])blended[ids.get(n)]=values[ids.get(n)];
+   return blended;
+  }
+  if(legHurt){
    // Respect the sustained limp and arm hold. Non-lateral moves keep an agile dodge.
    const a=amp*(legHurt?.18:1);
    rot('pelvis',.04*dy*a,.16*dx*a,-.12*dx*a);
@@ -439,12 +524,14 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   rot('spine',.40*run,-.17*wave*run,.045*twist*run);
   rot('chest',.15*run,.24*wave*run,-.055*twist*run);
   rot('neck',-.25*run,0,0);
+  const pivot=Math.max(0,1-(now-motion.pivotAt)/150)*run,brake=Math.max(0,Math.min(1,(now-motion.changed-80)/60))*run;
+  rot('pelvis',0,.20*dx*pivot,-.10*dx*pivot);rot('chest',-.18*brake,-.24*dx*pivot,.12*dx*pivot);
   // Above-hip anime front knee (longer apex), unchanged rear extension, folded recovery leg, and
   // reciprocal arm pumps. No root x/z displacement: actual clearance is unchanged.
   for(const [side,w] of [['L',wave],['R',-wave]]){
    const front=Math.pow(Math.max(0,w),.78),back=Math.max(0,-w);
-   rot('thigh.'+side,(-1.88*front+.84*back)*run,0,.065*(side==='L'?1:-1)*run);
-   rot('shin.'+side,(.12+1.60*front+.44*back)*run,0,0);
+   rot('thigh.'+side,(-1.88*front+.84*back)*run-.12*(brake+pivot),0,.065*(side==='L'?1:-1)*run);
+   rot('shin.'+side,(.12+1.60*front+.44*back)*run+.20*(brake+pivot),0,0);
    rot('foot.'+side,(-.22*front-.30*back)*run,0,0);
    if(!armHurt&&(side==='L'||!model.hasBat)){
     rot('upper_arm.'+side,(.72*front-.88*back)*run,0,(side==='L'?.12:-.12)*run);
@@ -472,7 +559,8 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   if(clip==='Idle'&&shownPose&&(healthHP<65||nextHP<65||injurySeverity>0||severity>0)){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=injuryBlendMs;}
   healthHP=nextHP;injuryRegion=nextRegion;injurySeverity=severity;
  }
- function reset(){clock=null;pausedUntil=0;if(clip!=='Idle'&&shownPose){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=healthHP>0&&healthHP<65?330:210;}clip='Idle';start=performance.now();hold=false;}
+ let captureCue=false,pendingCosmetic=null;function cue(activeCue){captureCue=!!activeCue;}
+ function reset(){captureCue=false;pendingCosmetic=null;clock=null;pausedUntil=0;if(clip!=='Idle'&&shownPose){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=healthHP>0&&healthHP<65?330:210;}clip='Idle';start=performance.now();hold=false;}
  function camera(phase){const sign=side==='p'?-1:1,old=cameraPhase;cameraPhase=phase;
  const ha=currentId==='men-soccer-erling-haaland',base=(side==='p'?(ha?-.38:-2.31):.52);
  goal=phase==='portrait'?{az:(ha?-.09:.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:0,zoom:1,y:0};
@@ -482,9 +570,11 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  }
  function hitStop(ms){if(!ready||!active)return;pausedUntil=performance.now()+ms;start+=ms;}
  async function set(id){if(currentId===id)return;clearMotion();currentId=id;let key=++serial;active=null;ready=false;previousPose=null;shownPose=null;previousDelta=null;host.classList.remove('rig-ready');reset();if(!manifest[id])return;
- try{if(!cache.has(id))cache.set(id,getModel(manifest[id]).catch(e=>{cache.delete(id);throw e;}));const m=await cache.get(id);if(key!==serial)return;active=m;ready=true;host.classList.add('rig-ready');}catch(e){console.warn('JAYO rig fallback:',e);}
+ try{if(!cache.has(id))cache.set(id,getModel(manifest[id]).catch(e=>{cache.delete(id);throw e;}));const m=await cache.get(id);if(key!==serial)return;active=m;ready=true;host.classList.add('rig-ready');const pending=pendingCosmetic;pendingCosmetic=null;if(pending&&pending.id===id&&performance.now()-pending.time<450)play(pending.name);}catch(e){console.warn('JAYO rig fallback:',e);}
  }
- function play(name,freeze=false,timing=null){if(!active||!active.clips[name])return false;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=active.clips[name].procedural?65:120;clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
+ function play(name,freeze=false,timing=null){if(!active||!active.clips[name]){
+  pendingCosmetic=['Arena_Entrance','Switch_In'].includes(name)?{name,id:currentId,time:performance.now()}:null;return false;
+ }pendingCosmetic=null;captureCue=false;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=active.clips[name].procedural?65:120;if(name==="Rally_Return"&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
  let lastFrame=0,testing=false;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<=25&&injuryRegion==='leg')?70:33))return;lastFrame=now;draw(now);}
  function draw(now,testTime=null,injurySample=null){if(!active||!ready)return false;const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let dpr=Math.min(devicePixelRatio||1,matchMedia('(max-width: 760px)').matches?1.5:2,(testTime===null?960:injurySample?300:180)/Math.max(w,h));let cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(pg);// Both V16 baked UV masters disable legacy procedural overlays.
  gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,active.hasBat?2:1);
@@ -498,10 +588,30 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  else if(testTime===null&&clip==='Idle'&&healthHP>0&&(healthHP<65||injurySeverity>0)&&active.clips.Limp){
    const f=fatiguePose(active,next,injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity);
    next=f.values;fatigueMix=f.mix;fatigueTime=f.time;fatigueName=f.name;
- }if(testTime===null&&clip==='Idle')next=motionPose(active,next,now,az);if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);gl.uniformMatrix4fv(locBone,false,lastBones);for(let p of active.primitives){
- const hasCorrection=!!active.corrections?.clips?.[c.procedural?'Idle':clip];
+ }
+ // Do not let cosmetic non-combat poses override an active injured limb.
+ // Damaging return variants use the regional reaction, not a cosmetic override.
+ const protective=healthHP>0&&(injurySeverity>0||healthHP<65);
+ if(testTime===null&&protective&&c.choreo&&!c.base){
+  const f=fatiguePose(active,pose(active,active.clips.Idle,0),injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity);
+  // A hurt athlete can lift the free arm in a modest victory gesture
+  // while the injured leg, bat carry, and protected arm remain intact.
+  if(clip==='Victory'&&injuryRegion==='leg'){
+   const celebration=next;for(const name of ['upper_arm.L','forearm.L','hand.L']){const i=active.j.nodes.findIndex(n=>n.name===name);f.values[i]=blendPose([f.values[i]],[celebration[i]],.42)[0];}
+  }
+  next=f.values;fatigueMix=f.mix;fatigueTime=f.time;fatigueName=f.name;
+ }else if(testTime===null&&clip==='Idle'&&healthHP>=65&&healthHP<88&&injurySeverity===0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  next=blendPose(next,pose(active,active.clips.Light_Fatigue,(now%1400)/1000),.55);
+ }
+ if(testTime===null&&clip==='Idle'){
+  next=motionPose(active,next,now,az);
+  if(captureCue&&!protective&&moveEnvelope(now)<.20&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const ready=pose(active,active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70);
+  }
+ }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);gl.uniformMatrix4fv(locBone,false,lastBones);for(let p of active.primitives){
+ const hasCorrection=!!active.corrections?.clips?.[c.base||(c.procedural?'Idle':clip)];
  if(hasCorrection||fatigueMix>0||p.dirty||previousDelta){
-  sampleCorrectives(active,clip,t,p.delta);if(clip==='Arm_Grab'||clip==='Limp')for(let i=0;i<p.delta.length;i++)p.delta[i]*=.25;
+  sampleCorrectives(active,clip,t,p.delta);if(['Arm_Grab','Limp'].includes(c.base||clip))for(let i=0;i<p.delta.length;i++)p.delta[i]*=.25;
   if(fatigueMix>0){if(!p.fatigueDelta||p.fatigueDelta.length!==p.delta.length)p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(active,fatigueName,fatigueTime,p.fatigueDelta);for(let i=0;i<p.delta.length;i++)p.delta[i]=p.delta[i]*(1-fatigueMix)+p.fatigueDelta[i]*fatigueMix;}
   if(previousDelta&&previousDelta.length===p.delta.length&&blendFactor<1)for(let i=0;i<p.delta.length;i++)p.delta[i]=previousDelta[i]*(1-blendFactor)+p.delta[i]*blendFactor;
   gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);p.dirty=hasCorrection||fatigueMix>0||!!previousDelta;
@@ -555,8 +665,8 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   }catch(e){return {ok:false,region,error:String(e),samples,draws:images.length,images};}
   finally{({clip,hold,start,clock,previousPose,previousDelta,shownPose,blendStart,blendDuration,cam,goal,last,pausedUntil}=before);testing=false;}
  }
- requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,clearMotion};
+ requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,clearMotion,cue};
 }
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
-return {move:(side,x,y)=>views[side].moveTo?.(x,y),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing)=>views[side].play(clip,freeze,timing),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+return {cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing)=>views[side].play(clip,freeze,timing),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();

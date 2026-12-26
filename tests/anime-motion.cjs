@@ -116,7 +116,7 @@ function sprintSamples(side,id,dir){
  api.clearMotion(side,x,0);step(350);
 }
 (async()=>{
- let attacks=0,dodges=0,directions=0,injuries=0,sprints=0;
+ let attacks=0,dodges=0,directions=0,injuries=0,sprints=0,newClips=0,derivedContacts=0;
  for(const roster of [ids,[...ids].reverse()]){
   await Promise.all([api.set('p',roster[0]),api.set('e',roster[1])]);
   for(const side of ['p','e']){
@@ -131,7 +131,17 @@ function sprintSamples(side,id,dir){
    }
    reduced=false;
    for(const clip of ['Sidestep_Dodge','Jump_Dodge','Duck_Dodge']){assert(api.verifyOne(side,clip).ok);dodges++;}
+   const extras=['Forward_Run','Backpedal','Pivot_Plant','Brake_Stop','Backward_Dodge','Capture_Ready','Capture_Control','Rally_Return','Glancing_Deflect','Failed_Rally','Light_Fatigue','Recover_Energy','Arena_Entrance','Switch_Out','Switch_In','Victory','Defeat','Ultimate_Attack','Deflect_Head','Deflect_Arm','Deflect_Leg','Deflect_Body','Failed_Rally_Head','Failed_Rally_Arm','Failed_Rally_Leg','Failed_Rally_Body'];
+   assert.equal(status.clips.length,45);
+   for(const clip of extras){assert(status.clips.includes(clip),clip+' missing');const result=api.verifyOne(side,clip);assert(result.ok,clip+': '+JSON.stringify(result));newClips++;}
+   // Both derived attacks must preserve the exact underlying contact.
+   for(const [derived,base] of [['Rally_Return',status.id?.includes('virat')?'Cover_Drive':(roster[side==='p'?0:1].includes('virat')?'Cover_Drive':'Cannon_Shot')],['Ultimate_Attack',roster[side==='p'?0:1].includes('virat')?'Six_Smash':'Cannon_Shot']]){
+     assert(diff(clipFrame(side,derived,625,false),clipFrame(side,base,625,true))<.00001,derived+' authored release changed');derivedContacts++;
+   }
    const neutral=idleFrame(side,null,false);
+   for(const clip of ['Capture_Ready','Capture_Control','Recover_Energy','Victory','Defeat','Forward_Run','Backpedal']){
+     assert(diff(clipFrame(side,clip,180,false),neutral)>.005,clip+' must change bones');
+   }
    for(const direction of [[.23,0],[-.23,0],[0,.23],[0,-.23],[.17,.17],[-.17,-.17]]){
     const moving=idleFrame(side,direction,false);
     assert(diff(moving,neutral)>.02,'direction not visually animated '+direction);
@@ -148,6 +158,6 @@ function sprintSamples(side,id,dir){
    assert(api.verifyInjury(side,'leg').ok);assert(api.verifyInjury(side,'arm').ok);injuries+=2;
   }
  }
- assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8);
- console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; combat hash checked when requested.');
+ assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8&&newClips===104&&derivedContacts===8);
+ console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; '+newClips+' new choreography checks; combat hash checked when requested.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

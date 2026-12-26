@@ -5,7 +5,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const {T,R,M}=Function(read('data.js')+'\n'+read('turn.js')+';return {T:TurnEngine,R:ROSTER,M:MOVES}')();
-const A=require(path.join(root,'combat-assist.js')),I=require(path.join(root,'injury-ui.js'));
+const A=require(path.join(root,'combat-assist.js')),I=require(path.join(root,'injury-ui.js')),Cues=require(path.join(root,'anime-cues.js'));
 const app=read('app.js'),rigs=read('rigs.js'),css=read('rally.css'),html=read('index.html');
 const clips={body:'Body_Recoil',head:'Head_Clutch',arm:'Arm_Grab',leg:'Limp'};
 const ids=['men-soccer-erling-haaland','men-cricket-virat-kohli'];
@@ -24,7 +24,7 @@ for(const [region,key] of [['leg','v96LimpIdle'],['arm','v96ArmIdle']]){
  assert(css.includes('data-impairment="true"][data-injury="'+region+'"]:not(.rig-ready) img{animation:'+key));assert(css.includes('@keyframes '+key));
 }
 const mk=(id,size,rules)=>{const athlete=T.profileAthlete({...R.find(a=>a.id===id),rating:8,battleSize:size,battleRules:rules,depth:'mid'});return {athlete,hp:100,energy:8,momentum:100,guard:null,withdrawn:false,moves:T.buildMoves(athlete,M)};};
-let now=0,raf=[],playCalls=[],pulseCalls=[],uiCalls=[],fxCalls=[];
+let now=0,raf=[],playCalls=[],pulseCalls=[],uiCalls=[],fxCalls=[],cueCalls=[];
 const hosts={},records={},elements={};
 function glFor(side){
  const metrics=records[side]={bones:null,draws:0,uploads:0};
@@ -43,7 +43,7 @@ for(const side of ['p','e']){
 }
 let canvasIndex=0;
 const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,createElement:()=>hosts[canvasIndex++===0?'p':'e'].canvasFactory(),getElementById:()=>null};
-const win={JAYOInjury:I,JAYOCombatAssist:A,JAYOCounter:{returnLane:()=>null,end:()=>null},JAYOEvade:{trackingEnd(){}},JAYOTimingHUD:{clear(){}}};
+const win={JAYOAnimeCues:{contact(layer,point,from,result,profile,reduce){cueCalls.push({result,kind:Cues.kind(result),point,from,reduce});}},JAYOInjury:I,JAYOCombatAssist:A,JAYOCounter:{returnLane:()=>null,end:()=>null},JAYOEvade:{trackingEnd(){}},JAYOTimingHUD:{clear(){}}};
 const ctx=vm.createContext({window:win,document,performance:{now:()=>now},requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:()=>({matches:false}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});
 vm.runInContext(rigs,ctx);
 const api=win.JAYORigs;
@@ -57,10 +57,12 @@ const effect=(kind,p,d,text)=>{fxCalls.push({kind,text});return {dataset:{},styl
 const P={};
 const ui=Function('window','TurnEngine','$','asset','pos','pulse','effect','fxElement','reduced','guardClip','formatDamage','setTimeout','p','e',reactionHelpers+'\n'+timingHelper+'\n'+presentation+'\n'+renderSync+';return {react,showInjury,syncFighterVisuals};')(win,T,$,a=>a.id,()=>({x:100,y:100}),(x,name)=>pulseCalls.push(name),effect,(kind,x,y,text)=>effect(kind,{x,y},0,text),()=>false,()=> 'Body_Shield',n=>String(n),()=>{},()=>P.p,()=>P.e);
 const cosmeticHelpers=extract('const regionalChoreo=', 'function entrance(');
-const execFinish=Function('deps', 'const {stageEl,trackingCue,ball,trackingClear,manual,timingStarted,window,aiTiming,TurnEngine,shot,base,radius,receiver,a,cp,banner,effect,reduced,p,e,guardClip,deflectSoccerBall,camera,burst,react,showInjury,formatDamage,resolve,signature,$,pulse,reactionTiming,evadeClip}=deps;'+cosmeticHelpers+finish+'\nfinish();');
+const execFinish=Function('deps', 'const {stageEl,trackingCue,ball,trackingClear,manual,timingStarted,window,aiTiming,TurnEngine,shot,base,radius,receiver,a,cp,banner,effect,reduced,p,e,guardClip,deflectSoccerBall,camera,burst,react,showInjury,formatDamage,resolve,signature,$,pulse,reactionTiming,evadeClip,from,pos}=deps;'+cosmeticHelpers+finish+'\nfinish();');
 function terminal(shot,error,receiver,deflected){
- let actual;
- execFinish({signature:null,$,pulse:(el,name)=>pulseCalls.push(name),reactionTiming:Function(timingHelper+';return reactionTiming')(),evadeClip:()=> 'Sidestep_Dodge',stageEl:{dataset:{}},trackingCue(){},ball:null,trackingClear(){},manual:false,timingStarted:false,window:win,aiTiming:error,TurnEngine:T,shot,base:{x:100,y:100},radius:80,receiver,a:(receiver==='p'?P.e:P.p).athlete,cp:{},banner(){},effect,reduced:()=>false,p:()=>P.p,e:()=>P.e,guardClip:()=> 'Body_Shield',deflectSoccerBall:async()=>{},camera(){},burst(){},react:ui.react,showInjury:ui.showInjury,formatDamage:n=>String(n),resolve:r=>actual=r});
+ let actual;const before=cueCalls.length;
+ execFinish({from:{x:5,y:20},pos:()=>({x:100,y:100}),signature:null,$,pulse:(el,name)=>pulseCalls.push(name),reactionTiming:Function(timingHelper+';return reactionTiming')(),evadeClip:()=> 'Sidestep_Dodge',stageEl:{dataset:{}},trackingCue(){},ball:null,trackingClear(){},manual:false,timingStarted:false,window:win,aiTiming:error,TurnEngine:T,shot,base:{x:100,y:100},radius:80,receiver,a:(receiver==='p'?P.e:P.p).athlete,cp:{},banner(){},effect,reduced:()=>false,p:()=>P.p,e:()=>P.e,guardClip:()=> 'Body_Shield',deflectSoccerBall:async()=>{},camera(){},burst(){throw Error("generic strike burst used in V109");},react:ui.react,showInjury:ui.showInjury,formatDamage:n=>String(n),resolve:r=>actual=r});
+ assert.equal(cueCalls.length,before+1,'each resolved contact needs exactly one cosmetic dispatch');
+ const cue=cueCalls.at(-1);assert.equal(cue.result,actual);assert.equal(cue.kind,Cues.kind(actual));assert(Number.isFinite(cue.point.x)&&Number.isFinite(cue.point.y));
  return actual;
 }
 function contactShot(actor,target,region,{power=false,depth=0}={}){
@@ -175,5 +177,5 @@ function applied(actor,target,move,contact){
   }
  }
  assert(contacts===64&&sustained===24&&visualChecks===144&&negative===12&&mechanical===6);
- console.log('PASS injury release gate:',contacts,'real damaging contacts; ',sustained,'persistent arm/leg + post-attack idle checks;',visualChecks,'rendered animation checks; ',negative,'zero-damage cases; both player sides, both real GLBs/JCM files, all 3 modes; '+mechanical+' match-local agility/volley mechanics profiles.');
+ console.log('PASS injury release gate:',contacts,'real damaging contacts; ',sustained,'persistent arm/leg + post-attack idle checks;',visualChecks,'rendered animation checks; ',negative,'zero-damage cases; both player sides, both real GLBs/JCM files, all 3 modes; '+mechanical+' match-local agility/volley mechanics profiles; '+cueCalls.length+' live contact FX dispatches.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

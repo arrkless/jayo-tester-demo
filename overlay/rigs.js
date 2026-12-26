@@ -559,8 +559,8 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   if(clip==='Idle'&&shownPose&&(healthHP<65||nextHP<65||injurySeverity>0||severity>0)){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=injuryBlendMs;}
   healthHP=nextHP;injuryRegion=nextRegion;injurySeverity=severity;
  }
- let captureCue=false,pendingCosmetic=null;function cue(activeCue){captureCue=!!activeCue;}
- function reset(){captureCue=false;pendingCosmetic=null;clock=null;pausedUntil=0;if(clip!=='Idle'&&shownPose){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=healthHP>0&&healthHP<65?330:210;}clip='Idle';start=performance.now();hold=false;}
+ let captureCue=false,cueMix=0,pendingCosmetic=null;function cue(activeCue){captureCue=!!activeCue;}
+ function reset(){captureCue=false;cueMix=0;pendingCosmetic=null;clock=null;pausedUntil=0;if(clip!=='Idle'&&shownPose){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=healthHP>0&&(healthHP<65||injurySeverity>0)?330:165;}clip='Idle';start=performance.now();hold=false;}
  function camera(phase){const sign=side==='p'?-1:1,old=cameraPhase;cameraPhase=phase;
  const ha=currentId==='men-soccer-erling-haaland',base=(side==='p'?(ha?-.38:-2.31):.52);
  goal=phase==='portrait'?{az:(ha?-.09:.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:0,zoom:1,y:0};
@@ -574,13 +574,18 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  }
  function play(name,freeze=false,timing=null){if(!active||!active.clips[name]){
   pendingCosmetic=['Arena_Entrance','Switch_In'].includes(name)?{name,id:currentId,time:performance.now()}:null;return false;
- }pendingCosmetic=null;captureCue=false;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=active.clips[name].procedural?65:120;if(name==="Rally_Return"&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
+ }pendingCosmetic=null;captureCue=false;cueMix=0;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const hit=/^(Head_Clutch|Arm_Grab|Limp|Body_Recoil|Deflect_|Failed_Rally_|Glancing_Deflect|Knockdown)/.test(name);
+ const fresh=name==='Capture_Control'||name==='Capture_Ready';
+ blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if(name==="Rally_Return"&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
  let lastFrame=0,testing=false;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<=25&&injuryRegion==='leg')?70:33))return;lastFrame=now;draw(now);}
- function draw(now,testTime=null,injurySample=null){if(!active||!ready)return false;const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let dpr=Math.min(devicePixelRatio||1,matchMedia('(max-width: 760px)').matches?1.5:2,(testTime===null?960:injurySample?300:180)/Math.max(w,h));let cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(pg);// Both V16 baked UV masters disable legacy procedural overlays.
+ // Release-frame override samples the live full-resolution renderer, not QA.
+ function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
+ function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let dpr=Math.min(devicePixelRatio||1,matchMedia('(max-width: 760px)').matches?1.5:2,(testTime===null?960:injurySample?300:180)/Math.max(w,h));let cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(pg);// Both V16 baked UV masters disable legacy procedural overlays.
  gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,active.hasBat?2:1);
  let c=active.clips[clip]||active.clips.Idle,dur=c.duration||1,t=Math.max(0,((pausedUntil>now?pausedUntil:now)-start)/1000);
  if(testTime===null&&clock&&clip!=='Idle'){const wall=t,keys=clock;let i=0;while(i<keys.length-2&&wall>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],f=Math.min(1,Math.max(0,(wall-a[0])/(b[0]-a[0])));t=wall>=keys[keys.length-1][0]?dur:a[1]+(b[1]-a[1])*f;}
- if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
+ if(forcedTime!==null)t=Math.min(dur,Math.max(0,forcedTime));else if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
  let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;for(const k of ['az','zoom','y'])cam[k]+=(goal[k]-cam[k])*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=(side==='p'?(currentId==='men-soccer-erling-haaland'?-.38:-2.31):.52)+cam.az,ar=w/h,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom,eye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
  let next=pose(active,c,t),blendFactor=1,fatigueMix=0,fatigueTime=0,fatigueName='Limp';
  // Only the idle pose is affected. Attacks, defense, dodges, KO and clip QA stay unchanged.
@@ -605,9 +610,12 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  }
  if(testTime===null&&clip==='Idle'){
   next=motionPose(active,next,now,az);
-  if(captureCue&&!protective&&moveEnvelope(now)<.20&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   const ready=pose(active,active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70);
-  }
+  const allowCue=!protective&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wantCue=allowCue&&captureCue&&moveEnvelope(now)<.20?1:0;
+  // Ease into and out of the ready stance, without overriding a hurt limb or
+  // delaying the actionable green window. Delta refers only to renderer time.
+  cueMix=allowCue?cueMix+(wantCue-cueMix)*Math.min(1,delta*1.7):0;
+  if(cueMix>.005){const ready=pose(active,active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70*cueMix);}
  }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);gl.uniformMatrix4fv(locBone,false,lastBones);for(let p of active.primitives){
  const hasCorrection=!!active.corrections?.clips?.[c.base||(c.procedural?'Idle':clip)];
  if(hasCorrection||fatigueMix>0||p.dirty||previousDelta){
@@ -665,8 +673,8 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
   }catch(e){return {ok:false,region,error:String(e),samples,draws:images.length,images};}
   finally{({clip,hold,start,clock,previousPose,previousDelta,shownPose,blendStart,blendDuration,cam,goal,last,pausedUntil}=before);testing=false;}
  }
- requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,clearMotion,cue};
+ requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,clearMotion,cue,contact};
 }
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
-return {cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing)=>views[side].play(clip,freeze,timing),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+return {contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing)=>views[side].play(clip,freeze,timing),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();

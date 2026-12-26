@@ -24,7 +24,7 @@ function groundArena(){
  window.JAYOArena3D?.layout({id:map.id,w,h,iw:layout.bgWidth,ih:layout.bgHeight,top:layout.top});
 }
 function setMap(a){map=a;$('#arenaName').textContent=a.name;$('#stage').dataset.arena=a.id;$('.arena-bg').style.backgroundImage='url("'+arenaAsset(a)+'")';groundArena();}
-function newBattle(preview=false){window.JAYOTimingHUD?.clear(null,true);clearTimeout(attackCalloutTimer);$('#attackCallout')?.classList.remove('show');clearTimeout(rallyCalloutTimer);$('#rallyCallout')?.classList.remove('show');mode=1;selected=[defaultIds[0]];rules='elimination';placementIndex=null;window.JAYOCounter?.reset();window.JAYOEvade?.reset();window.JAYOSignature?.cancel();turnToken++;busy=false;window.JAYORigs.reset();camera('p','idle');selected=selected.slice(0,mode);for(let id of defaultIds.concat(ROSTER.map(x=>x.id))){if(selected.length>=mode)break;if(!selected.includes(id))selected.push(id);}let enemy=(mode===1&&selected[0]===rivals[0]?[defaultIds[0]]:rivals).filter(id=>!selected.includes(id));for(let a of ROSTER.filter(a=>a.sport==='cricket')){if(enemy.length>=mode)break;if(!selected.includes(a.id)&&!enemy.includes(a.id))enemy.push(a.id);}window.JAYOMomentum?.reset(mode);probEvent=null;state={p:selected.map(id=>fighter(id,editionRatings[0],mode)),e:enemy.slice(0,mode).map(id=>fighter(id,editionRatings[1],mode)),pi:0,ei:0,rules:mode===3?rules:'rotation',round:1,turn:'p',done:false,history:[],order:[],step:0,lastSwitch:{p:-Infinity,e:-Infinity},rewardTracker:window.JAYORewards?.tracker()};$('#result').classList.add('hidden');$('#fx').replaceChildren();$('#log').replaceChildren();activeTab='Attack';log(mode===1?'1v1 endurance: 40% damage · 40-round limit. Both athletes begin with '+TurnEngine.startingMomentum(1)+'% ultimate charge.':rules==='elimination'?'3v3 Elimination: withdrawing an athlete removes them for this match. Switching consumes your action. Dodge and counter are the only defensive responses.':'3v3 Rotation: healthy athletes can return after a two-round cooldown. Switching consumes your action.');if(preview===true){state.order=['p','e'];render();window.JAYOMomentum?.initial(state,mode);}else{startRound();entrance(turnToken);}}
+function newBattle(preview=false){window.JAYOAnimeCues?.clear($('#fx'));window.JAYOTimingHUD?.clear(null,true);clearTimeout(attackCalloutTimer);$('#attackCallout')?.classList.remove('show');clearTimeout(rallyCalloutTimer);$('#rallyCallout')?.classList.remove('show');mode=1;selected=[defaultIds[0]];rules='elimination';placementIndex=null;window.JAYOCounter?.reset();window.JAYOEvade?.reset();window.JAYOSignature?.cancel();turnToken++;busy=false;window.JAYORigs.reset();camera('p','idle');selected=selected.slice(0,mode);for(let id of defaultIds.concat(ROSTER.map(x=>x.id))){if(selected.length>=mode)break;if(!selected.includes(id))selected.push(id);}let enemy=(mode===1&&selected[0]===rivals[0]?[defaultIds[0]]:rivals).filter(id=>!selected.includes(id));for(let a of ROSTER.filter(a=>a.sport==='cricket')){if(enemy.length>=mode)break;if(!selected.includes(a.id)&&!enemy.includes(a.id))enemy.push(a.id);}window.JAYOMomentum?.reset(mode);probEvent=null;state={p:selected.map(id=>fighter(id,editionRatings[0],mode)),e:enemy.slice(0,mode).map(id=>fighter(id,editionRatings[1],mode)),pi:0,ei:0,rules:mode===3?rules:'rotation',round:1,turn:'p',done:false,history:[],order:[],step:0,lastSwitch:{p:-Infinity,e:-Infinity},rewardTracker:window.JAYORewards?.tracker()};$('#result').classList.add('hidden');$('#fx').replaceChildren();$('#log').replaceChildren();activeTab='Attack';log(mode===1?'1v1 endurance: 40% damage · 40-round limit. Both athletes begin with '+TurnEngine.startingMomentum(1)+'% ultimate charge.':rules==='elimination'?'3v3 Elimination: withdrawing an athlete removes them for this match. Switching consumes your action. Dodge and counter are the only defensive responses.':'3v3 Rotation: healthy athletes can return after a two-round cooldown. Switching consumes your action.');if(preview===true){state.order=['p','e'];render();window.JAYOMomentum?.initial(state,mode);}else{startRound();entrance(turnToken);}}
 function log(s){let l=document.createElement('p');l.textContent=s;$('#log').prepend(l);}
 function pips(n){return Array.from({length:8},(_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('')}
 function injuryStat(f,key){const v=Math.round(f.athlete[key]),p=Math.round(TurnEngine.injuryPenalties(f)[key]||0);return p>0?'<span class="injured-stat" title="'+(key==='agility'?'Leg injury: ':'Arm injury: ')+'−'+p+' points">'+v+'<small>↓'+p+'</small></span>':String(v);}
@@ -68,7 +68,7 @@ function entrance(token){
  }
 }
 const reactionClip=(region,damage)=>window.JAYOInjury.clipForRegion(region);
-const reactionTiming=region=>region==='head'?[[0,0],[.12,.28],[.35,.47],[.77,.69],[1.12,1]]:region==='leg'?[[0,0],[.14,.22],[.42,.49],[.82,.76],[1.12,1]]:[[0,0],[.11,.28],[.34,.50],[.73,.73],[1.05,1]];
+const reactionTiming=region=>region==='head'?[[0,0],[.078,.28],[.145,.29],[.35,.47],[.77,.69],[1.12,1]]:region==='leg'?[[0,0],[.09,.22],[.16,.23],[.42,.49],[.82,.76],[1.12,1]]:[[0,0],[.075,.28],[.14,.29],[.34,.50],[.73,.73],[1.05,1]];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function camera(side,phase){$('#stage').dataset.cine=phase==='idle'?'':phase;$('#stage').dataset.focus=side;window.JAYORigs.camera(side,phase);}
 async function cinematicIntro(side,move,athlete,profile){
@@ -125,7 +125,7 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
  let batDeflection=!!result.blocked&&athlete.sport==='soccer'&&(other==='p'?p():e()).athlete.sport==='cricket'&&!TurnEngine.isKeeper((other==='p'?p():e()).athlete);
  await cinematicIntro(side,move,athlete,profile);
  const duration=profile.release/1000;
- const timing=reduced()?null:[[0,0],[profile.windup/1000,.33],[duration-.075,.43],[duration,CONTACT],[duration+.095,.70],[duration+.27,1.02],[duration+.71,CLIP_END]];
+ const timing=reduced()?null:window.JAYOAnimeCues?window.JAYOAnimeCues.attackTiming(profile.release):[[0,0],[profile.windup/1000,.33],[duration-.075,.43],[duration,CONTACT],[duration+.095,.70],[duration+.27,1.02],[duration+.71,CLIP_END]];
  camera(side,'windup');
  window.JAYORigs.play(side,moveClip(move,athlete),false,timing);charge(side,move,athlete,profile);
  signature?.charge(()=>launchOrigin(side,move,athlete),()=>pos(side,'body'),profile.release);
@@ -143,12 +143,13 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
   host.classList.add('evade-recover');host.style.setProperty('--evade-x',result.evadeNX*span+'px');host.style.setProperty('--evade-y',result.evadeNY*span*.75+'px');
  }
  camera(side,'release');
- const source=launchOrigin(side,move,athlete,true);
- if(!reduced()){
+ window.JAYORigs.contact?.(side);const source=launchOrigin(side,move,athlete,true);
+ if(window.JAYOAnimeCues)animeRelease(side,source,profile,pos(other,region));
+ if(!reduced()&&!window.JAYOAnimeCues){
   let lines=fxElement('speed-lines',0,0);setTimeout(()=>lines.remove(),460);
   let slash=effect('release-cut '+(athlete.sport==='cricket'?'bat-slash':'kick-slash'),source,460);slash.style.setProperty('--fxcolor',profile.color);slash.style.setProperty('--dir',side==='p'?'1':'-1');
  }
- if(!reduced()){
+ if(!reduced()&&!window.JAYOAnimeCues){
    let ring=effect('launch-ring',source,490);ring.style.setProperty('--fxcolor',profile.color);
    ring.style.setProperty('--tilt',trajectory(move)==='HIGH ARC'?'-55deg':trajectory(move)==='LOW SKIM'?'65deg':'15deg');
  }
@@ -163,7 +164,7 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
  if(manual&&evadeToken!==turnToken)return;
  if(result.catchOutcome){
   const perfect=result.catchOutcome==='perfect',label=perfect?'PERFECT CATCH':result.catchOutcome==='partial'?'PARTIAL CATCH':'GLOVE DEFLECTION';
-  signature?.fade(arrival);camera(other,'impact');banner(label);
+  signature?.fade(arrival);camera(other,'impact');banner(label);window.JAYOAnimeCues?.contact($('#fx'),arrival,source,{caught:perfect,deflected:!perfect,damage:result.damage},profile,reduced());
   const glove=effect('keeper-glove',arrival,800,'🧤');glove.dataset.outcome=result.catchOutcome;
   effect('float-damage evade-text',{x:arrival.x,y:arrival.y-44},1050,label);
   pulse($(other==='p'?'#pFighter':'#eFighter'),'keeper-save',650);
@@ -175,7 +176,7 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
   await wait(reduced()?200:600);window.JAYOBall?.detach(held);held.remove();return;
  }
  if(result.countered){
-  signature?.fade(arrival);camera(other,'release');banner('PERFECT COUNTER');
+  signature?.fade(arrival);camera(other,'release');banner('PERFECT COUNTER');window.JAYOAnimeCues?.contact($('#fx'),arrival,source,{returned:true},profile,reduced());
   effect('float-damage evade-text',arrival,1200,'PERFECT COUNTER');
   let spark=effect('guard-spark',arrival,470);spark.style.setProperty('--fxcolor','#c7ff57');
   const returned=await animateBall(other,side,{name:'Counter Return',tag:'power'},athlete,true,'body',arrival,{...profile,flight:650,color:'#b8fa35'},false,null,null,false);
@@ -191,8 +192,8 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
  }
  if(result.dodged){signature?.fade(arrival);const label=effect('float-damage evade-text',originalTarget,950,result.activeEvade?'ACTIVE EVADE':'DODGED'); if(!reduced()){let n=effect('evade-ring',originalTarget,520);n.style.setProperty('--fxcolor','#b8fa35');}return;}
  if(result.hit){
-  camera(other,'impact');signature?.impact(arrival,result.blocked,result.blocked?.65:1);burst(arrival,athlete.sport==='cricket',result.blocked,profile);
-  if(!reduced()){
+  camera(other,'impact');signature?.impact(arrival,result.blocked,result.blocked?.65:1);if(window.JAYOAnimeCues)window.JAYOAnimeCues.contact($('#fx'),arrival,source,{zone:'direct',damage:result.damage,deflected:result.blocked},profile,reduced());else burst(arrival,athlete.sport==='cricket',result.blocked,profile);
+  if(!reduced()&&!window.JAYOAnimeCues){
    window.JAYORigs.hitStop(side,75);
    let mark=effect(result.blocked?'guard-ripple':'impact-ink',arrival,420);
    mark.style.setProperty('--fxcolor',result.blocked?'#73edff':profile.color);
@@ -310,7 +311,7 @@ function deflectSoccerBall(side,contact,profile){
   last={x:bx,y:by};if(t<1)requestAnimationFrame(frame);else{window.JAYOBall?.detach(ball);ball.remove();resolve();}
  }requestAnimationFrame(frame);});}
 function attackRegion(m){return trajectory(m)==='HIGH ARC'?'head':trajectory(m)==='LOW SKIM'?'leg':m.tag==='power'?'arm':pick(['head','arm','leg']);}
-function react(side,region,damage,guarded,hit,contactPoint=null,guardAlreadyPlaying=false,clipOverride=null){const target=contactPoint||pos(side,region), f=$(side==='p'?'#pFighter':'#eFighter');if(guarded){if(!guardAlreadyPlaying)window.JAYORigs.play(side,guardClip((side==='p'?p():e()).athlete));let s=fxElement('shield',target.x,target.y);setTimeout(()=>s.remove(),600);}else if(hit){let s=fxElement('impact',target.x,target.y);setTimeout(()=>s.remove(),600);const clip=clipOverride||reactionClip(region,damage);window.JAYORigs.play(side,clip,false,reduced()?null:reactionTiming(region));pulse(f,'hit-'+region,900);if(!reduced())pulse($('#stage'),'shake',350);}let text=hit?(damage>0?'-'+formatDamage(damage):'BLOCK'):'MISS';let n=fxElement('float-damage'+(guarded?' blocked':''),target.x,target.y-30,text);setTimeout(()=>n.remove(),1000);}
+function react(side,region,damage,guarded,hit,contactPoint=null,guardAlreadyPlaying=false,clipOverride=null,localImpact=false){const target=contactPoint||pos(side,region), f=$(side==='p'?'#pFighter':'#eFighter');if(guarded){if(!guardAlreadyPlaying)window.JAYORigs.play(side,guardClip((side==='p'?p():e()).athlete));let s=fxElement('shield',target.x,target.y);setTimeout(()=>s.remove(),600);}else if(hit){let s=fxElement('impact',target.x,target.y);setTimeout(()=>s.remove(),600);const clip=clipOverride||reactionClip(region,damage);window.JAYORigs.play(side,clip,false,reduced()?null:reactionTiming(region));pulse(f,'hit-'+region,900);if(!reduced()&&!localImpact)pulse($('#stage'),'shake',350);}let text=hit?(damage>0?'-'+formatDamage(damage):'BLOCK'):'MISS';let n=fxElement('float-damage'+(guarded?' blocked':''),target.x,target.y-30,text);setTimeout(()=>n.remove(),1000);}
 function showInjury(side,region,damage,point,playReaction=true){if(!(damage>0))return;const f=$(side==='p'?'#pFighter':'#eFighter');const labels={leg:'LEG HIT · AGI ↓',arm:'ARM HIT · VOL ↓',head:'HEAD HIT',body:'BODY HIT'};const n=effect('injury-callout', {x:point.x,y:point.y-52},1250,labels[region]||labels.body);n.dataset.region=region;f.dataset.lastImpact=region;pulse(f,'injury-visible',1000);if(playReaction){window.JAYORigs.play(side,reactionClip(region,damage),false,reduced()?null:reactionTiming(region));pulse(f,'hit-'+region,900);}}
 function banner(s){let b=$('#moveBanner');b.textContent=s;pulse(b,'show',1400);}
 let rallyCalloutTimer=null;
@@ -351,8 +352,9 @@ function trackingOffset(side,x,y,visualBase=null){
   }
  }else if(now-state.last>135){el.style.setProperty('--anime-lean','0deg');el.style.setProperty('--anime-squash','1');}
 }
-function animeRelease(side,point,profile,target){
+function animeRelease(side,point,profile,target,depth=0){
  if(reduced())return;
+ if(window.JAYOAnimeCues){window.JAYOAnimeCues.release($('#fx'),point,target,profile,false,depth);return;}
  const angle=Math.atan2(target.y-point.y,target.x-point.x)*180/Math.PI;
  const v=effect('anime-release-slash',point,420);v.style.setProperty('--dash-angle',angle+'deg');v.style.setProperty('--dash-color',profile.color);v.style.setProperty('--anime-force',String(Math.min(1.6,profile.power||1)));
 }
@@ -384,9 +386,9 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  if(manual&&shot.receiver.energy>0)window.JAYOEvade.trackingBegin();
  if(manual)window.JAYOTimingHUD?.incoming(start,tp,start,shot.receiver.energy>0);
  const signature=!reduced()&&shot.move.ultimate?window.JAYOSignature?.begin(stageEl,a.sport==='cricket'?'king':'thunder',sender):null;
- if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);charge(sender,shot.move,a,cp);
+ if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.attackTiming(tp.windupMs):[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);charge(sender,shot.move,a,cp);
   if(signature){signature.charge(()=>launchOrigin(sender,shot.move,a),()=>pos(sender,'body'),tp.windupMs);const title=effect('ultimate-title-v108',{x:stageEl.clientWidth/2,y:stageEl.clientHeight*.27},tp.windupMs+250,shot.move.name.toUpperCase());title.style.setProperty('--ult-color',cp.color);}
- }else if(tp.depth){window.JAYORigs.play(sender,'Rally_Return',false,[[0,CONTACT],[.20,.98],[.48,CLIP_END]]);}
+ }else if(tp.depth){window.JAYORigs.play(sender,'Rally_Return',false,!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.returnTiming():[[0,CONTACT],[.20,.98],[.48,CLIP_END]]);}
  return new Promise(resolve=>{
   function finish(cancelled=false){stageEl.dataset.captureSlow='false';window.JAYOFloorTarget?.clear($('#floorTarget'));window.JAYORigs.cue?.(receiver,false);trackingCue(null,null,0,false);if(ball){window.JAYOBall?.detach(ball);ball.remove();}if(cancelled){signature?.cancel();trackingClear();resolve(null);return;}
    const flickLane=manual&&timingStarted?window.JAYOCounter.returnLane():null;
@@ -395,15 +397,17 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    if(contact.returned&&flickLane)contact.returnLane=flickLane;
    if(manual){window.JAYOEvade.trackingEnd();if(!timingStarted)window.JAYOTimingHUD?.clear('rally');}
    const hitPoint={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
+   // Exactly one bounded cosmetic outcome based on the resolved contact.
+   window.JAYOAnimeCues?.contact($('#fx'),contact.zone==='miss'&&contact.moved?pos(receiver,'body'):hitPoint,from,contact,cp,reduced());
    if(signature){if(contact.returned||contact.caught||contact.zone==='miss')signature.fade(hitPoint);else signature.impact(hitPoint,!!contact.deflected,1);}
    if(contact.returned){banner('PERFECT VOLLEY');effect('float-damage evade-text',hitPoint,750,'VOLLEY');playCosmetic(receiver,'Capture_Control',true,[[0,0],[.08,.46]]);}
    else if(contact.caught){banner('PERFECT CATCH');effect('float-damage evade-text',hitPoint,800,'CAUGHT');playCosmetic(receiver,'Capture_Control');}
-   else if(contact.deflected){banner('POWER DEFLECTED');effect('float-damage evade-text',hitPoint,850,'DEFLECTED');if(contact.damage>0)effect('float-damage',{x:hitPoint.x,y:hitPoint.y+30},950,'-'+formatDamage(contact.damage));if(!reduced()){if(!(contact.damage>0))window.JAYORigs.play(receiver,'Glancing_Deflect');let spark=effect('guard-spark',hitPoint,400);spark.style.setProperty('--fxcolor','#ffc56b');if(a.sport==='soccer')deflectSoccerBall(receiver,hitPoint,cp).catch(()=>{});}if(contact.damage>0){const region=contact.injuryRegion||'body';showInjury(receiver,region,contact.damage,hitPoint,false);window.JAYORigs.play(receiver,regionalChoreo('Deflect',region),false,reduced()?null:reactionTiming(region));pulse($(receiver==='p'?'#pFighter':'#eFighter'),'hit-'+region,900);}}
+   else if(contact.deflected){banner('POWER DEFLECTED');effect('float-damage evade-text',hitPoint,850,'DEFLECTED');if(contact.damage>0)effect('float-damage',{x:hitPoint.x,y:hitPoint.y+30},950,'-'+formatDamage(contact.damage));if(!reduced()){if(!(contact.damage>0))window.JAYORigs.play(receiver,'Glancing_Deflect');if(!window.JAYOAnimeCues){let spark=effect('guard-spark',hitPoint,400);spark.style.setProperty('--fxcolor','#ffc56b');}if(a.sport==='soccer')deflectSoccerBall(receiver,hitPoint,cp).catch(()=>{});}if(contact.damage>0){const region=contact.injuryRegion||'body';showInjury(receiver,region,contact.damage,hitPoint,false);window.JAYORigs.play(receiver,regionalChoreo('Deflect',region),false,reduced()?null:reactionTiming(region));pulse($(receiver==='p'?'#pFighter':'#eFighter'),'hit-'+region,900);}}
    else if(contact.zone==='miss'){banner(contact.moved?'DODGED':'MISSED');effect('float-damage evade-text',base,700,contact.moved?'DODGED':'MISS');
     if(contact.attempted)playCosmetic(receiver,'Failed_Rally');
     else if(contact.moved){const back=Math.abs(shot.y)>Math.abs(shot.x)&&Math.sign(shot.y)===(receiver==='p'?1:-1);playCosmetic(receiver,back?'Backward_Dodge':evadeClip(shot.move));}
    }
-   else {camera(receiver,'impact');burst(hitPoint,a.sport==='cricket',false,cp);react(receiver,contact.injuryRegion||'body',contact.damage,false,true,hitPoint,false,contact.attempted?regionalChoreo('Failed_Rally',contact.injuryRegion||'body'):null);if(contact.damage>0)showInjury(receiver,contact.injuryRegion||'body',contact.damage,hitPoint,false);
+   else {camera(receiver,'impact');if(!window.JAYOAnimeCues)burst(hitPoint,a.sport==='cricket',false,cp);react(receiver,contact.injuryRegion||'body',contact.damage,false,true,hitPoint,false,contact.attempted?regionalChoreo('Failed_Rally',contact.injuryRegion||'body'):null,!!window.JAYOAnimeCues);if(contact.damage>0)showInjury(receiver,contact.injuryRegion||'body',contact.damage,hitPoint,false);
     if(contact.attempted){effect('missed-rally-v108',hitPoint,600,'MISSED RETURN');}
     if(contact.zone==='glancing')banner('GLANCING HIT');}
    resolve(contact);
@@ -436,7 +440,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    }
    trackingOffset(receiver,shot.x,shot.y,base);
    if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(shot.t>=tp.lockMs,assisted&&shot.t>=tp.lockMs?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine).message:null);
-   if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');from=launchOrigin(sender,shot.move,a,true);animeRelease(sender,from,cp,base);ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;ball.style.setProperty('--accuracy-scale',window.JAYOCombatAssist.ballScale(shot.move.acc));}
+   if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');window.JAYORigs.contact?.(sender);from=launchOrigin(sender,shot.move,a,true);animeRelease(sender,from,cp,base,tp.depth||0);ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;ball.style.setProperty('--accuracy-scale',window.JAYOCombatAssist.ballScale(shot.move.acc));}
    if(ball){
     const t=clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),aim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
     const {x,y}=window.JAYOTrajectory.point(from,aim,t,path,$('#stage').clientHeight);

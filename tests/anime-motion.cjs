@@ -3,6 +3,7 @@
 // production renderer. This proves pose changes and release preservation, not GPU pixels.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const Cues=require(path.join(root,'anime-cues.js'));
 const rigs=read('rigs.js'),app=read('app.js'),css=read('rally.css'),html=read('index.html');
 const ids=['men-soccer-erling-haaland','men-cricket-virat-kohli'];
 if(process.env.JAYO_EXPECT_ENGINE_SHA)assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'turn.js'))).digest('hex'),process.env.JAYO_EXPECT_ENGINE_SHA,'combat engine changed');
@@ -116,7 +117,7 @@ function sprintSamples(side,id,dir){
  api.clearMotion(side,x,0);step(350);
 }
 (async()=>{
- let attacks=0,dodges=0,directions=0,injuries=0,sprints=0,newClips=0,derivedContacts=0;
+ let attacks=0,dodges=0,directions=0,injuries=0,sprints=0,newClips=0,derivedContacts=0,exactSnaps=0;
  for(const roster of [ids,[...ids].reverse()]){
   await Promise.all([api.set('p',roster[0]),api.set('e',roster[1])]);
   for(const side of ['p','e']){
@@ -127,6 +128,13 @@ function sprintSamples(side,id,dir){
     assert(diff(original,anime)>.005,clip+' anticipation not amplified: '+side);
     const releaseBase=clipFrame(side,clip,625,true),releaseAnime=clipFrame(side,clip,625,false);
     assert(diff(releaseBase,releaseAnime)<.00001,clip+' release pose must remain exact: '+side);
+    // Simulate variable render cadence around release. The contact override
+    // renders the exact authored pose even if the preceding frame was early.
+    const timing=Cues.attackTiming(380);
+    assert(api.play(side,clip,false,timing));step(347);const anticipation=snap(side);
+    assert(api.contact(side));assert(diff(snap(side),releaseAnime)<.00001,'contact override changed the authored contact frame');
+    assert(diff(anticipation,releaseAnime)>.005,'anticipation is not distinguishable from contact');
+    exactSnaps++;
     assert(api.verifyOne(side,clip).ok);attacks++;
    }
    reduced=false;
@@ -136,7 +144,10 @@ function sprintSamples(side,id,dir){
    for(const clip of extras){assert(status.clips.includes(clip),clip+' missing');const result=api.verifyOne(side,clip);assert(result.ok,clip+': '+JSON.stringify(result));newClips++;}
    // Both derived attacks must preserve the exact underlying contact.
    for(const [derived,base] of [['Rally_Return',status.id?.includes('virat')?'Cover_Drive':(roster[side==='p'?0:1].includes('virat')?'Cover_Drive':'Cannon_Shot')],['Ultimate_Attack',roster[side==='p'?0:1].includes('virat')?'Six_Smash':'Cannon_Shot']]){
-     assert(diff(clipFrame(side,derived,625,false),clipFrame(side,base,625,true))<.00001,derived+' authored release changed');derivedContacts++;
+     const release=clipFrame(side,derived,625,false);assert(diff(release,clipFrame(side,base,625,true))<.00001,derived+' authored release changed');
+     assert(api.play(side,derived,false,derived==='Rally_Return'?Cues.returnTiming():Cues.attackTiming(850)));
+     if(derived==='Ultimate_Attack')step(812);
+     assert(api.contact(side));assert(diff(snap(side),release)<.00001,derived+' live contact differed');exactSnaps++;derivedContacts++;
    }
    const neutral=idleFrame(side,null,false);
    for(const clip of ['Capture_Ready','Capture_Control','Recover_Energy','Victory','Defeat','Forward_Run','Backpedal']){
@@ -158,6 +169,6 @@ function sprintSamples(side,id,dir){
    assert(api.verifyInjury(side,'leg').ok);assert(api.verifyInjury(side,'arm').ok);injuries+=2;
   }
  }
- assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8&&newClips===104&&derivedContacts===8);
- console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; '+newClips+' new choreography checks; combat hash checked when requested.');
+ assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8&&newClips===104&&derivedContacts===8&&exactSnaps===32);
+ console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; '+newClips+' choreography checks, '+exactSnaps+' exact live contact-frame draws; combat hash checked when requested.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

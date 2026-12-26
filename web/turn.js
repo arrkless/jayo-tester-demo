@@ -510,7 +510,7 @@ const TurnEngine=(()=>{
  }
  function attackReleaseLabel(release){
   if(!release)return '';
-  if(release.quality==='perfect')return release.streak>=4?'BANDWAGON! +15%':release.streak>=2?'PERFECT X'+release.streak+'! +'+Math.round(release.boost*100)+'%':'PERFECT!';
+  if(release.quality==='perfect')return release.streak>=4?'STREAK! +15%':release.streak>=2?'PERFECT X'+release.streak+'! +'+Math.round(release.boost*100)+'%':'PERFECT!';
   return release.quality==='good'?'GOOD · 85%':release.quality==='early-late'?(release.errorMs<0?'EARLY':'LATE')+' · 65%':'POOR · 45%';
  }
  function trackingExchangeStart(actor,target,move,release=null){

@@ -158,3 +158,6 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
   .result .victory-xp{width:min(420px,96%)}
   .result .xp-row small{display:none}
 }
+/* Taps on the move buttons are read by app.js, also just before they come on. No double-tap zoom to wait for. */
+#moves .move{touch-action:manipulation}
+#moves .move:disabled{pointer-events:none}

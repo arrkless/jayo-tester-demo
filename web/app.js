@@ -52,7 +52,7 @@ $('#pTeam').innerHTML=teamHtml(state.p,state.pi,'p');$('#eTeam').innerHTML=teamH
 $$('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===activeTab);if(b.dataset.tab==='Switch')b.hidden=mode!==3;});$$('[data-mode]').forEach(b=>{const on=+b.dataset.mode===mode&&(mode===1||b.dataset.rules===rules);b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});$('#modeRule').textContent=mode===3?(rules==='elimination'?'ELIMINATION · No return after withdrawal':'ROTATION · Healthy athletes can return'):'EXHIBITION · VS AI';
 $('#moves').classList.toggle('attack-grid',activeTab==='Attack');$('#moves').classList.toggle('switch-grid',activeTab==='Switch');$('.arena-shell').classList.toggle('four-attacks',activeTab==='Attack');
 $('#moves').innerHTML=activeTab==='Switch'?state.p.map((f,i)=>({f,i})).filter(({i})=>i!==state.pi).map(({f,i})=>'<button class="move reserve-move" data-switch="'+i+'" '+(busy||state.done||state.turn!=='p'||!TurnEngine.canSwitch(state.p,state.pi,i,state.round,state.lastSwitch.p,state.rules)?'disabled':'')+'><span class="type">'+(f.withdrawn?'WITHDRAWN · NO RETURN':f.hp<=0?'KNOCKED OUT':state.rules==='elimination'?'WITHDRAW & SWITCH':'SWITCH · USES ACTION')+'</span><b>'+f.athlete.name+'</b><span class="stats"><span>'+Math.ceil(f.hp)+' HP</span><span>'+f.energy+'/8 ENERGY</span><span>'+f.momentum+'% ULT</span></span></button>').join(''):pf.moves.map((m,i)=>({m:m.type==='Attack'?TurnEngine.attackContext(pf,ef,m).m:m,i})).filter(x=>x.m.type==='Attack'||x.m.kind==='recover').map(({m,i})=>m.kind==='recover'?recoverCard(pf,m,i):m.ultimate?ultimateCard(pf,m,i):'<button class="move" data-move="'+i+'" '+(m.type==='Defense'?'title="Active success: +1 energy, denies attack charge and drains 10% momentum. Guard cooldown: two attacks." ':'')+(busy||state.done||state.turn!=='p'||!TurnEngine.canUse(pf,m)?'disabled':'')+'><span class="type">'+(m.type==='Attack'?trajectory(m):(m.kind==='dodge'?'EVADE NEXT ATTACK · ':'BLOCK NEXT ATTACK · ')+m.strong.join(' / '))+'</span><b>'+m.name+'</b><span class="stats">'+(m.type==='Attack'?'<span><strong>'+formatDamage(m.damage)+'</strong> DMG</span>':(m.kind==='dodge'?'<span><strong>0</strong> DMG IF EVADED</span>':'<span><strong>'+Math.round(m.mit)+'%</strong> BLOCK</span>'))+'<span>'+Math.round(m.acc)+(m.kind==='dodge'?'% EVADE':'% ACC')+'</span><span>⚡ '+m.cost+'</span></span></button>').join('');
-$$('[data-switch]').forEach(b=>b.onclick=()=>playSwitch(+b.dataset.switch));$$('[data-move]').forEach(b=>b.onclick=()=>choosePlacement(+b.dataset.move));$('#mapBtn').disabled=busy;$('#rivalBtn').disabled=busy;$('#restart').disabled=busy;$('#pilotBtn').disabled=busy;$('#boxBtn').disabled=busy;$$('[data-mode]').forEach(b=>b.disabled=busy);}
+$$('[data-switch]').forEach(b=>b.onclick=()=>playSwitch(+b.dataset.switch));$$('[data-move]').forEach(b=>b.onclick=()=>{if(performance.now()>=moveTap.quiet)choosePlacement(+b.dataset.move);});if(moveTap.early&&!busy)setTimeout(takeEarlyTap,0);$('#mapBtn').disabled=busy;$('#rivalBtn').disabled=busy;$('#restart').disabled=busy;$('#pilotBtn').disabled=busy;$('#boxBtn').disabled=busy;$$('[data-mode]').forEach(b=>b.disabled=busy);}
 // Mobile perspective reserves the actual space used by the larger of the two HUDs.
 if(typeof ResizeObserver==='function'){
  const stage=$('#stage'),panels=[$('#pHud'),$('#eHud')];
@@ -815,6 +815,26 @@ async function cpuAction(token){
  await advance(cont,token);
 }
 let placementIndex=null;
+// One tap is enough on the move buttons. A phone makes no click for a second finger while a thumb still rests on the stick, and
+// drops a tap that lands just before the buttons come on or while they are redrawn. So touches are read here, by where they
+// land, and one that comes a moment early waits for the turn. Mouse and keyboard still use the click.
+const moveTap={down:null,early:null,quiet:0,EARLY:700};
+function moveAt(x,y){return $$('#moves [data-move]').find(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;});}
+function takeEarlyTap(){const t=moveTap.early;if(!t||busy)return;moveTap.early=null;if(performance.now()-t.at<=moveTap.EARLY&&t.token===turnToken)choosePlacement(t.i);}
+$('#moves').addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse')return;moveTap.down=null;
+ const b=moveAt(e.clientX,e.clientY);if(!b||!b.disabled&&!b.contains(e.target))return;
+ moveTap.down={id:e.pointerId,i:+b.dataset.move,x:e.clientX,y:e.clientY};
+ try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}// so the lift still arrives if the buttons are redrawn
+});
+window.addEventListener('pointercancel',e=>{if(moveTap.down?.id===e.pointerId)moveTap.down=null;});
+window.addEventListener('pointerup',e=>{
+ const d=moveTap.down;if(!d||d.id!==e.pointerId)return;moveTap.down=null;
+ const b=moveAt(e.clientX,e.clientY);if(!b||+b.dataset.move!==d.i||Math.hypot(e.clientX-d.x,e.clientY-d.y)>24)return;
+ const now=performance.now();moveTap.quiet=now+450;
+ if(!b.disabled)choosePlacement(d.i);
+ else if(busy&&state&&!state.done&&!window.JAYOGuide?.practicing)moveTap.early={i:d.i,at:now,token:turnToken};
+});
 function clearPlacement(){
  if(placementIndex===null)return;
  placementIndex=null;window.JAYOEvade?.reset();

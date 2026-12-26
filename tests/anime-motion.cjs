@@ -156,7 +156,7 @@ function sprintSamples(side,id,dir){
    reduced=false;
    for(const clip of ['Sidestep_Dodge','Jump_Dodge','Duck_Dodge']){assert(api.verifyOne(side,clip).ok);dodges++;}
    const extras=['Forward_Run','Backpedal','Pivot_Plant','Brake_Stop','Backward_Dodge','Capture_Ready','Capture_Control','Rally_Return','Glancing_Deflect','Failed_Rally','Light_Fatigue','Recover_Energy','Arena_Entrance','Switch_Out','Switch_In','Victory','Defeat','Ultimate_Attack','Deflect_Head','Deflect_Arm','Deflect_Leg','Deflect_Body','Failed_Rally_Head','Failed_Rally_Arm','Failed_Rally_Leg','Failed_Rally_Body'];
-   assert.equal(status.clips.length,id.includes('haaland')?53:52);
+   assert.equal(status.clips.length,55);
    for(const clip of extras){assert(status.clips.includes(clip),clip+' missing');const result=api.verifyOne(side,clip);assert(result.ok,clip+': '+JSON.stringify(result));newClips++;}
    // Both derived attacks must preserve the exact underlying contact.
    for(const [derived,base] of [['Rally_Return',status.id?.includes('virat')?'Cover_Drive':(roster[side==='p'?0:1].includes('virat')?'Cover_Drive':'Cannon_Shot')],['Ultimate_Attack',roster[side==='p'?0:1].includes('virat')?'Six_Smash':'Cannon_Shot']]){

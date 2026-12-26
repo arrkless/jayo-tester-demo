@@ -21,6 +21,26 @@ const JAYOSportMotion=(()=>{
    {name:'Cricket_Rally_Return',label:'Compact bat return',category:'Rally',phase:'return',base:'Cover_Drive',style:'return'}
   ]
  };
+ // Intros, in three layers. A player's own intro replaces their sport's; the sport's is for anyone without one.
+ const sportIntros={
+  soccer:{name:'Soccer_Intro',label:'Waves to the crowd',duration:1.6},
+  cricket:{name:'Cricket_Intro',label:'Points the bat down the pitch',duration:1.6}
+ };
+ // authored: the clip that ships inside the player's own model. Everything else is posed in rigs.js (introPose).
+ const playerIntros={
+  'men-soccer-erling-haaland':{name:'Haaland_Flex',label:'Flexes both arms',duration:1.8},
+  'men-cricket-virat-kohli':{name:'Kohli_Bat_Raise',label:'Raises his bat overhead',duration:1.8},
+  'men-soccer-gianluigi-donnarumma':{name:'Donnarumma_Glove_Clap',label:'Claps his gloves',duration:1.85,authored:'Arena_Entrance'},
+  'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Arms_Folded',label:'Folds his arms and nods',duration:1.8}
+ };
+ // Played just before a signature attack winds up. It ends before the engine's clock starts, so it never changes the dodge timing.
+ const signatureIntros={
+  'men-cricket-virat-kohli':{name:'Kohli_Bat_Twirl',label:'Twirls the bat, then points it',duration:.75}
+ };
+ const playerIntro=a=>playerIntros[a?.id]||null,sportIntro=a=>sportIntros[a?.sport]||null,signatureIntro=a=>signatureIntros[a?.id]||null;
+ const intro=a=>playerIntro(a)||sportIntro(a);
+ const introClips=a=>[sportIntro(a),playerIntro(a),signatureIntro(a)].filter(Boolean);
+ const isIntro=name=>[sportIntros,playerIntros,signatureIntros].some(l=>Object.values(l).some(c=>c.name===name));
  function library(sport){return (catalogs[sport]||[]).map(c=>({...c,sport}));}
  function rally(sport,phase){return library(sport).find(c=>c.phase===phase)?.name||({ready:'Capture_Ready',control:'Capture_Control',return:'Rally_Return'})[phase];}
  // Preserve the exact authored base clip selected by the previous version.
@@ -51,7 +71,7 @@ const JAYOSportMotion=(()=>{
   const cap=s=>s==='left'?'Left':s==='right'?'Right':s==='both'?'Both':'Unknown';
   return a.sport==='soccer'?'Foot: '+cap(a.dominantFoot):'Bat: '+cap(a.battingHand)+' · Bowl: '+cap(a.bowlingArm);
  }
- return {library,rally,attack,preferredSide,footMotion,mirrorSoccer,mirrorPose,label};
+ return {intro,sportIntro,playerIntro,signatureIntro,introClips,isIntro,library,rally,attack,preferredSide,footMotion,mirrorSoccer,mirrorPose,label};
 })();
 if(typeof window!=='undefined')window.JAYOSportMotion=JAYOSportMotion;
 if(typeof module==='object'&&module.exports)module.exports=JAYOSportMotion;

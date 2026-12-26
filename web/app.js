@@ -73,11 +73,13 @@ const moveClip=(m,a)=>{const own=(a.id===KEEPER?keeperClips:a.id===DEFENDER?defe
 const regionalChoreo=(prefix,region)=>prefix+'_'+({head:'Head',arm:'Arm',leg:'Leg',body:'Body'}[region]||'Body');
 const rallyClip=(athlete,phase)=>window.JAYOSportMotion?.rally(athlete?.sport,phase)||({ready:'Capture_Ready',control:'Capture_Control',return:'Rally_Return'})[phase];
 function playCosmetic(side,name,hold=false,timing=null,screenSide=0){if(reduced())return false;return window.JAYORigs.play(side,name,hold,timing,screenSide);}
+// If the rival opens, their first attack waits for the intros to finish.
+const introMs=()=>reduced()?0:1000*Math.max(...[p(),e()].map(f=>window.JAYOSportMotion?.intro(f.athlete)?.duration||0));
 function entrance(token){
  for(const side of ['p','e']){
   pulse($(side==='p'?'#pFighter':'#eFighter'),'arena-enter',460);
   // No delay or queued callback may steal a subsequent attack/turn.
-  if(token===turnToken)playCosmetic(side,'Arena_Entrance');
+  if(token===turnToken)playCosmetic(side,window.JAYOSportMotion?.intro((side==='p'?p():e()).athlete)?.name||'Arena_Entrance');
  }
 }
 const reactionClip=(region,damage)=>window.JAYOInjury.clipForRegion(region);
@@ -88,7 +90,10 @@ async function cinematicIntro(side,move,athlete,profile){
  if(reduced()||!window.JAYORigs.status(side).ready)return;
  const cut=$('#cineTitle');cut.querySelector('small').textContent=athlete.name;cut.querySelector('strong').textContent=move.name;
  cut.style.setProperty('--signature',profile.color);$('#stage').style.setProperty('--signature',profile.color);
- camera(side,'portrait');await wait(profile.intro||520);camera(side,'idle');
+ camera(side,'portrait');
+ // The signature attack's own lead-in, fitted to the time this close-up already takes.
+ const lead=move.ultimate&&window.JAYOSportMotion?.signatureIntro(athlete),ms=profile.intro||520;if(lead)window.JAYORigs.play(side,lead.name,true,[[0,0],[ms/1000,lead.duration]]);
+ await wait(ms);camera(side,'idle');
 }
 function effect(cls,pt,duration=550,txt){let n=fxElement(cls,pt.x,pt.y,txt);setTimeout(()=>n.remove(),duration);return n;}
 // Keyframe 16 at 24 fps is the authored contact pose. Distinct timing
@@ -520,6 +525,13 @@ async function meteorCamera(side,receiver,token){
  const title=effect('ultimate-title-v108',{x:stage.clientWidth/2,y:stage.clientHeight*.27},window.JAYOOverhead.UP+350,'METEOR PUNT');title.style.setProperty('--ult-color','#ff9a2e');
  await wait(window.JAYOOverhead.UP);if(token!==turnToken)window.JAYOOverhead.stop();
 }
+// The short move an athlete makes before their signature attack (signatureIntros in sport-motion.js).
+// Like the coil below, it is over before the engine's clock starts.
+async function signatureLead(side,move,token){
+ const lead=move.ultimate&&!reduced()&&window.JAYOSportMotion?.signatureIntro((side==='p'?p():e()).athlete);
+ if(lead&&playCosmetic(side,lead.name,true))await wait(lead.duration*1000);
+ return token===turnToken;
+}
 // He coils and the blade glints before the engine's clock starts, so the slide is announced and never costs reaction time.
 async function superSlideCoil(side,token,windupMs){
  const S=window.JAYOSuperSlide,fx=S.begin($('#stage'),side);if(!fx)return;
@@ -702,6 +714,7 @@ async function animateTrackingExchange(side,move,actor,target,token,placement,re
   const shot=TurnEngine.trackingExchangeShot(e,actor,target,Math.random,nextPlacement||TurnEngine.attackPlacement());nextPlacement=null;
   if(!e.depth&&!reduced()&&shot.move.bomb&&shot.move.ultimate){await meteorCamera(sender,receiver,token);if(token!==turnToken){trackingClear();return null;}}
   if(!e.depth&&!reduced()&&window.JAYOSuperSlide?.is(shot.move)){await superSlideCoil(sender,token,shot.profile.windupMs);if(token!==turnToken){trackingClear();return null;}}
+  if(!e.depth&&!await signatureLead(sender,shot.move,token)){trackingClear();return null;}
   const policy=receiver==='e'?TurnEngine.trackingPolicy(shot,Math.random):null;
   if(e.depth)banner('RALLY · RETURN '+e.depth);
   const contact=await animateTrackingContact(shot,sender,receiver,token,policy);
@@ -771,7 +784,7 @@ function startRound(){
  // The draw can give one side the last action of a round and the first of the next. Say so, or the turn before looks free.
  const again=state.round>1&&state.lastActor===state.turn;
  if(again)banner('ROUND '+state.round+' · '+(state.turn==='p'?'YOUR TURN AGAIN':'OPPONENT AGAIN'));
- if(busy){const token=turnToken;setTimeout(()=>{if(token===turnToken&&!state.done&&state.turn==='e')cpuAction(token);},again?PACE.rivalAgain:PACE.rivalOpens);}
+ if(busy){const token=turnToken;setTimeout(()=>{if(token===turnToken&&!state.done&&state.turn==='e')cpuAction(token);},again?PACE.rivalAgain:state.round===1?Math.max(PACE.rivalOpens,introMs()):PACE.rivalOpens);}
 }
 function endRound(){
  if(state.done)return;

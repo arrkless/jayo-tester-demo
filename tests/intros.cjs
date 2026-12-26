@@ -1,0 +1,59 @@
+'use strict';
+// Every fighter has an intro of their own, no two alike, on the real packed models. Players without one get their sport's.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const hook='return {set,play,reset,camera,';let src=read('rigs.js');assert.equal(src.split(hook).length,2);
+src=src.replace(hook,'(window.__rig??={})[side]={pose,model:()=>active};'+hook);
+const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,getExtension:()=>null,getUniformLocation:(p,k)=>k,getError:()=>0},{get(o,k){if(k in o)return o[k];if(typeof k==='string'&&k===k.toUpperCase())return k;if(typeof k==='string'&&k.startsWith('create'))return ()=>({});return ()=>{};}});
+const host=()=>({dataset:{},append(){},querySelector:()=>null,getAttribute:()=>'',classList:{add(){},remove(){},contains:()=>false},style:{setProperty(){}}}),hosts={p:host(),e:host()};
+const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,getElementById:()=>null,createElement:()=>({clientWidth:260,clientHeight:360,setAttribute(){},getContext:()=>gl,style:{},toDataURL:()=>''})};
+const win={JAYOSportMotion:require(path.join(root,'sport-motion.js'))};
+const ctx=vm.createContext({window:win,document,performance:{now:()=>0},requestAnimationFrame(){},devicePixelRatio:1,matchMedia:()=>({matches:false}),Blob,TextDecoder,DataView,Uint8Array,Uint16Array,Int8Array,Int16Array,Uint32Array,Float32Array,ArrayBuffer,Response,DecompressionStream,setTimeout,console:{...console,warn:m=>{throw Error(m);}},createImageBitmap:async()=>({close(){}}),fetch:async u=>new Response(fs.readFileSync(path.join(root,u.split('?')[0])))});
+vm.runInContext(read('data.js'),ctx);vm.runInContext(src,ctx);
+const mul=(a,b)=>Array.from({length:16},(_,i)=>[0,1,2,3].reduce((s,l)=>s+a[l*4+i%4]*b[(i>>2)*4+l],0));
+const trs=({translation:t,rotation:[x,y,z,w],scale:[a,b,c]})=>[(1-2*y*y-2*z*z)*a,(2*x*y+2*w*z)*a,(2*x*z-2*w*y)*a,0,(2*x*y-2*w*z)*b,(1-2*x*x-2*z*z)*b,(2*y*z+2*w*x)*b,0,(2*x*z+2*w*y)*c,(2*y*z-2*w*x)*c,(1-2*x*x-2*y*y)*c,0,...t,1];
+const M=win.JAYOSportMotion,VIRAT='men-cricket-virat-kohli',roster=vm.runInContext('ROSTER',ctx),cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]);
+const PLAYABLE=['men-soccer-erling-haaland',...cards],app=read('app.js');
+const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotation.reduce((x,v,k)=>x+v*b[i].rotation[k],0))))*2,0);
+(async()=>{
+ assert(cards.length>=3,'fighters found');
+ for(const a of roster)assert(M.intro(a),a.name+' has no intro, and neither does '+a.sport);
+ assert(app.includes("JAYOSportMotion?.intro((side==='p'?p():e()).athlete)?.name"),'the battle plays the intro');
+ const names=roster.map(a=>M.playerIntro(a)?.name).filter(Boolean);assert.equal(new Set(names).size,names.length,'two players share an intro');
+ const middle={},shape={};// shape: where both arms point, comparable between fighters
+ for(const id of PLAYABLE){
+  const athlete=roster.find(a=>a.id===id),own=M.playerIntro(athlete);assert(own,id+' falls back to the sport intro');assert.equal(M.intro(athlete),own);
+  await win.JAYORigs.set('e',id);const rig=win.__rig.e,m=rig.model(),nodes=m.j.nodes,parent=new Map();nodes.forEach((x,i)=>(x.children||[]).forEach(k=>parent.set(k,i)));
+  const world=(v,n)=>{let i=nodes.findIndex(x=>x.name===n),o=null;assert(i>=0,n);for(;i!==undefined;i=parent.get(i))o=o?mul(trs(v[i]),o):trs(v[i]);return o;},at=(v,n)=>world(v,n).slice(12,15),idle=rig.pose(m,m.clips.Idle,0);
+  const tipIn=m.hasBat&&(()=>{const h=world(idle,'hand.R'),d=[-.38159606,.19295758,.53507179].map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;return [0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);})();
+  const tip=v=>{const h=world(v,'hand.R');return [0,1,2].map(i=>h[i]*tipIn[0]+h[4+i]*tipIn[1]+h[8+i]*tipIn[2]+h[12+i]);};
+  // How close the bat, from the grip to its tip, comes to the middle of the head.
+  const clear=v=>{const a=at(v,'hand.R'),b=tip(v),c=at(v,'head').map((x,i)=>x+(i===1?.22:0));let d=9;for(let i=0;i<=20;i++)d=Math.min(d,Math.hypot(...c.map((x,k)=>x-a[k]-(b[k]-a[k])*i/20)));return d;};
+  const lead=M.signatureIntro(athlete);
+  for(const c of [own,M.sportIntro(athlete),lead].filter(Boolean)){
+   const clip=m.clips[c.name];assert(clip,c.name+' is missing');assert(c.duration>=.6&&c.duration<=1.9,c.name+' lasts '+c.duration);assert(Math.abs(clip.duration-c.duration)<.02,c.name+' length');
+   assert(!clip.channels.length===!c.authored,c.name+(c.authored?' should come from the model':' is posed'));
+   const frames=Array.from({length:49},(_,i)=>rig.pose(m,clip,clip.duration*i/48));let feet=0,near=9,jump=0;
+   for(const [k,v] of frames.entries()){assert(v.every(b=>b.rotation.every(Number.isFinite)),c.name+' broke');if(k)jump=Math.max(jump,between(v,frames[k-1]));for(const f of ['foot.L','foot.R'])feet=Math.max(feet,Math.hypot(...at(v,f).map((x,i)=>x-at(idle,f)[i])));if(m.hasBat)near=Math.min(near,clear(v));}
+   // Starting and ending in the idle stance means no snap into the battle.
+   if(!c.authored){assert(between(frames[0],idle)<.02&&between(frames[48],idle)<.02,c.name+' starts and ends in the idle stance');assert(feet<.01,c.name+' feet slide '+feet.toFixed(3));}
+   assert(Math.max(...frames.map(v=>between(v,idle)))>1.5,c.name+' hardly moves');
+   if(m.hasBat)assert(near>.32,c.name+': the bat comes within '+near.toFixed(2)+' of his head');
+   console.log(c.name.padEnd(24),clip.duration.toFixed(2)+'s','feet moved',feet.toFixed(3),m.hasBat?'bat clear of head by '+near.toFixed(2):'');
+   if(c===own){middle[id]=[.35,.5,.65].map(u=>rig.pose(m,clip,clip.duration*u));shape[id]=middle[id].map(v=>['L','R'].flatMap(s=>[['upper_arm','forearm'],['forearm','hand']].map(([a,b])=>{const p=at(v,a+'.'+s),q=at(v,b+'.'+s),d=q.map((x,i)=>x-p[i]),l=Math.hypot(...d);return d.map(x=>x/l);})));}
+  }
+  // What each one is meant to show, half way through.
+  const mid=middle[id][1],head=at(mid,'head')[1];
+  if(id.includes('haaland'))for(const s of ['L','R']){assert(at(mid,'hand.'+s)[1]>at(mid,'forearm.'+s)[1]+.2&&at(mid,'forearm.'+s)[1]>at(mid,'chest')[1]-.2,'flexed arm '+s);}
+  if(id===VIRAT){const t=tip(mid),h=at(mid,'hand.R');assert(t[1]>head+.4&&h[1]>head,'the bat is above his head');}
+  if(id.includes('van-dijk')){const l=at(mid,'hand.L'),r=at(mid,'hand.R');for(const [s,h,x] of [['L',l,1],['R',r,-1]]){const elbow=at(mid,'forearm.'+s);assert((elbow[0]-h[0])*x>.25,'forearm '+s+' lies across him');assert(h[2]>at(mid,'chest')[2]+.2,'in front of his chest');}assert(Math.hypot(...l.map((v,i)=>v-r[i]))<.6,'arms are folded together, hands '+Math.hypot(...l.map((v,i)=>v-r[i])).toFixed(2)+' apart');}
+  if(id.includes('donnarumma')){const gap=v=>Math.hypot(...at(v,'hand.L').map((x,i)=>x-at(v,'hand.R')[i])),clip=m.clips[own.name];assert(Math.min(...Array.from({length:40},(_,i)=>gap(rig.pose(m,clip,clip.duration*i/40))))<gap(idle)*.65,'the gloves come together');}
+ }
+ for(const a of PLAYABLE)for(const b of PLAYABLE)if(a<b){const d=Math.min(...shape[a].map((v,i)=>v.reduce((s,q,k)=>s+Math.acos(Math.max(-1,Math.min(1,q.reduce((x,y,n)=>x+y*shape[b][i][k][n],0)))),0)));console.log('arms differ by',d.toFixed(2),a.split('-').pop(),b.split('-').pop());assert(d>1,a+' and '+b+' look alike ('+d.toFixed(2)+')');}
+ // The signature lead-in is over before the engine's clock starts, and Reduce Motion skips it.
+ const src=app.match(/async function signatureLead\([\s\S]*?\n\}/)[0],kohli=roster.find(a=>a.id===VIRAT);
+ const run=async(calm,ultimate)=>{let waited=0,played=null;const f=new Function('reduced','window','p','e','playCosmetic','wait','turnToken','return '+src)(()=>calm,win,()=>({athlete:kohli}),()=>({athlete:kohli}),(s,n)=>played=n,async ms=>{waited+=ms;},1);assert.equal(await f('e',{ultimate},1),true);return [played,waited];};
+ assert.deepEqual(await run(false,true),['Kohli_Bat_Twirl',750]);assert.deepEqual(await run(true,true),[null,0]);assert.deepEqual(await run(false,false),[null,0]);
+ assert(app.indexOf('await signatureLead(')>0&&app.indexOf('await signatureLead(')<app.indexOf('await animateTrackingContact(shot,sender'),'it plays before the shot');
+ console.log('Intros: '+PLAYABLE.length+' fighters, each with their own; '+roster.length+' athletes covered');
+})().catch(e=>{console.error(e);process.exit(1);});

@@ -250,6 +250,8 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
    if(spec.base&&!clips[spec.base])continue;
    clips[spec.name]={procedural:spec.name,choreo:true,sportSpec:spec,base:spec.base,duration:spec.base?clips[spec.base].duration:spec.duration,channels:[]};
  }
+ // Intros: the player's own, their sport's, and the lead-in to a signature attack.
+ for(const c of window.JAYOSportMotion?.introClips(athlete)||[])clips[c.name]=c.authored&&clips[c.authored]?{...clips[c.authored],base:c.authored,cosmetic:true}:{procedural:c.name,choreo:true,intro:true,duration:c.duration,channels:[]};
  // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
  // Retarget joint motion without flipping the mesh, then transfer sparse
  // pre-skin corrective deltas to nearby reflected rest vertices.
@@ -345,7 +347,53 @@ function evadePose(model,name,t){
  return values;
 }
 // Pose-only choreography. No lateral root translation, collision or timing changes.
+// Intros are posed by pointing each arm, and the bat, in a direction: x is the fighter's left, y up, z forward.
+// Every one starts and ends exactly in the idle pose.
+function introPose(model,name,u){
+ const v=poseRaw(model,model.clips.Idle,0),ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),up=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>up.set(k,i)));
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const world=n=>{let i=typeof n==='number'?n:ids.get(n),chain=[],m=I(),q=[0,0,0,1];while(i!==undefined){chain.unshift(i);i=up.get(i);}for(const k of chain){const a=v[k];m=mul(m,trs(a.translation,a.rotation,a.scale));q=mq(q,a.rotation);}return {m,q,p:[m[12],m[13],m[14]]};};
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},hold=(a,b,c,d)=>ease((u-a)/(b-a))*(1-ease((u-c)/(d-c)));
+ function rot(n,x,y,z){const a=v[ids.get(n)];if(!a)return;for(const [i,k] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ // Turn bone n in the world so that `from` moves k of the way to `to`.
+ function turn(n,from,to,k){
+  const a=norm(from),b=norm(to),c=Math.max(-1,Math.min(1,dot(a,b)));let x=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];if(Math.hypot(...x)<1e-5)return;x=norm(x);
+  const half=Math.acos(c)*k/2,q=[...x.map(e=>e*Math.sin(half)),Math.cos(half)],bone=v[ids.get(n)],p=world(up.get(ids.get(n))).q;bone.rotation=mq(mq(mq(inv(p),q),p),bone.rotation);
+ }
+ const aim=(n,child,to,k)=>{const a=world(n).p,b=world(child).p;turn(n,b.map((x,i)=>x-a[i]),to,k);};
+ const arm=(s,upper,fore,k)=>{aim('upper_arm.'+s,'forearm.'+s,upper,k);aim('forearm.'+s,'hand.'+s,fore,k);};
+ // The bat is fixed to the right hand; this is where its tip is, seen from the hand.
+ if(model.hasBat&&!model.batTip){const h=world('hand.R').m,d=[-.38159606,.19295758,.53507179].map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;model.batTip=[0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);}
+ const bat=(to,k)=>{if(!model.hasBat)return;const h=world('hand.R').m,t=model.batTip;turn('hand.R',[0,1,2].map(i=>h[i]*t[0]+h[4+i]*t[1]+h[8+i]*t[2]),to,k);};
+ const beat=(at,w)=>Math.max(0,1-Math.abs(u-at)/w);
+ if(name==='Haaland_Flex'){
+  const k=hold(.02,.24,.80,.98),pump=ease(beat(.42,.13))+ease(beat(.66,.13));
+  rot('spine',-.10*k-.05*pump,0,0);rot('chest',-.10*k-.08*pump,0,0);rot('head',.05*k,.30*hold(.30,.44,.56,.70)-.30*hold(.56,.70,.80,.96),0);
+  for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.95,.18+.22*pump,.10],[-x*(.22+.26*pump),1,.12],k);
+ }else if(name==='Kohli_Bat_Raise'){
+  const k=hold(.02,.28,.80,.98),pump=ease(beat(.46,.12))+ease(beat(.68,.12));
+  rot('spine',-.08*k,0,0);rot('chest',-.08*k,0,0);rot('head',-.22*k,0,0);
+  arm('R',[-.62,.76,.16],[-.02,1,.12],k);bat([.97,.22,.05],k);arm('L',[.80,-.30+.30*pump,.35],[.20,1,.30],k);
+ }else if(name==='Van_Dijk_Arms_Folded'){
+  const k=hold(.02,.26,.82,.98),nod=ease(beat(.52,.12))+.6*ease(beat(.72,.09));
+  rot('spine',-.05*k,0,0);rot('chest',-.06*k,0,0);rot('head',-.10*k+.30*nod,0,0);
+  arm('L',[.42,-.78,.50],[-.93,.16,.36],k);arm('R',[-.42,-.86,.40],[.93,.22,.30],k);
+ }else if(name==='Soccer_Intro'){
+  const k=hold(.02,.24,.80,.98),wave=Math.sin((u-.24)*Math.PI*6)*hold(.22,.32,.70,.82);
+  rot('chest',-.05*k,.10*k,0);rot('head',-.05*k,0,.05*k);arm('L',[.70,.68,.15],[.10+.45*wave,1,.10],k);
+ }else if(name==='Cricket_Intro'){
+  const k=hold(.02,.28,.74,.98);
+  rot('spine',.05*k,.10*k,0);arm('R',[-.35,-.25,.95],[.05,.06,1],k);bat([.05,.22,1],k);rot('head',-.04*k,0,0);
+ }else if(name==='Kohli_Bat_Twirl'){
+  // One full turn of the bat beside him, clear of his face, then it stops dead, pointing at the opponent.
+  const k=hold(.0,.18,.84,1),spin=ease((u-.14)/.44)*Math.PI*2,point=ease((u-.54)/.12);
+  rot('chest',-.05*k,-.10*k,0);arm('R',[-.80+.35*point,-.30+.20*point,.50+.35*point],[-.25+.25*point,.55-.40*point,.80+.20*point],k);
+  const a=Math.PI/2+spin,ring=[-.50*Math.cos(a),Math.sin(a),.86*Math.cos(a)];bat(ring.map((x,i)=>x*(1-point)+[.05,.30,1][i]*point),k);arm('L',[.70,-.55,.10],[-.55,-.35,.60],k*.8);
+ }
+ return v;
+}
 function choreoPose(model,c,t){
+ if(c.intro)return introPose(model,c.procedural,Math.max(0,Math.min(1,t/c.duration)));
  const name=c.procedural,u=Math.max(0,Math.min(1,t/(c.duration||1))),wave=Math.sin(Math.PI*2*u),ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
  const env=Math.sin(Math.PI*u),entry=1-ease(u),ready=ease(u),contact=15/24;
  let v=c.base?pose(model,model.clips[c.base],Math.min(t,model.clips[c.base].duration),true):poseRaw(model,model.clips.Idle,0);
@@ -735,7 +783,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  }
  // screenSide: -1 or 1 leans that way on screen, whichever way the camera faces; 0 keeps the default.
  function play(name,freeze=false,timing=null,screenSide=0){if(active)active.evadeDir=screenSide?screenSide*(Math.cos(shownAz)<0?-1:1):side==='p'?-1:1;if(!active||!active.clips[name]){
-  pendingCosmetic=['Arena_Entrance','Switch_In'].includes(name)?{name,id:currentId,time:performance.now()}:null;return false;
+  pendingCosmetic=['Arena_Entrance','Switch_In'].includes(name)||window.JAYOSportMotion?.isIntro(name)?{name,id:currentId,time:performance.now()}:null;return false;
  }pendingCosmetic=null;captureCue=false;cueMix=0;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const hit=/^(Head_Clutch|Arm_Grab|Limp|Body_Recoil|Deflect_|Failed_Rally_|Glancing_Deflect|Knockdown)/.test(name);
  const fresh=name==='Capture_Control'||name==='Capture_Ready'||active.clips[name].sportSpec?.phase==='control'||active.clips[name].sportSpec?.phase==='ready';
@@ -745,11 +793,11 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<=25&&injuryRegion==='leg')?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
  // Release-frame override samples the live full-resolution renderer, not QA.
  function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
- function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const own=custom(currentId)||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;
- // Dives and raised gloves leave the normal frame, so custom fighters get a larger canvas around the
+ function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const roomy=custom(currentId)||active.hasBat&&!!active.clips[clip]?.intro,own=roomy||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;
+ // Dives, raised gloves and Kohli's raised bat leave the normal frame, so they get a larger canvas around the
  // same fighter box. His on-screen size and the box used by the game are unchanged.
- const unit=oh/2/((side==='p'?5.55:5.85)*Math.max(1,.61*oh/ow)*Math.tan(.33)),pad=custom(currentId)?{x:Math.max(0,Math.ceil(3.1*unit-ow/2)),t:Math.ceil(unit),b:Math.ceil(.45*unit)}:{x:0,t:0,b:0};
- const w=ow+2*pad.x,h=oh+pad.t+pad.b,box=[-pad.x,-pad.t,w,h].join();if(own&&box!==canvasBox){canvasBox=box;Object.assign(canvas.style,{left:-pad.x+'px',top:-pad.t+'px',right:'auto',bottom:'auto',width:w+'px',height:h+'px'});}let dpr=Math.min(devicePixelRatio||1,matchMedia('(max-width: 760px)').matches?1.5:2,(testTime===null?(custom(currentId)?1700:960):injurySample?300:180)/Math.max(w,h));let cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(pg);// Both V16 baked UV masters disable legacy procedural overlays.
+ const unit=oh/2/((side==='p'?5.55:5.85)*Math.max(1,.61*oh/ow)*Math.tan(.33)),pad=roomy?{x:Math.max(0,Math.ceil(3.1*unit-ow/2)),t:Math.ceil(unit),b:Math.ceil(.45*unit)}:{x:0,t:0,b:0};
+ const w=ow+2*pad.x,h=oh+pad.t+pad.b,box=[-pad.x,-pad.t,w,h].join();if(own&&box!==canvasBox){canvasBox=box;Object.assign(canvas.style,{left:-pad.x+'px',top:-pad.t+'px',right:'auto',bottom:'auto',width:w+'px',height:h+'px'});}let dpr=Math.min(devicePixelRatio||1,matchMedia('(max-width: 760px)').matches?1.5:2,(testTime===null?(roomy?1700:960):injurySample?300:180)/Math.max(w,h));let cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(pg);// Both V16 baked UV masters disable legacy procedural overlays.
  gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,active.keeper?0:active.hasBat?2:1);
  let c=active.clips[clip]||active.clips.Idle,dur=c.duration||1,t=Math.max(0,((pausedUntil>now?pausedUntil:now)-start)/1000);
  if(testTime===null&&clock&&clip!=='Idle'){const wall=t,keys=clock;let i=0;while(i<keys.length-2&&wall>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],f=Math.min(1,Math.max(0,(wall-a[0])/(b[0]-a[0])));t=wall>=keys[keys.length-1][0]?dur:a[1]+(b[1]-a[1])*f;}

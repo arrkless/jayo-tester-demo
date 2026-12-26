@@ -96,15 +96,10 @@
 .stage .shared-defense[data-defense-phase="return-aim"] .evade-knob{background:#caff65!important}
 .stage .shared-defense[data-defense-phase="return-aim"] #evadeStatus{color:#caff65}
 .stage .shared-defense[data-defense-phase="return-aim"] .defense-cost{visibility:hidden}
-/* Spatial response bands: red direct contact, amber inner glancing contact,
-   green forgiving outer glancing rim. The aim marker follows and then locks. */
-.tracking-rim{position:absolute;z-index:5;transform:translate(-50%,-50%);pointer-events:none;border:1.5px solid #b9fa42ae;border-radius:50%;
- background:radial-gradient(ellipse,#f75a5433 0 var(--direct-pct,29%),#f75a54a0 var(--direct-pct,29%) calc(var(--direct-pct,29%) + 2%),#ffbd4f20 calc(var(--direct-pct,29%) + 2%) var(--mid-pct,65%),#ffbd4f9e var(--mid-pct,65%) calc(var(--mid-pct,65%) + 2%),#b9fa4226 calc(var(--mid-pct,65%) + 2%) 100%);box-shadow:0 0 8px #b9fa4233}
-.tracking-aim{position:absolute;z-index:6;transform:translate(-50%,-50%);width:18px;height:18px;border:2px dashed currentColor;border-radius:50%;color:#f3f8fb;pointer-events:none;box-shadow:0 0 6px currentColor}
-.tracking-aim::after{content:"";position:absolute;inset:5px;border-radius:50%;background:currentColor}
-.tracking-aim[data-tone="red"]{color:#ff746c}.tracking-aim[data-tone="amber"]{color:#ffc56b}.tracking-aim[data-tone="green"]{color:#b9fa42}.tracking-aim[data-tone="clear"]{color:#c2dfff}
-.tracking-aim[data-locked="true"]{border-style:solid}
-.tracking-rim[hidden],.tracking-aim[hidden]{display:none}
+/* Defense rings: solid 3D objects drawn by rings3d.js. The feet ring has a layer behind the athlete and one in front. */
+.tracking-aim{position:absolute;z-index:6;pointer-events:none}
+.floor-ring{position:absolute;z-index:1;pointer-events:none}#floorFront{z-index:2}.floor-ring[hidden]{display:none}
+.tracking-aim[hidden]{display:none}
 
 /* Attack release uses the same joystick but a separate timing state from volley. */
 .stage .shared-defense[data-defense-phase="aim"] #evadeStick{border-color:#b6c5d1;background:#172230e0;box-shadow:0 2px 10px #0009}
@@ -123,20 +118,10 @@
 .stage .hud .tag .attack-streak-badge{grid-column:1/-1;grid-row:3;justify-self:start}
 .stage .enemy-hud .tag .attack-streak-badge{justify-self:end}
 
-/* An optional reach band sits outside the damage radius; ignoring it preserves a clean dodge. */
-.tracking-rim[data-reach="true"]{background:radial-gradient(ellipse,#f75a5433 0 var(--direct-pct),#f75a54a0 var(--direct-pct) calc(var(--direct-pct) + 2%),#ffbd4f20 calc(var(--direct-pct) + 2%) var(--mid-pct),#ffbd4f9e var(--mid-pct) calc(var(--mid-pct) + 2%),#b9fa4226 calc(var(--mid-pct) + 2%) calc(var(--hit-pct) - 1%),#b9fa42b0 calc(var(--hit-pct) - 1%) var(--hit-pct),#46e7bd24 var(--hit-pct) 100%);border:1.5px dashed #58efbe;box-shadow:0 0 8px #46e7bd44}
-.tracking-aim[data-tone="reach"]{color:#58efbe}
-
 /* V92 directional readability. Geometry and timing come directly from the existing
    shot state; the canvas is pointer-transparent and has no layout footprint. */
 .tracking-trajectory{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;display:block}
 .tracking-trajectory[hidden]{display:none}
-.tracking-aim{width:29px;height:29px;border-width:2px;box-shadow:0 0 0 2px #071625c4,0 0 11px currentColor}
-.tracking-aim::after{inset:9px;box-shadow:0 0 0 1px #071625,0 0 5px currentColor}
-.tracking-aim[data-locked="true"]{border-style:solid;border-width:2.5px;box-shadow:0 0 0 2px #071625e8,0 0 13px currentColor}
-.tracking-lock-state{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);font-size:9px;font-weight:900;letter-spacing:.045em;white-space:nowrap;line-height:1;padding:3px 5px;border-radius:3px;background:#091722e8;color:#a4fff1;border:1px solid #67e7df80;pointer-events:none;text-shadow:0 1px #00171a}
-.tracking-aim[data-locked="true"] .tracking-lock-state{color:#f1fff7;border-color:#c5ffe0;background:#102719f2}
-@media(max-width:760px){.tracking-aim{width:27px;height:27px}.tracking-aim::after{inset:8px}.tracking-lock-state{font-size:8px}}
 
 /* Injury penalties are match-local, shown inline to preserve arena space. */
 .hud-statline .injured-stat{color:#ffb675;font-weight:800;white-space:nowrap}.injured-stat small{font-size:.82em;color:#ff977b;margin-left:1px;font-weight:750}
@@ -144,7 +129,6 @@
 /* V96: visual accuracy and capture accessibility; geometry stays in TurnEngine. */
 .projectile:not(.has-3d-ball){transform:translate(-50%,-50%) rotate(var(--spin,0deg)) scale(var(--depth,1)) scale(var(--accuracy-scale,1))}
 .projectile.has-3d-ball,.projectile.cricket.has-3d-ball{transform:translate(-50%,-50%) scale(var(--depth,1)) scale(var(--accuracy-scale,1))}
-.stage[data-capture-slow="true"] .tracking-lock-state{color:#e2ff87;border-color:#c9ff32;background:#1a2c10}
 .stage[data-capture-slow="true"] .shared-defense[data-volley="active"][data-phase="perfect"] #evadeStick{box-shadow:0 0 0 4px #c9ff3255,0 0 24px #c9ff3288;border-color:#d6ff60;background:#223b1c}
 .stage[data-capture-slow="true"] .shared-defense[data-volley="active"][data-phase="perfect"] .evade-knob{background:#c9ff32!important}
 .stage .shared-defense[data-volley="active"][data-phase="perfect"] #evadeStatus{font-weight:950;color:#dcff7b;text-shadow:0 1px 2px #000}
@@ -202,13 +186,11 @@
 
 /* V108 presentation-only ground cue and finishing effects. Ring sits beneath
    characters; its timing/size are read from the authoritative tracking shot. */
-.floor-target-v108{position:absolute;z-index:1;pointer-events:none;transform:translate(-50%,-50%);border:2px dashed #ffbf58;border-radius:50%;background:#ff995022;box-shadow:0 0 12px #ffb75055,inset 0 0 6px #ffdc9c44;color:#ffd38b}
-.floor-target-v108[hidden]{display:none}
-.floor-target-v108[data-locked=true]{border-style:solid;color:#ffbb5e}
-.floor-target-v108[data-green=true]{color:#c7ff42;border-color:#c7ff42;background:#c7ff4229;box-shadow:0 0 14px #b9fa4288,inset 0 0 9px #b9fa4255}
-.floor-target-v108 i,.floor-target-v108 b{position:absolute;left:50%;top:50%;width:100%;height:100%;border-radius:50%;pointer-events:none}
-.floor-target-v108 i{border:1px solid currentColor;opacity:.86;transform:translate(-50%,-50%) scale(var(--floor-core,.5));background:currentColor;background:color-mix(in srgb,currentColor 11%,transparent)}
-.floor-target-v108 b{border:2px solid currentColor;opacity:.76;transform:translate(-50%,-50%) scale(var(--floor-ring,1))}
+.floor-target-v108{position:absolute;z-index:1;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%}
+.floor-target-v108[hidden],.floor-check[hidden]{display:none}
+.floor-check{position:absolute;z-index:6;pointer-events:none;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(#c4ff94,#6bea2c);border:2px solid #0f2a08;box-shadow:0 3px 0 #2b8a14,0 5px 6px #0008;animation:floor-check .16s ease-out}
+.floor-check svg{display:block;width:100%;height:100%}.floor-check path{fill:none;stroke:#0d1c07;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+@keyframes floor-check{from{scale:.4}}
 .ultimate-title-v108,.ko-burst-v108,.missed-rally-v108{position:absolute;z-index:11;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font-weight:1000;font-style:italic;color:#fff;text-shadow:2px 3px 0 #141922,-2px -1px 0 #141922;letter-spacing:.04em}
 .ultimate-title-v108{font-size:clamp(21px,5vw,42px);color:var(--ult-color,#b9fa42);animation:v108Title .7s ease-out both}
 .ko-burst-v108{font-size:clamp(34px,8vw,72px);color:#ffcd56;text-shadow:3px 3px 0 #64272a,-2px -2px 0 #111722,0 0 18px #ff5555;animation:v108KO 1.1s both}
@@ -219,6 +201,6 @@
 @keyframes v108Title{0%{opacity:0;transform:translate(-50%,-55%) scale(.68)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.02)}}
 @keyframes v108KO{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.18)}36%,75%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0}}
 @keyframes v108Recover{0%{opacity:.8;transform:translate(-50%,-50%) scale(.45)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.55)}}
-@media(prefers-reduced-motion:reduce){.arena-enter,.ultimate-title-v108,.ko-burst-v108,.missed-rally-v108,.recover-aura-v108{animation:none}.floor-target-v108 b{transform:translate(-50%,-50%)}}
+@media(prefers-reduced-motion:reduce){.arena-enter,.ultimate-title-v108,.ko-burst-v108,.missed-rally-v108,.recover-aura-v108,.floor-check{animation:none}}
 /* Return fatigue: the volley price turns orange once it has risen. */
 .shared-defense .defense-cost.tired{color:#ffb347;font-size:10px}

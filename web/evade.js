@@ -8,7 +8,17 @@ window.JAYOEvade=(()=>{
  const assisted=window.JAYOCombatAssist?.enabled!==false,deadzone=assisted?10:7,tapDuration=assisted?380:220;
  const gestureDeadzone=()=>assisted&&aiming?.returnAim?6:deadzone;
  function position(x,y){offset={x,y};fighter.style.setProperty('--evade-x',x+'px');fighter.style.setProperty('--evade-y',y+'px');}
- function input(x,y){const len=Math.hypot(x,y)||1;vector={x:x/Math.max(1,len),y:y/Math.max(1,len)};if(active&&!active.tracking&&!active.engaged&&Math.hypot(vector.x,vector.y)>.2){active.engaged=true;position(offset.x+vector.x*active.radius*.16,offset.y+vector.y*active.radius*.12);}if(aiming){const lane=aimLane(vector);if(aiming.returnAim)label.textContent=lane?"RELEASE · "+lane.toUpperCase():JAYOKeys.say('SWIPE TO RETURN','ARROW TO RETURN');else if(aiming.chargeStart!==null)attackFeedback(performance.now());else label.textContent=JAYOKeys.say('DRAG & HOLD','HOLD AN ARROW');control.dataset.aimLane=lane||"";}const travel=Math.min(19,stick.clientWidth*.27);stick.style.setProperty('--knob-x',vector.x*travel+'px');stick.style.setProperty('--knob-y',vector.y*travel+'px');}
+ // A key or a mouse can ask for full run at once; a thumb has to push the stick out first. During a shot, keys and
+ // mouse therefore build up to full run over the time a thumb takes, so phone and laptop dodge the same distance.
+ // Touch is never slowed, and letting go still stops at once.
+ const rampMs=60,keyDelayMs=55;
+ let source='touch',run={x:0,y:0},runAt=0;
+ function settleRun(now=performance.now()){
+  const dt=Math.max(0,now-runAt);runAt=Math.max(runAt,now);
+  const dx=vector.x-run.x,dy=vector.y-run.y,gap=Math.hypot(dx,dy),f=source==='touch'||!Math.hypot(vector.x,vector.y)||gap<1e-6?1:Math.min(1,dt/rampMs/gap);
+  run={x:run.x+dx*f,y:run.y+dy*f};
+ }
+ function input(x,y){const now=performance.now();settleRun(now);if(source==='key'&&(x||y)&&!Math.hypot(vector.x,vector.y))runAt=now+keyDelayMs;const len=Math.hypot(x,y)||1;vector={x:x/Math.max(1,len),y:y/Math.max(1,len)};if(active&&!active.tracking&&!active.engaged&&Math.hypot(vector.x,vector.y)>.2){active.engaged=true;position(offset.x+vector.x*active.radius*.16,offset.y+vector.y*active.radius*.12);}if(aiming){const lane=aimLane(vector);if(aiming.returnAim)label.textContent=lane?"RELEASE · "+lane.toUpperCase():JAYOKeys.say('SWIPE TO RETURN','ARROW TO RETURN');else if(aiming.chargeStart!==null)attackFeedback(performance.now());else label.textContent=JAYOKeys.say('DRAG & HOLD','HOLD AN ARROW');control.dataset.aimLane=lane||"";}const travel=Math.min(19,stick.clientWidth*.27);stick.style.setProperty('--knob-x',vector.x*travel+'px');stick.style.setProperty('--knob-y',vector.y*travel+'px');}
  function aimLane(v){if(Math.hypot(v.x,v.y)<(assisted&&aiming?.returnAim ? .16 : .24))return null;return Math.abs(v.x)>=Math.abs(v.y)?(v.x>0?'right':'left'):(v.y>0?'backward':'forward');}
  function clearCharge(){cancelAnimationFrame(attackRaf);attackRaf=0;control.dataset.attackPhase='';control.style.setProperty('--attack-progress','0%');if(aiming&&!aiming.returnAim){aiming.chargeStart=null;window.JAYOTimingHUD?.attackReady(TurnEngine.attackTimingProfile(aiming.athlete));}else window.JAYOTimingHUD?.clear('attack');}
  function attackFeedback(now){
@@ -38,7 +48,7 @@ window.JAYOEvade=(()=>{
    timer=setTimeout(()=>{if(aiming===action)endAim(fallback);},timeoutMs);
   });
  }
- function keyVector(){input(Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a')),Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w')));}
+ function keyVector(){source='key';input(Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a')),Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w')));}
  // Slightly shorter thumb travel; preserve tap/drag separation and normalized max speed.
  const pointerTravel=.30,flickWindowMs=110;
  // Record recent thumb positions only during an eligible green window. The
@@ -70,7 +80,7 @@ window.JAYOEvade=(()=>{
   if(!dragging&&Math.hypot(dx,dy)<gestureDeadzone())return false;
   dragging=true;input(dx/(r.width*pointerTravel),dy/(r.height*pointerTravel));return false;
  }
- function press(e){if((!active&&!aiming)||pointer!==null)return;e.preventDefault();pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};thumb={...origin};flickSamples=[];dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);}
+ function press(e){if((!active&&!aiming)||pointer!==null)return;e.preventDefault();source=e.pointerType==='mouse'?'mouse':'touch';pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};thumb={...origin};flickSamples=[];dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);}
  stick.addEventListener('pointerdown',press);
  // With a mouse or trackpad the drag can start anywhere on the battlefield.
  stage.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!e.target.closest('button,#practiceCoach,#result'))press(e);});
@@ -114,8 +124,8 @@ window.JAYOEvade=(()=>{
  function trackingBegin(){reset();active={tracking:true};control.dataset.defensePhase='evade';control.dataset.ready='true';stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label',assisted?'Hold and drag to move; flick on green to return':'Move in any direction to evade the tracking shot');label.textContent='MOVE · TRACKING';}
  // Space on a laptop: with a direction held it is the same as a flick, otherwise the same as a tap.
  function volleyKey(now=performance.now()){const lane=aimLane(vector);return !!(lane&&window.JAYOCounter?.captureFlick?.(now,lane))||!!window.JAYOCounter?.captureTap?.(now);}
- function trackingVector(){return {...vector};}
- function trackingStatus(locked,guide=null){label.textContent=guide|| (locked?'MOVE · DODGE':'MOVE · TRACKING');}
+ function trackingVector(){settleRun();return {...run};}
+ function trackingStatus(locked,guide=null){label.textContent=guide|| (locked?'MOVE · DODGE':'MOVE');}
  function trackingEnd(){stop('CONTACT');}
  function returnShift(movement){const bounds=stage.getBoundingClientRect(),radius=Math.min(88,bounds.width*.20,bounds.height*.23)*1.22;position((movement?.nx||0)*radius,(movement?.ny||0)*radius*.75);setTimeout(recover,240);}
  return {begin,reset,recover,aim,aimReturn,returnShift,volleyKey,trackingBegin,trackingVector,trackingStatus,trackingEnd,syncFlick};

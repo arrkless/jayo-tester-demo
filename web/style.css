@@ -870,7 +870,6 @@ main{max-width:1700px;padding:10px 16px 14px}
 #eFighter.keeper-settle,#pFighter.keeper-settle{transition:translate .9s ease-in-out .45s}
 
 /* Donnarumma's bomb punt: a hot landing zone, then a ground blast. */
-#floorTarget[data-bomb="true"]:not([data-green="true"]){color:#ff5a2a;border:3px solid #ff5a2a;background:radial-gradient(closest-side,#ff3b14b0,#ff5a2a70);box-shadow:0 0 22px #ff5a2aaa}
 /* The falling ball's shadow, growing and darkening on the landing spot. */
 #floorTarget[data-bomb="true"]::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(closest-side,#000 0 55%,transparent);opacity:var(--bomb-dark,0);transform:scale(var(--bomb-shadow,0))}
 .projectile[data-bomb="meteor"]{z-index:2}
@@ -903,3 +902,10 @@ main{max-width:1700px;padding:10px 16px 14px}
 .stage.super-slide-shake{animation:superSlideShake .32s linear both}
 @keyframes superSlideShake{0%,100%{translate:0 0}15%{translate:-6px 3px}35%{translate:5px -3px}55%{translate:-3px 2px}78%{translate:2px -1px}}
 @media(prefers-reduced-motion:reduce){.super-slide-canvas{display:none}.stage.super-slide-shake{animation:none}}
+
+/* Meteor Punt camera: panels and body-height cues step aside while it looks down from above. */
+.stage .hud{transition:opacity .16s}
+.stage[data-overhead="true"] .hud{opacity:.10}
+.stage[data-overhead="true"] #trackingAim{opacity:0}
+.stage[data-overhead="true"] .arena-bg{transform:none!important}
+.stage[data-overhead="true"] .move-banner{opacity:0!important}

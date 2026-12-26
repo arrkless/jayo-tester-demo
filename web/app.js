@@ -28,7 +28,7 @@ function groundArena(){
  window.JAYOArena3D?.layout({id:map.id,w,h,iw:layout.bgWidth,ih:layout.bgHeight,top:layout.top});
 }
 function setMap(a){map=a;$('#arenaName').textContent=a.name;$('#stage').dataset.arena=a.id;groundArena();}
-function newBattle(preview=false){window.JAYOAnimeCues?.clear($('#fx'));window.JAYOTimingHUD?.clear(null,true);clearTimeout(attackCalloutTimer);$('#attackCallout')?.classList.remove('show');clearTimeout(rallyCalloutTimer);$('#rallyCallout')?.classList.remove('show');mode=1;selected=[defaultIds[0]];rules='elimination';placementIndex=null;window.JAYOCounter?.reset();window.JAYOEvade?.reset();window.JAYOSignature?.cancel();window.JAYOSuperSlide?.cancel();turnToken++;busy=false;window.JAYOGuide?.battleReset();window.JAYOGuide?.hideTip();window.JAYORigs.reset();camera('p','idle');selected=selected.slice(0,mode);for(let id of defaultIds.concat(ROSTER.map(x=>x.id))){if(selected.length>=mode)break;if(!selected.includes(id))selected.push(id);}let enemy=(mode===1&&selected[0]===rivals[0]?[defaultIds[0]]:rivals).filter(id=>!selected.includes(id));for(let a of ROSTER.filter(a=>a.sport==='cricket')){if(enemy.length>=mode)break;if(!selected.includes(a.id)&&!enemy.includes(a.id))enemy.push(a.id);}window.JAYOMomentum?.reset(mode);probEvent=null;state={p:selected.map(id=>fighter(id,editionRatings[0],mode)),e:enemy.slice(0,mode).map(id=>fighter(id,editionRatings[1],mode)),pi:0,ei:0,rules:mode===3?rules:'rotation',round:1,turn:'p',done:false,history:[],order:[],step:0,lastSwitch:{p:-Infinity,e:-Infinity},rewardTracker:window.JAYORewards?.tracker()};$('#result').classList.add('hidden');$('#fx').replaceChildren();$('#log').replaceChildren();activeTab='Attack';log(mode===1?'1v1 endurance: 40% damage · 40-round limit. Both athletes begin with '+TurnEngine.startingMomentum(1)+'% ultimate charge.':rules==='elimination'?'3v3 Elimination: withdrawing an athlete removes them for this match. Switching consumes your action. Dodge and counter are the only defensive responses.':'3v3 Rotation: healthy athletes can return after a two-round cooldown. Switching consumes your action.');if(preview===true){state.order=['p','e'];render();window.JAYOMomentum?.initial(state,mode);}else{startRound();entrance(turnToken);}}
+function newBattle(preview=false){window.JAYOAnimeCues?.clear($('#fx'));window.JAYOTimingHUD?.clear(null,true);clearTimeout(attackCalloutTimer);$('#attackCallout')?.classList.remove('show');clearTimeout(rallyCalloutTimer);$('#rallyCallout')?.classList.remove('show');mode=1;selected=[defaultIds[0]];rules='elimination';placementIndex=null;window.JAYOCounter?.reset();window.JAYOEvade?.reset();window.JAYOSignature?.cancel();window.JAYOSuperSlide?.cancel();window.JAYOOverhead?.stop();turnToken++;busy=false;window.JAYOGuide?.battleReset();window.JAYOGuide?.hideTip();window.JAYORigs.reset();camera('p','idle');selected=selected.slice(0,mode);for(let id of defaultIds.concat(ROSTER.map(x=>x.id))){if(selected.length>=mode)break;if(!selected.includes(id))selected.push(id);}let enemy=(mode===1&&selected[0]===rivals[0]?[defaultIds[0]]:rivals).filter(id=>!selected.includes(id));for(let a of ROSTER.filter(a=>a.sport==='cricket')){if(enemy.length>=mode)break;if(!selected.includes(a.id)&&!enemy.includes(a.id))enemy.push(a.id);}window.JAYOMomentum?.reset(mode);probEvent=null;state={p:selected.map(id=>fighter(id,editionRatings[0],mode)),e:enemy.slice(0,mode).map(id=>fighter(id,editionRatings[1],mode)),pi:0,ei:0,rules:mode===3?rules:'rotation',round:1,turn:'p',done:false,history:[],order:[],step:0,lastSwitch:{p:-Infinity,e:-Infinity},rewardTracker:window.JAYORewards?.tracker()};$('#result').classList.add('hidden');$('#fx').replaceChildren();$('#log').replaceChildren();activeTab='Attack';log(mode===1?'1v1 endurance: 40% damage · 40-round limit. Both athletes begin with '+TurnEngine.startingMomentum(1)+'% ultimate charge.':rules==='elimination'?'3v3 Elimination: withdrawing an athlete removes them for this match. Switching consumes your action. Dodge and counter are the only defensive responses.':'3v3 Rotation: healthy athletes can return after a two-round cooldown. Switching consumes your action.');if(preview===true){state.order=['p','e'];render();window.JAYOMomentum?.initial(state,mode);}else{startRound();entrance(turnToken);}}
 function log(s){let l=document.createElement('p');l.textContent=s;$('#log').prepend(l);}
 function pips(n){return Array.from({length:8},(_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('')}
 function injuryStat(f,key){const v=Math.round(f.athlete[key]),p=Math.round(TurnEngine.injuryPenalties(f)[key]||0);return p>0?'<span class="injured-stat" title="'+(key==='agility'?'Leg injury: ':'Arm injury: ')+'−'+p+' points">'+v+'<small>↓'+p+'</small></span>':String(v);}
@@ -364,7 +364,7 @@ function deflectSoccerBall(side,contact,profile){
 function attackRegion(m){return trajectory(m)==='HIGH ARC'?'head':trajectory(m)==='LOW SKIM'?'leg':m.tag==='power'?'arm':pick(['head','arm','leg']);}
 function react(side,region,damage,guarded,hit,contactPoint=null,guardAlreadyPlaying=false,clipOverride=null,localImpact=false){const target=contactPoint||pos(side,region), f=$(side==='p'?'#pFighter':'#eFighter');if(guarded){if(!guardAlreadyPlaying)window.JAYORigs.play(side,guardClip((side==='p'?p():e()).athlete));let s=fxElement('shield',target.x,target.y);setTimeout(()=>s.remove(),600);}else if(hit){let s=fxElement('impact',target.x,target.y);setTimeout(()=>s.remove(),600);const clip=clipOverride||reactionClip(region,damage);window.JAYORigs.play(side,clip,false,reduced()?null:reactionTiming(region));pulse(f,'hit-'+region,900);if(!reduced()&&!localImpact)pulse($('#stage'),'shake',350);}let text=hit?(damage>0?'-'+formatDamage(damage):'BLOCK'):'MISS';let n=fxElement('float-damage'+(guarded?' blocked':''),target.x,target.y-30,text);setTimeout(()=>n.remove(),1000);}
 function showInjury(side,region,damage,point,playReaction=true){if(!(damage>0))return;const f=$(side==='p'?'#pFighter':'#eFighter');const labels={leg:'LEG HIT · AGI ↓',arm:'ARM HIT · VOL ↓',head:'HEAD HIT',body:'BODY HIT'};const n=effect('injury-callout', {x:point.x,y:point.y-52},1250,labels[region]||labels.body);n.dataset.region=region;f.dataset.lastImpact=region;pulse(f,'injury-visible',1000);if(playReaction){window.JAYORigs.play(side,reactionClip(region,damage),false,reduced()?null:reactionTiming(region));pulse(f,'hit-'+region,900);}}
-function banner(s){let b=$('#moveBanner');b.textContent=s;pulse(b,'show',1400);}
+function banner(s){for(const b of $$('#moveBanner,#headBanner')){b.textContent=s;pulse(b,'show',1400);}} // phones show it above the arena, wide screens inside it
 let rallyCalloutTimer=null;
 function showRally(count){
  const el=$('#rallyCallout');if(!el||count<1)return;
@@ -409,18 +409,14 @@ function animeRelease(side,point,profile,target,depth=0){
  const angle=Math.atan2(target.y-point.y,target.x-point.x)*180/Math.PI;
  const v=effect('anime-release-slash',point,420);v.style.setProperty('--dash-angle',angle+'deg');v.style.setProperty('--dash-color',profile.color);v.style.setProperty('--anime-force',String(Math.min(1.6,profile.power||1)));
 }
-function trackingCue(shot,base,radius,enabled,locked=false){
- const rim=$('#trackingRim'),aim=$('#trackingAim');if(!rim||!aim)return;
- rim.hidden=aim.hidden=!enabled||!shot;
- if(rim.hidden){window.JAYOTrajectory?.clear($('#trackingTrajectory'));return;}
- const profile=shot.profile,geometry=TurnEngine.trackingGeometry(profile,Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y));
- const reach=profile.interceptRadius??profile.outerRadius,core=100*profile.directRadius/reach,hit=100*profile.outerRadius/reach;
- rim.style.left=(base.x+shot.x*radius)+'px';rim.style.top=(base.y+shot.y*radius*.75)+'px';
- rim.style.width=(2*reach*radius)+'px';rim.style.height=(1.5*reach*radius)+'px';
- rim.style.setProperty('--direct-pct',core+'%');rim.style.setProperty('--mid-pct',((hit+core)/2)+'%');rim.style.setProperty('--hit-pct',hit+'%');rim.dataset.reach=String(reach>profile.outerRadius);
- aim.style.left=(base.x+shot.aimX*radius)+'px';aim.style.top=(base.y+shot.aimY*radius*.75)+'px';
- aim.dataset.tone=geometry.tone;aim.dataset.locked=String(locked);
- const status=$('#trackingLockState');if(status)status.textContent=locked?'LOCKED':'TRACKING';
+// The hoop on the body, for volleying: it sits exactly where the ball will arrive, closes in as the ball comes and flashes green when it is time.
+function trackingCue(shot,base,radius,enabled,{progress=0,green=false,ready=false,clear=false,from=null}={}){
+ const aim=$('#trackingAim');if(!aim)return;
+ aim.hidden=!enabled||!shot||clear&&!green;
+ if(!enabled||!shot){window.JAYOTrajectory?.clear($('#trackingTrajectory'));return;}
+ aim.dataset.green=String(green);aim.dataset.ready=String(ready);if(aim.hidden)return;
+ const still=reduced(),close=still?1:clamp(progress,0,1),end=clamp($('#stage').clientHeight*.046,15,24),x=base.x+shot.aimX*radius,y=base.y+shot.aimY*radius*.75;
+ window.JAYORings.hoop(aim,{x,y,r:end*(1+1.4*(1-close)),dir:from?{x:from.x-x,y:from.y-y}:{x:1,y:-.3},close,ready,green,still});
 }
 // Goalkeeper saves. The engine has already decided the result; this only picks and times the dive.
 const SAVE_CONTACT=.50;let keeperBusyUntil=0;
@@ -499,6 +495,13 @@ function bombLanding(x,y,r,mega=false){
  if(!reduced())pulse($('#stage'),'shake',mega?700:350);
 }
 function trackingClear(){$('#stage').dataset.captureSlow='false';window.JAYOFloorTarget?.clear($('#floorTarget'));window.JAYORigs.cue?.('p',false);window.JAYORigs.cue?.('e',false);trackingCue(null,null,0,false);window.JAYOCounter.reset();window.JAYOEvade.reset();trackingOffset('p',0,0);trackingOffset('e',0,0);}
+// The camera swings overhead before the engine's clock starts, so it only adds warning. It is back before the landing mark locks.
+async function meteorCamera(side,receiver,token){
+ const stage=$('#stage'),at=s=>{const r=$((s==='p'?'#pFighter':'#eFighter')+' .floor-shadow').getBoundingClientRect(),b=stage.getBoundingClientRect();return {x:r.left-b.left+r.width/2,y:r.top-b.top+r.height/2};};
+ if(!window.JAYOOverhead?.begin({base:pos(receiver,'body'),floorY:at(receiver).y,receiver:at(receiver),sender:at(side)}))return;
+ const title=effect('ultimate-title-v108',{x:stage.clientWidth/2,y:stage.clientHeight*.27},window.JAYOOverhead.UP+350,'METEOR PUNT');title.style.setProperty('--ult-color','#ff9a2e');
+ await wait(window.JAYOOverhead.UP);if(token!==turnToken)window.JAYOOverhead.stop();
+}
 // He coils and the blade glints before the engine's clock starts, so the slide is announced and never costs reaction time.
 async function superSlideCoil(side,token,windupMs){
  const S=window.JAYOSuperSlide,fx=S.begin($('#stage'),side);if(!fx)return;
@@ -508,16 +511,17 @@ async function superSlideCoil(side,token,windupMs){
  await wait(S.COIL);if(token!==turnToken)fx.cancel();
 }
 function animateTrackingContact(shot,sender,receiver,token,policy){
- const tp=shot.profile,a=(sender==='p'?p():e()).athlete,base=pos(receiver,'body');let from=pos(sender,'body');
+ const tp=shot.profile,a=(sender==='p'?p():e()).athlete,above=!tp.depth&&window.JAYOOverhead?.ground?.()||null,base=above?.base||pos(receiver,'body');let from=pos(sender,'body');
  const cp={...combatProfile(shot.move,a),flight:tp.flightMs,release:tp.windupMs||40,projectiles:1};
  const hostRect=$(receiver==='p'?'#pFighter':'#eFighter').getBoundingClientRect(),stageRect=$('#stage').getBoundingClientRect();
  const shadowRect=$(receiver==='p'?'#pFighter .floor-shadow':'#eFighter .floor-shadow')?.getBoundingClientRect();
- const floorY=shadowRect?shadowRect.top-stageRect.top+shadowRect.height*.5:hostRect.bottom-stageRect.top-hostRect.height*.06;
+ const floorY=above?above.floorY:shadowRect?shadowRect.top-stageRect.top+shadowRect.height*.5:hostRect.bottom-stageRect.top-hostRect.height*.06;
  const keeper=TurnEngine.isKeeper(shot.receiver.athlete)||isDefender(shot.receiver.athlete),saves=c=>c.caught||c.deflected||isDefender(shot.receiver.athlete)&&(c.returned||c.attempted);let save=null;$(receiver==='p'?'#pFighter':'#eFighter').classList.remove('keeper-settle');
  const manual=receiver==='p',radius=trackingRadius(),path=trajectory(shot.move);
  if(manual) {const cost=$('.defense-cost'),price=TurnEngine.trackingVolleyCost(shot);cost.textContent='MOVE 1 · VOLLEY '+price+' ⚡';cost.classList.toggle('tired',price>1);}
  const bomb=!!shot.move.bomb&&!tp.depth;
- let ball=null,start=performance.now(),step=0,lateStep=0,contactShown=false,timingStarted=false,volleyOffered=false,lastTrail=-1,aiTiming=null,dodged=false,burst=null;
+ for(const v of ['--bomb-shadow','--bomb-dark'])$('#floorTarget')?.style.setProperty(v,'0');
+ let nearDown=false,nearLens=false,ball=null,start=performance.now(),step=0,lateStep=0,contactShown=false,timingStarted=false,volleyOffered=false,lastTrail=-1,aiTiming=null,dodged=false,burst=null;
  // Six Smash and King’s Six arrive as six balls; a volley sends back only the ones that were still coming.
  const six=TurnEngine.sixVolley(shot.move),ballCount=window.JAYOBurst?(six?6:shot.move.balls||1):1;
  const stillComing=()=>{const gap=Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y);return six?(shot.t>=tp.lockMs?TurnEngine.burstHits(tp,gap):6):gap>=tp.outerRadius&&shot.t>=tp.lockMs?0:ballCount;};
@@ -531,7 +535,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  const volley=tp.windupMs?null:volleyFrom[sender];if(!volley)volleyFrom[sender]=null;volleyFrom[receiver]=null;
  if(tp.windupMs&&!slash&&!reduced())bodyCharge(sender,shot.move,a,tp.windupMs);
  if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,slash?window.JAYOSuperSlide.timing(tp.windupMs):!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.attackTiming(tp.windupMs):[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);if(!slash)charge(sender,shot.move,a,cp);if(TurnEngine.isKeeper(a))carryBall(sender,shot.move,a,tp.windupMs);
-  if(signature){signature.charge(()=>launchOrigin(sender,shot.move,a),()=>pos(sender,'body'),tp.windupMs);if(!slash){const title=effect('ultimate-title-v108',{x:stageEl.clientWidth/2,y:stageEl.clientHeight*.27},tp.windupMs+250,shot.move.name.toUpperCase());title.style.setProperty('--ult-color',cp.color);}}
+  if(signature){signature.charge(()=>launchOrigin(sender,shot.move,a),()=>pos(sender,'body'),tp.windupMs);if(!slash&&!above){const title=effect('ultimate-title-v108',{x:stageEl.clientWidth/2,y:stageEl.clientHeight*.27},tp.windupMs+250,shot.move.name.toUpperCase());title.style.setProperty('--ult-color',cp.color);}}
  }else if(tp.depth){window.JAYORigs.play(sender,volley?.clip||rallyClip(a,'return'),false,!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.returnTiming():[[0,CONTACT],[.20,.98],[.48,CLIP_END]]);}
  return new Promise(resolve=>{
   function finish(cancelled=false){stageEl.dataset.captureSlow='false';window.JAYOFloorTarget?.clear($('#floorTarget'));window.JAYORigs.cue?.(receiver,false);trackingCue(null,null,0,false);if(burst&&cancelled)burst.cancel();if(ball&&!burst){window.JAYOBall?.detach(ball);ball.remove();}if(cancelled){signature?.cancel();trackingClear();resolve(null);return;}
@@ -546,7 +550,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    if(save){if(save.anchor)hitPoint=save.point=save.point||hitPoint;$(receiver==='p'?'#pFighter':'#eFighter').classList.add('keeper-settle');}
    // Exactly one bounded cosmetic outcome based on the resolved contact.
    window.JAYOAnimeCues?.contact($('#fx'),contact.zone==='miss'&&contact.moved?pos(receiver,'body'):hitPoint,from,contact,cp,reduced());
-   if(bomb&&!dodged&&!contact.returned&&!contact.caught)bombLanding(base.x+shot.aimX*radius,floorY+shot.aimY*radius*.43,radius*tp.outerRadius,shot.move.ultimate);
+   if(bomb&&!dodged&&!contact.returned&&!contact.caught)bombLanding(base.x+shot.aimX*radius,floorY+shot.aimY*radius*window.JAYOFloorTarget.FLOOR,radius*tp.outerRadius,shot.move.ultimate);
    if(signature){if(contact.returned||contact.caught||contact.zone==='miss')signature.fade(hitPoint,contact.zone==='miss');else signature.impact(hitPoint,!!contact.deflected,1);}
    if(contact.returned){banner(save?save.label:said?.banner||'PERFECT VOLLEY');if(save)volleyFrom[receiver]=save;effect('float-damage evade-text',hitPoint,750,said?.label||'VOLLEY');if(!save)playCosmetic(receiver,rallyClip(shot.receiver.athlete,'control'),true,[[0,0],[.08,.46]]);}
    else if(contact.caught){banner(save?save.label:'PERFECT CATCH');effect('float-damage evade-text',{x:hitPoint.x,y:hitPoint.y-46},900,'CAUGHT');if(save){holdSavedBall(receiver,save,cp.color,a.sport);}else playCosmetic(receiver,'Capture_Control');}
@@ -590,6 +594,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    }
    trackingOffset(receiver,shot.x,shot.y,base);
    if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(shot.t>=tp.lockMs,assisted&&shot.t>=tp.lockMs?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine).message:null);
+   if(above&&!nearDown){nearDown=true;const kick=start+tp.windupMs;window.JAYOOverhead.down(kick+tp.flightMs*(window.JAYOOverhead.PEAK+.012),Math.max(120,start+tp.lockMs-40-kick-tp.flightMs*(window.JAYOOverhead.PEAK+.012)));}
    if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');window.JAYORigs.contact?.(sender);from=launchOrigin(sender,shot.move,a,true);if(slash)slash.strike(from,base);else animeRelease(sender,from,cp,base,tp.depth||0);if(bomb)banner((shot.move.ultimate?shot.move.name.toUpperCase():'BOMB PUNT')+(manual?' · RUN!':''));ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;ball.style.setProperty('--accuracy-scale',window.JAYOCombatAssist.ballScale(shot.move.acc));
     if(ballCount>1){
      ball.classList.add('burst-ball');
@@ -604,13 +609,16 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    }else if(ball){
     const t=clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),aim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
     if(save?.point){const k=clamp((t-save.t0)/(1-save.t0),0,1),f=k*k*(3-2*k);aim.x+=(save.point.x-aim.x)*f;aim.y+=(save.point.y-aim.y)*f;}
-    const {x,y}=window.JAYOTrajectory.point(from,aim,t,path,$('#stage').clientHeight);
+    let {x,y}=window.JAYOTrajectory.point(from,aim,t,path,$('#stage').clientHeight);
     ball.style.left=x+'px';ball.style.top=y+'px';ball.style.setProperty('--spin',(t*1080)+'deg');
     let size=0;
     if(bomb){
      // Real size next to the fighters at both ends, huge at the top of its flight. The ultimate is about twice as big up there.
      const own=Math.max(18,$(receiver==='p'?'#pFighter':'#eFighter').clientHeight*.105),most=shot.move.ultimate?Math.min(stageEl.clientHeight*.76,stageEl.clientWidth*.52):Math.min(stageEl.clientHeight*.42,stageEl.clientWidth*.28),k=reduced()?0:window.JAYOTrajectory.swell(t);
-     size=own+(most-own)*k;ball.style.width=ball.style.height=size+'px';ball.style.setProperty('--accuracy-scale',1);ball.dataset.bomb=shot.move.ultimate?'meteor':'true';
+     size=own+(most-own)*k;
+     if(above){const q=window.JAYOOverhead.flight({fromFloor:above.sender,toFloor:{x:aim.x,y:floorY+shot.aimY*radius*.43},to:aim,own,big:Math.min(stageEl.clientHeight*1.04,stageEl.clientWidth*.86),t});x=q.x;y=q.y;size=q.size;ball.style.left=x+'px';ball.style.top=y+'px';ball.style.opacity=q.hidden?'0':'1';
+      if(t>=window.JAYOOverhead.PEAK*.86&&!nearLens){nearLens=true;pulse(stageEl,'shake',300);}}
+     ball.style.width=ball.style.height=size+'px';ball.style.setProperty('--accuracy-scale',1);ball.dataset.bomb=shot.move.ultimate?'meteor':'true';
      $('#floorTarget').style.setProperty('--bomb-shadow',(.14+.7*t*t).toFixed(3));$('#floorTarget').style.setProperty('--bomb-dark',(.35+.55*t).toFixed(3));
     }
     window.JAYOBall?.draw(ball,path,t,sender,shot.move.ultimate?1:Math.min(1,(tp.depth||0)*.28),bomb?(shot.move.ultimate?512:384):128);signature?.flight([{x,y,r:size/2}],t);
@@ -631,17 +639,20 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
     // Late movement stops at center in the engine, but the same stick must accept timing taps through the response window.
    }
    if(manual&&timingStarted&&!shot.committed)window.JAYOCounter.setOpportunity(shot.contact?.canVolley,shot.contact?.cleanWindowMs);
-   const locked=shot.t>=tp.lockMs;
-   trackingCue(shot,base,radius,true,locked);
-   $('#floorTarget').dataset.bomb=String(bomb);
-   window.JAYOFloorTarget?.draw($('#floorTarget'),{baseX:base.x,floorY,radius,aimX:shot.aimX,aimY:shot.aimY,outerRadius:tp.outerRadius,directRadius:tp.directRadius,elapsed,windupMs:tp.windupMs,centerMs:tp.centerMs,locked,cleanWindowMs:shot.contact?.cleanWindowMs??tp.volleyWindowMs,canVolley:!!shot.contact?.canVolley,committed:shot.committed,reduced:reduced()});
+   const locked=shot.t>=tp.lockMs,seen=shot.contact||TurnEngine.trackingGeometry(tp,Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y));
    const guide=manual&&assisted&&locked&&!shot.committed?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine):null;
-    if(guide){const cue=$('#trackingLockState');if(cue)cue.textContent=window.JAYOCounter.canFlick(realNow)?'FLICK NOW · RETURN':guide.message;}
+   const canVolley=!!shot.contact?.canVolley,green=canVolley&&!shot.committed&&locked&&Math.abs(elapsed-tp.centerMs)<=Math.max(0,shot.contact?.cleanWindowMs??tp.volleyWindowMs)/2;
+   trackingCue(shot,base,radius,true,{progress:(elapsed-tp.windupMs)/Math.max(1,tp.centerMs-tp.windupMs),green,ready:guide?guide.eligible:canVolley,clear:locked&&seen.zone==='miss'&&!seen.intercept,from:from||pos(sender,'body')});
+   // The feet ring is for the player's own dodge; on an opponent it would only say how our shot is doing.
+   if(manual){
+    $('#floorTarget').dataset.bomb=String(bomb);
+    window.JAYOFloorTarget?.draw($('#floorTarget'),{baseX:base.x,floorY,radius,aimX:shot.aimX,aimY:shot.aimY,shotY:shot.y,outerRadius:tp.outerRadius,locked,zone:seen.zone,sixLeft:six&&ballCount===6?stillComing():null,lift:above?window.JAYOOverhead.lift():0,area:bomb?.17:0});
+   }
    const stage=$('#stage'),projectedAim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
-   window.JAYOTrajectory.draw($('#trackingTrajectory'),{from,to:projectedAim,progress:clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),path,width:stage.clientWidth,height:stage.clientHeight,locked,manual,dpr:window.devicePixelRatio});
+   if(above)window.JAYOTrajectory.clear($('#trackingTrajectory'));else window.JAYOTrajectory.draw($('#trackingTrajectory'),{from,to:projectedAim,progress:clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),path,width:stage.clientWidth,height:stage.clientHeight,locked,manual,dpr:window.devicePixelRatio});
    // Clear of the ball with no volley left to try: step aside as it arrives, not after it has stopped.
    if(!dodged&&ball&&elapsed>=tp.centerMs&&!shot.committed&&shot.contact?.zone==='miss'&&shot.contact.movementCost>0&&!shot.contact.canVolley){
-    dodged=true;if(!burst)ball.style.visibility='hidden';slash?.fade({x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75},true);if(bomb)bombLanding(base.x+shot.aimX*radius,floorY+shot.aimY*radius*.43,radius*tp.outerRadius,shot.move.ultimate);dodgePast(receiver,shot,burst?null:from,{x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75},path,cp,a.sport);
+    dodged=true;if(!burst)ball.style.visibility='hidden';slash?.fade({x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75},true);if(bomb)bombLanding(base.x+shot.aimX*radius,floorY+shot.aimY*radius*window.JAYOFloorTarget.FLOOR,radius*tp.outerRadius,shot.move.ultimate);dodgePast(receiver,shot,burst?null:from,{x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75},path,cp,a.sport);
    }
    if(timingStarted)window.JAYOCounter.update(now);
    else if(manual)window.JAYOTimingHUD?.incoming(start,tp,now,shot.receiver.energy>0,contactShown,guide);
@@ -656,6 +667,7 @@ async function animateTrackingExchange(side,move,actor,target,token,placement,re
   // Both athletes return to their neutral spacing after each contact, but HP and energy persist.
   trackingClear();
   const shot=TurnEngine.trackingExchangeShot(e,actor,target,Math.random,nextPlacement||TurnEngine.attackPlacement());nextPlacement=null;
+  if(!e.depth&&!reduced()&&shot.move.bomb&&shot.move.ultimate){await meteorCamera(sender,receiver,token);if(token!==turnToken){trackingClear();return null;}}
   if(!e.depth&&!reduced()&&window.JAYOSuperSlide?.is(shot.move)){await superSlideCoil(sender,token,shot.profile.windupMs);if(token!==turnToken){trackingClear();return null;}}
   const policy=receiver==='e'?TurnEngine.trackingPolicy(shot,Math.random):null;
   if(e.depth)banner('RALLY · RETURN '+e.depth);
@@ -676,6 +688,9 @@ async function animateTrackingExchange(side,move,actor,target,token,placement,re
  }
  trackingClear();return TurnEngine.trackingExchangeResult(e);
 }
+// Pauses between turns, in ms. They set how long a battle lasts without touching the rules: nothing here shortens a
+// windup, a flight or any time a player has to react. An even battle is about 28 rounds, so 100 ms a turn is about 5 s.
+const PACE={afterTurn:600,beforeRival:150,rivalOpens:300,rivalAgain:500}; // rivalAgain leaves time to read OPPONENT AGAIN
 async function takeTurn(side,move,token,placement=null,releaseError=null){
  const actor=side==='p'?p():e(),target=side==='p'?e():p(),other=side==='p'?'e':'p';
  if(!actor||!target||!move||actor.hp<=0||target.hp<=0||!TurnEngine.canUse(actor,move))return false;
@@ -702,7 +717,7 @@ async function takeTurn(side,move,token,placement=null,releaseError=null){
  }
 
  render();
- await wait(Math.max(1050,Math.min(1700,keeperBusyUntil-performance.now())));if(token!==turnToken)return false;camera(side,'idle');
+ await wait(Math.max(PACE.afterTurn,Math.min(1700,keeperBusyUntil-performance.now())));if(token!==turnToken)return false;camera(side,'idle');
  if(target.hp<=0||actor.hp<=0){
    const fallen=target.hp<=0?other:side;
    window.JAYORigs.play(fallen,'Knockdown',true);effect('ko-burst-v108',pos(fallen,'body'),1100,'K.O.!');
@@ -720,7 +735,10 @@ async function takeTurn(side,move,token,placement=null,releaseError=null){
 function startRound(){
  if(state.done)return;
  state.order=TurnEngine.initiative(p().athlete,e().athlete)===0?['p','e']:['e','p'];state.step=0;state.turn=state.order[0];busy=state.turn==='e';render();window.JAYOMomentum?.initial(state,mode);
- if(busy){const token=turnToken;setTimeout(()=>{if(token===turnToken&&!state.done&&state.turn==='e')cpuAction(token);},500);}
+ // The draw can give one side the last action of a round and the first of the next. Say so, or the turn before looks free.
+ const again=state.round>1&&state.lastActor===state.turn;
+ if(again)banner('ROUND '+state.round+' · '+(state.turn==='p'?'YOUR TURN AGAIN':'OPPONENT AGAIN'));
+ if(busy){const token=turnToken;setTimeout(()=>{if(token===turnToken&&!state.done&&state.turn==='e')cpuAction(token);},again?PACE.rivalAgain:PACE.rivalOpens);}
 }
 function endRound(){
  if(state.done)return;
@@ -739,10 +757,10 @@ async function switchAction(side,to,token){
 async function advance(cont,token){
  if(token!==turnToken||state.done)return;
  if(probEvent){window.JAYOMomentum?.record(state,mode,probEvent.label,probEvent.mark,cont);probEvent=null;}
- state.step++;
+ state.step++;state.lastActor=state.turn;
  if(!cont||state.step>=2){endRound();return;}
  state.turn=state.order[state.step];busy=state.turn==='e';render();
- if(busy){await wait(250);if(token===turnToken&&!state.done)await cpuAction(token);}
+ if(busy){await wait(PACE.beforeRival);if(token===turnToken&&!state.done)await cpuAction(token);}
 }
 async function cpuAction(token){
  if(token!==turnToken||state.done||state.turn!=='e')return;

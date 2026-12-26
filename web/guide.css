@@ -80,4 +80,4 @@
 .arena-shell[data-practice] .recover-move{opacity:.4;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.arena-shell[data-practice=attack] #moves .move:not(:disabled):not(.recover-move):not(.aim-selected){animation:none;box-shadow:0 0 0 3px #ffda75}}
 /* The dodge lesson says "Run!", so the battle's own "move to rim" cues stay out of its way. */
-.arena-shell[data-practice=dodge] .tracking-lock-state,.arena-shell[data-practice=dodge] #evadeStatus{visibility:hidden}
+.arena-shell[data-practice=dodge] #evadeStatus{visibility:hidden}

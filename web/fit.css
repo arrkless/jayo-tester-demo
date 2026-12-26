@@ -71,10 +71,18 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
   .arena-shell .stage,.arena-shell.four-attacks .stage{height:clamp(270px,calc(100svh - 294px),900px);min-height:270px}
 }
 
-/* Phones: messages get their own strip under the health panels, clear of both fighters. */
+/* Messages stay clear of the health panels and the ball: upright phones show them above the arena, sideways phones between the panels. */
+.head-banner{display:none}
+@media (min-width:761px) and (min-height:501px){.stage[data-team-size="1"] .move-banner{left:62%}}
 @media (max-width:760px),(max-height:500px) {
-  .stage .move-banner{top:var(--mobile-hud-clearance,120px);max-width:96%;padding:.12em .6em;font-size:15px;line-height:20px;letter-spacing:0;white-space:nowrap;text-shadow:none}
+  .stage .move-banner{top:4px;max-width:40%;padding:.12em .6em;font-size:15px;line-height:20px;letter-spacing:0;white-space:nowrap;text-shadow:none}
 }
+@media (max-width:760px) and (orientation:portrait) {
+  .stage .move-banner{display:none}
+  .arena-header{position:relative}
+  .head-banner{display:flex;align-items:center;justify-content:center;position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;border-radius:8px;border-left:4px solid var(--lime);background:#0b1420;color:#fff;font-size:18px;font-weight:1000;font-style:italic;letter-spacing:0;white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){.head-banner.show{animation:none;opacity:1}}
 
 @media (max-width:760px) and (orientation:portrait) {
   .arena-header{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;min-height:34px}
@@ -119,3 +127,6 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
   .stage .hud .hud-portrait,.stage .hud .hud-statline,.stage .hud .hud-role,.stage .signature-passive{display:none}
   .stage .hud,.stage .enemy-hud{width:42%;padding:5px 8px}
 }
+.head-banner.show{animation:head-banner 1.4s ease-out both}
+@keyframes head-banner{0%{opacity:0}8%,78%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.head-banner.show{animation:none;opacity:1}}

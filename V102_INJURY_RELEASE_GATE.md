@@ -1,0 +1,9 @@
+# V102 — permanent injury animation and mechanics release gate
+
+Every Pages deployment must assemble the actual payload + overlay and pass `node tests/injury-regression.cjs site` before uploading the website artifact. A regression fails the build and keeps the prior successful production deployment. For local developer clones, run `bash scripts/check-release.sh` before pushing, or enable the included pre-push hook via `git config core.hooksPath .githooks`. GitHub/API pushes bypass local hooks, but never bypass the Pages build gate.
+
+The gate loads the real Haaland/Kohli GLB and JCM files (both sides, all modes), executes the production terminal-contact handler against actual TurnEngine contacts, verifies the exact named clip and nontrivial bone transforms submitted to WebGL, checks injury HUD state and persistent idle after an attack, critical leg hop and knockdown, and checks that misses/catches/returns do not cause injury. The GL adapter captures draw calls and pose matrices rather than comparing real GPU pixels. Users of other fighters still see the 2D fallback; CSS and persistent data selectors are checked.
+
+Permanent match-local rules: leg injury reduces agility and actual dodge movement; arm injury reduces volley and the clean return timing window where not capped. Current 0.30 points per HP and 12-point cap, cumulative penalties preserved across subsequent hits, fresh fighters reset. Zero-damage contacts cannot cause an injury reaction.
+
+V102 also removes duplicate region-reaction playback on direct/glancing arm/leg hits and makes damaging deflections play the correct injury reaction for every valid impact region. Injury visuals now use one reusable health-to-rig sync function. No combat engine, rating, rally calibration, joystick, arena or energy parameter changes.

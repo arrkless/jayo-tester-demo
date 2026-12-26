@@ -18,24 +18,12 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Reassemble and verify V85 client build
-        run: |
-          test "$(find payload -maxdepth 1 -type f -name 'v85.zip.part*' | wc -l)" -eq 27
-          cat payload/v85.zip.part* > JAYO_V85_Tester_Demo.zip
-          echo "6c62afbbf5a1c5a8ec007b358f582cc82f6f18132545c3eba8d387fc6875abff  JAYO_V85_Tester_Demo.zip" | sha256sum --check
-          mkdir -p site
-          unzip -q JAYO_V85_Tester_Demo.zip -d site
-          test -f site/index.html
-          test -f site/app.js
-          test -f site/turn.js
-          # Verify and apply the current live client overlay.
-          sha256sum --check overlay/SHA256SUMS
-          cp overlay/index.html overlay/*.css overlay/*.js site/
-          mkdir -p site/assets/arenas
-          cp overlay/assets/arenas/sunstone.glb site/assets/arenas/sunstone.glb
-          grep -q 'timing-ui.js?v=v87-timing-strip' site/index.html
-          grep -q 'mobile-compact.css?v=v86-combat-first' site/index.html
-          touch site/.nojekyll
+      - name: Set up Node.js for injury regression gate
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble and test injury animations and mechanics (required)
+        run: bash scripts/check-release.sh site
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:

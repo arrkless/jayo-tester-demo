@@ -37,7 +37,7 @@ window.JAYOMomentum=(()=>{
   const latestMark=points.filter(p=>p.mark&&p.mark!=='Start').at(-1);put($('#probEvent'),latestMark?'Latest turning point: '+latestMark.label:'Estimates use the battle rules and simulated strategies.');
   chart();
  }
- function initWorker(){try{worker=new Worker('momentum-worker.js?v=tracker-1');}catch(err){worker=null;return;}worker.onmessage=e=>{
+ function initWorker(){try{worker=new Worker('momentum-worker.js?v=even-1');}catch(err){worker=null;return;}worker.onmessage=e=>{
   const q=e.data;if(q.type==='estimate'){const p=points.find(p=>p.id===q.id);if(!p)return;if(p.mark==='Start')openingValue=q.percent;p.value=Math.max(1,Math.min(99,q.percent));p.trials=q.trials;
    const prev=points.slice(0,points.indexOf(p)).filter(x=>x.value!==null).at(-1);if(!p.mark&&prev&&Math.abs(p.value-prev.value)>=15)p.mark='Swing';render();
   }else if(q.type==='review'&&q.id===reviewID){

@@ -307,11 +307,11 @@ const TurnEngine=(()=>{
  // Donnarumma's Power Punt is a bomb: it hangs, locks its landing spot early, then drops on a wide blast
  // zone. It takes a full, well-timed run to clear and the volley window is much tighter.
  // His ultimate is the same punt, only more so: longer in the air, a wider blast and the ultimate's damage.
- const bombTuning={athlete:'men-soccer-gianluigi-donnarumma',move:'Power Punt',flightMs:1650,lockFraction:.42,directRadius:.20,outerRadius:.70,cleanScale:.55,damageScale:1,ultimate:{flightMs:2150,lockFraction:.40,directRadius:.24,outerRadius:.78,cleanScale:.80}};
+ const bombTuning={athlete:'men-soccer-gianluigi-donnarumma',move:'Power Punt',flightMs:1650,lockFraction:.42,directRadius:.20,outerRadius:.70,cleanScale:.55,damageScale:1.03,ultimate:{flightMs:2150,lockFraction:.40,directRadius:.24,outerRadius:.78,cleanScale:.80}};
  const bombOf=move=>move.ultimate?bombTuning.ultimate:bombTuning;
  // Defenders slide. On low and straight shots a slide reaches further, gives a wider green window and
  // hooks the ball straight back like any volley. It cannot reach a high ball, and a mistimed slide
- // leaves him on the ground, so the hit does more damage. High balls hang, so he gets away from them faster instead.
+ // leaves him on the ground, so the hit does more damage. High balls hang, so he gets away from them faster instead, except bomb punts.
  const slideTuning={role:'Defender',reach:.10,greenScale:1.15,missRisk:.4,highSpeed:1.2};
  const canSlide=(athlete,move)=>athlete?.role===slideTuning.role&&!!move&&move.tag!=='aerial'&&!move.bomb;
  // Haaland heads a volley when the ball reaches him at head height. Nothing is rolled: it is where the ball arrives
@@ -368,7 +368,7 @@ const TurnEngine=(()=>{
   const lockMs=windupMs+flightMs*(depth?trackingTuning.returnLockFraction:bomb?punt.lockFraction:trackingTuning.lockFraction),contactMs=windupMs+flightMs*trackingTuning.contactFraction;
   // Timing cue appears when contact is classified, before the center of the volley window.
   const centerMs=windupMs+flightMs;
-  const speed=clamp((trackingTuning.moveSpeed+trackingTuning.agilitySpeed*(a.agility-75)*(a.battleSize===1?trackingTuning.duelMobilityScale:a.battleRules==='elimination'?trackingTuning.eliminationMobilityScale:trackingTuning.rotationMobilityScale))*(1+physical)*(.78+.22*passiveDodgeFactor(receiver.hp))*(high?slideTuning.highSpeed:1),.42,1.55);
+  const speed=clamp((trackingTuning.moveSpeed+trackingTuning.agilitySpeed*(a.agility-75)*(a.battleSize===1?trackingTuning.duelMobilityScale:a.battleRules==='elimination'?trackingTuning.eliminationMobilityScale:trackingTuning.rotationMobilityScale))*(1+physical)*(.78+.22*passiveDodgeFactor(receiver.hp))*(high&&!bomb?slideTuning.highSpeed:1),.42,1.55);
   return {depth,windupMs,flightMs,totalMs,windowMs,volleyWindowMs,slide,greenWindowScale:isKeeper(a)?(depth?1:keeperTuning.greenWindowScale):(slide?slideTuning.greenScale:1)*(a.sport==='soccer'?rallyCalibration.soccerRallyGreenWindowScale*(depth?1:rallyCalibration.firstSoccerGreenScale):rallyCalibration.rallyGreenWindowScale*(depth?1:rallyCalibration.firstCricketGreenScale)),pressure,lockMs,contactMs,centerMs,speed,
     lead:trackerLead(move,depth),trackRate:trackingTuning.baseTrack+trackingTuning.accuracyTrack*clamp((move.acc-65)/35,0,1),
     directRadius:depth?trackingTuning.returnDirectRadius:bomb?punt.directRadius:trackingTuning.directRadius,outerRadius:depth?trackingTuning.returnOuterRadius:bomb?punt.outerRadius:trackingTuning.outerRadius,

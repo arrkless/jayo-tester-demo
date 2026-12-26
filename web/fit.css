@@ -130,3 +130,31 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
 .head-banner.show{animation:head-banner 1.4s ease-out both}
 @keyframes head-banner{0%{opacity:0}8%,78%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.head-banner.show{animation:none;opacity:1}}
+
+/* End of a battle, and long status lines: nothing runs into anything else. */
+.actions:has(#energyHelp[data-mobile-status="true"]) .recover-move .stats{visibility:hidden}
+.momentum-panel:not(.expanded) #probReview{grid-column:1/-1}
+.momentum-panel:not(.expanded) .prob-foot,.momentum-panel:not(.expanded) .prob-foot span{white-space:nowrap}
+.arena-header .head-tools .change-word{all:unset;white-space:pre}
+.result-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+@media (max-width:760px) and (orientation:portrait) {
+  .arena-header .head-tools{flex:0 0 auto}
+  .arena-header .head-tools .change-word{display:none}
+  .arena-header .head-tools .outline::first-letter{text-transform:uppercase}
+  .stage .result{background:#071017ee}
+  .result .result-actions .outline{min-height:36px;padding:6px 12px;font-size:13px}
+}
+/* Short screens: the whole result fits, buttons included. */
+@media (max-height:720px) and (orientation:landscape) {
+  .result:has(.victory-xp){padding:6px;gap:3px}
+  .result:has(.victory-xp) h2{font-size:clamp(20px,5vh,30px);line-height:1}
+  .result:has(.victory-xp)>p{font-size:12px;margin:0}
+  .result .victory-xp{padding:5px 12px}
+  .result .xp-row{padding:1px 0}
+  .result .xp-total strong{font-size:18px}
+  .result:has(.victory-xp) .result-actions button{min-height:30px;padding:4px 14px;font-size:13px}
+}
+@media (max-height:420px) and (orientation:landscape) {
+  .result .victory-xp{width:min(420px,96%)}
+  .result .xp-row small{display:none}
+}

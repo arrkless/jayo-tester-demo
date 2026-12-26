@@ -45,6 +45,7 @@ let canvasIndex=0;
 const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,createElement:()=>hosts[canvasIndex++===0?'p':'e'].canvasFactory(),getElementById:()=>null};
 const win={JAYOSportMotion:Sports,JAYOAnimeCues:{contact(layer,point,from,result,profile,reduce){cueCalls.push({result,kind:Cues.kind(result),point,from,reduce});}},JAYOInjury:I,JAYOCombatAssist:A,JAYOCounter:{returnLane:()=>null,end:()=>null},JAYOEvade:{trackingEnd(){}},JAYOTimingHUD:{clear(){}}};
 const ctx=vm.createContext({window:win,document,performance:{now:()=>now},requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:()=>({matches:false}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});
+vm.runInContext(read('data.js'),ctx);
 vm.runInContext(rigs,ctx);
 const api=win.JAYORigs;
 function step(ms=100){now+=ms;const pending=raf;raf=[];for(const f of pending)f(now);}

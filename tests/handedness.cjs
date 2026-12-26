@@ -1,0 +1,42 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8'),S=require(path.join(root,'sport-motion.js'));
+const {T,R,M}=Function(read('data.js')+'\n'+read('turn.js')+';return {T:TurnEngine,R:ROSTER,M:MOVES}')();
+assert.equal(R.length,40);assert.equal(new Set(R.map(a=>a.id)).size,40);
+const soccer=R.filter(a=>a.sport==='soccer'),cricket=R.filter(a=>a.sport==='cricket');
+assert.equal(soccer.length,20);assert.equal(cricket.length,20);
+const count=(rows,key,value)=>rows.filter(a=>a[key]===value).length;
+assert.deepEqual(['left','right','both'].map(v=>count(soccer,'dominantFoot',v)),[2,17,1]);
+assert.deepEqual(['left','right'].map(v=>count(cricket,'battingHand',v)),[5,15]);
+assert.deepEqual(['left','right','unknown'].map(v=>count(cricket,'bowlingArm',v)),[3,16,1]);
+let modes=0;
+const {dominantFoot,footSource,battingHand,bowlingArm,battingSource,bowlingSource,handednessVerifiedOn}=R[0];
+for(const a of R){
+ assert.match(a.handednessVerifiedOn,/^\d{4}-\d{2}-\d{2}$/);
+ for(const k of a.sport==='soccer'?['footSource']:['battingSource','bowlingSource'])assert.match(a[k],/^https:\/\//);
+ if(a.sport==='soccer'){assert(['left','right','both','unknown'].includes(a.dominantFoot));assert(!('battingHand' in a));}
+ else{assert(['left','right','unknown'].includes(a.battingHand)&&['left','right','unknown'].includes(a.bowlingArm));assert(!('dominantFoot' in a));}
+ const base={...a};for(const k of ['dominantFoot','footSource','battingHand','bowlingArm','battingSource','bowlingSource','handednessVerifiedOn'])delete base[k];
+ for(const [size,rules] of [[1,'rotation'],[3,'elimination'],[3,'rotation']]){
+  const profile=x=>T.profileAthlete({...x,rating:8,battleSize:size,battleRules:rules,depth:'mid'});
+  const before=profile(base),after=profile(a);assert.deepEqual(T.buildMoves(after,M),T.buildMoves(before,M));
+  for(const k of ['rating','attack','agility','block','volley','catching'])assert.equal(after[k],before[k]);
+  modes++;
+ }
+}
+const who=name=>R.find(a=>a.name===name);
+assert.equal(S.preferredSide(who('Erling Haaland')),'left');assert.equal(S.preferredSide(who('Khadija Shaw')),null);
+assert.equal(S.preferredSide(who('Virat Kohli')),'right');
+assert.equal(S.preferredSide(who('Deepti Sharma')),'left');assert.equal(S.preferredSide(who('Deepti Sharma'),'bowl'),'right');
+assert.equal(S.preferredSide(who('Sophie Ecclestone')),'right');assert.equal(S.preferredSide(who('Sophie Ecclestone'),'bowl'),'left');
+assert.equal(S.preferredSide(who('Jos Buttler'),'bowl'),null);
+for(const a of R)for(const name of S.library(a.sport).map(s=>s.name))assert.equal(S.mirrorSoccer(a,name),a.sport==='soccer'&&a.dominantFoot==='left'&&S.footMotion(name));
+for(const name of ['Idle','Limp','Arm_Grab','Rocket_Header','Soccer_Header_Windup','Knockdown','Sidestep_Dodge','Head_Clutch'])assert.equal(S.mirrorSoccer(who('Erling Haaland'),name),false);
+const nodes=[{name:'pelvis'},{name:'foot.L'},{name:'foot.R'}],v=[{translation:[.0,1,0],rotation:[0,0,0,1],scale:[1,1,1]},{translation:[.2,.3,.4],rotation:[.1,.2,.3,.9],scale:[1,1,1]},{translation:[-.3,.8,1.4],rotation:[.2,.4,.1,.8],scale:[1,1,1]}];
+const mirrored=S.mirrorPose(nodes,v);assert.deepEqual(mirrored[1].translation,[.3,.8,1.4]);assert.deepEqual(mirrored[1].rotation,[.2,-.4,-.1,.8]);
+const r=read('rigs.js'),h=read('index.html'),run=read('run-preview.html');
+for(const page of [h,run])assert(page.indexOf('data.js?v=v111-handedness')<page.indexOf('rigs.js?v=v111-handedness'));
+assert(r.includes("item=['foot.L',[-item[1][0],item[1][1],item[1][2]]]"));
+assert(r.includes('if(mirrorClip(model,clip)&&model.mirrorMap)'));assert(read('app.js').includes('JAYOSportMotion?.label(a)'));
+assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'turn.js'))).digest('hex'),'370154e11222ba346d667c0fb693a2dac067501e6977889629954378b262b5b8');
+console.log('PASS handedness: 40 sourced athletes, '+modes+' mode/profile parity checks, separate batting/bowling hands, correct side mapping and contact anchor, injury actions excluded, combat hash unchanged.');

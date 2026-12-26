@@ -189,7 +189,7 @@ async function loadCorrectives(url,count){
  }
  return h;
 }
-async function getModel(url){let response=await fetch(url);if(!response.ok)throw Error("Model unavailable");let buffer=await response.arrayBuffer(),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
+async function getModel(url,athlete){let response=await fetch(url);if(!response.ok)throw Error("Model unavailable");let buffer=await response.arrayBuffer(),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
  function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
  const textureCache=new Map();async function tex(index,srgb){if(index===undefined)return null;const key=index+':'+srgb;if(textureCache.has(key))return textureCache.get(key);let im=j.images[j.textures[index].source],bv=j.bufferViews[im.bufferView];let bm=await createImageBitmap(new Blob([buffer.slice(bin+(bv.byteOffset||0),bin+(bv.byteOffset||0)+bv.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.generateMipmap(gl.TEXTURE_2D);const an=gl.getExtension("EXT_texture_filter_anisotropic");if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();textureCache.set(key,t);return t;}
  let primitives=[];for(let mesh of j.meshes)for(let prim of mesh.primitives){let vao=gl.createVertexArray();gl.bindVertexArray(vao);for(let [attr,idx]of [['POSITION',0],['NORMAL',1],['JOINTS_0',2],['WEIGHTS_0',3],['COLOR_0',4],['TEXCOORD_0',5]]){if(prim.attributes[attr]===undefined){gl.disableVertexAttribArray(idx);gl.vertexAttrib4f(idx,idx===4?1:0,idx===4?1:0,idx===4?1:0,1);continue;}let [arr,a,n]=acc(prim.attributes[attr]);let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
@@ -218,14 +218,41 @@ async function getModel(url){let response=await fetch(url);if(!response.ok)throw
    if(spec.base&&!clips[spec.base])continue;
    clips[spec.name]={procedural:spec.name,choreo:true,sportSpec:spec,base:spec.base,duration:spec.base?clips[spec.base].duration:spec.duration,channels:[]};
  }
- return{j,primitives,skin,ibm,clips,center,corrections,hasBat:url.includes('Virat_Kohli'),evadeDir:side==='p'?-1:1};}
+ // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
+ // Retarget joint motion without flipping the mesh, then transfer sparse
+ // pre-skin corrective deltas to nearby reflected rest vertices.
+ const mirrored=window.JAYOSportMotion?.preferredSide(athlete)==='left'&&athlete?.sport==='soccer';
+ const mirrorMap=mirrored&&primitives.length===1?reflectVertexMap(acc(j.meshes[0].primitives[0].attributes.POSITION)[0]):null;
+ return{j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat:url.includes('Virat_Kohli'),evadeDir:side==='p'?-1:1};}
+function reflectVertexMap(pos){
+ // Destination -> nearest reflected source; bound distance so unmatched
+ // asymmetric details do not inherit unrelated corrections.
+ const cell=.025,maxDist=.045,maxSq=maxDist*maxDist,bins=new Map(),n=pos.length/3;
+ const key=(x,y,z)=>((x+128)*512+(y+128))*512+(z+128);
+ for(let i=0;i<n;i++){let k=key(Math.floor(pos[3*i]/cell),Math.floor(pos[3*i+1]/cell),Math.floor(pos[3*i+2]/cell));if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i);}
+ const map=new Int32Array(n);map.fill(-1);
+ for(let i=0;i<n;i++){
+  const x=-pos[3*i],y=pos[3*i+1],z=pos[3*i+2],ix=Math.floor(x/cell),iy=Math.floor(y/cell),iz=Math.floor(z/cell);let best=maxSq,which=-1;
+  // A 3x3x3 neighborhood normally contains the opposite point; use
+  // the wider neighborhood only when no nearby result exists.
+  for(let radius=1;radius<=2;radius++){
+   for(let dx=-radius;dx<=radius;dx++)for(let dy=-radius;dy<=radius;dy++)for(let dz=-radius;dz<=radius;dz++){
+    if(radius===2&&Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz))!==2)continue;
+    for(const j of bins.get(key(ix+dx,iy+dy,iz+dz))||[]){let d=(x-pos[j*3])**2+(y-pos[j*3+1])**2+(z-pos[j*3+2])**2;if(d<best){best=d;which=j;}}
+   }if(best<cell*cell)break;
+  }map[i]=which;
+ }return map;
+}
+function mirrorClip(model,name){return !!window.JAYOSportMotion?.mirrorSoccer(model.athlete,name);}
 function sampleCorrectives(model,clip,t,out){
  out.fill(0);
  const desc=model.clips[clip],base=desc?.base||(desc?.procedural?'Idle':clip);const frames=model.corrections?.clips?.[base]?.frames; if(desc?.procedural&&!desc.base)t=0;if(!frames?.length)return false;
  const f=1+t*model.corrections.fps;let k=0;while(k<frames.length-1&&frames[k+1].frame<=f)k++;
  const a=frames[k],b=frames[Math.min(k+1,frames.length-1)],w=a===b?0:Math.max(0,Math.min(1,(f-a.frame)/(b.frame-a.frame)));
  function add(s,w){if(w<=0)return;const fac=s.scale*w;for(let i=0;i<s.count;i++){let p=s.indices[i]*3,q=i*3;out[p]+=s.deltas[q]*fac;out[p+1]+=s.deltas[q+1]*fac;out[p+2]+=s.deltas[q+2]*fac;}}
- add(a,1-w);if(b!==a)add(b,w);return true;
+ add(a,1-w);if(b!==a)add(b,w);
+ if(mirrorClip(model,clip)&&model.mirrorMap){const src=model.mirrorScratch;src.set(out);for(let i=0;i<model.mirrorMap.length;i++){const j=model.mirrorMap[i]*3,k=i*3;if(j<0){out[k]=out[k+1]=out[k+2]=0;}else{out[k]=-src[j];out[k+1]=src[j+1];out[k+2]=src[j+2];}}}
+ return true;
 }
 function sample(c,t){let x=c.input,y=c.output,n=c.n;let i=0;while(i<x.length-1&&x[i+1]<=t)i++;if(i===x.length-1||c.kind==='STEP')return Array.from(y.slice(i*n,i*n+n));let f=(t-x[i])/(x[i+1]-x[i]);f=Math.max(0,Math.min(1,f));let a=Array.from(y.slice(i*n,i*n+n)),b=Array.from(y.slice((i+1)*n,(i+2)*n));if(c.path==='rotation'){if(dot(a,b)<0)b=b.map(v=>-v);return norm(a.map((v,k)=>v+(b[k]-v)*f));}return a.map((v,k)=>v+(b[k]-v)*f);}
 // Original reusable bone-space evade clips: larger silhouette, identical root travel.
@@ -259,7 +286,7 @@ function evadePose(model,name,t){
 function choreoPose(model,c,t){
  const name=c.procedural,u=Math.max(0,Math.min(1,t/(c.duration||1))),wave=Math.sin(Math.PI*2*u),ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
  const env=Math.sin(Math.PI*u),entry=1-ease(u),ready=ease(u),contact=15/24;
- let v=c.base?pose(model,model.clips[c.base],Math.min(t,model.clips[c.base].duration)):poseRaw(model,model.clips.Idle,0);
+ let v=c.base?pose(model,model.clips[c.base],Math.min(t,model.clips[c.base].duration),true):poseRaw(model,model.clips.Idle,0);
  const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
  const get=n=>v[ids.get(n)],mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
  function rot(n,x,y,z){const a=get(n);if(!a)return;for(const [i,k] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
@@ -433,11 +460,13 @@ function chestCradle(model,values,idle,amount,kind='arm'){
   }
   return raw;
  }
- function pose(model,sourceClip,t){
+ function pose(model,sourceClip,t,canonical=false){
  const raw=poseRaw(model,sourceClip,t);
  const arm=sourceClip===model.clips.Arm_Grab,limp=sourceClip===model.clips.Limp;
  if(arm||limp){const f=Math.max(0,Math.min(1,t/(sourceClip.duration||1))),envelope=Math.min(1,f/.22,(1-f)/.22),idle=poseRaw(model,model.clips.Idle,0);chestCradle(model,raw,idle,envelope*envelope*(3-2*envelope),arm?'arm':'leg');}
- return animeAttackPose(model,sourceClip,raw,t);
+ const values=animeAttackPose(model,sourceClip,raw,t);
+ const name=sourceClip.procedural||Object.keys(model.clips).find(n=>model.clips[n]===sourceClip);
+ return !canonical&&mirrorClip(model,name)?window.JAYOSportMotion.mirrorPose(model.j.nodes,values):values;
 }
 function blendPose(a,b,f){return b.map((v,i)=>{let u=a[i];let q=v.rotation;if(dot(u.rotation,q)<0)q=q.map(x=>-x);return{translation:u.translation.map((x,k)=>x+(v.translation[k]-x)*f),rotation:norm(u.rotation.map((x,k)=>x+(q[k]-x)*f)),scale:u.scale.map((x,k)=>x+(v.scale[k]-x)*f)}});}
 // Sustained fatigue is presentation only: preserve the authored reactions and use a
@@ -633,7 +662,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  }
  function hitStop(ms){if(!ready||!active)return;pausedUntil=performance.now()+ms;start+=ms;}
  async function set(id){if(currentId===id)return;clearMotion();currentId=id;let key=++serial;active=null;ready=false;previousPose=null;shownPose=null;previousDelta=null;host.classList.remove('rig-ready');reset();if(!manifest[id])return;
- try{if(!cache.has(id))cache.set(id,getModel(manifest[id]).catch(e=>{cache.delete(id);throw e;}));const m=await cache.get(id);if(key!==serial)return;active=m;ready=true;host.classList.add('rig-ready');const pending=pendingCosmetic;pendingCosmetic=null;if(pending&&pending.id===id&&performance.now()-pending.time<450)play(pending.name);}catch(e){console.warn('JAYO rig fallback:',e);}
+ try{if(!cache.has(id))cache.set(id,getModel(manifest[id],typeof ROSTER!=='undefined'?ROSTER.find(a=>a.id===id):null).catch(e=>{cache.delete(id);throw e;}));const m=await cache.get(id);if(key!==serial)return;active=m;ready=true;host.classList.add('rig-ready');const pending=pendingCosmetic;pendingCosmetic=null;if(pending&&pending.id===id&&performance.now()-pending.time<450)play(pending.name);}catch(e){console.warn('JAYO rig fallback:',e);}
  }
  function play(name,freeze=false,timing=null){if(!active||!active.clips[name]){
   pendingCosmetic=['Arena_Entrance','Switch_In'].includes(name)?{name,id:currentId,time:performance.now()}:null;return false;
@@ -694,7 +723,10 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
    if(!active||!ready||!lastVP||!lastBones)return null;
    const ha=currentId==='men-soccer-erling-haaland';
    const pts=ha?{foot:['foot.R',[-.555,.061,.281]],bat:['hand.R',[-.64,1.50,.04]],head:['head',[-.008,3.052,.173]],arm:['upper_arm.R',[-.46,2.28,.03]],leg:['shin.R',[-.39,.71,.10]],body:['chest',[0,2.4,.19]]}:{foot:['foot.R',[-.272,.049,.31]],bat:['hand.R',[-.483,.569,.371]],head:['head',[.189,3.079,.169]],arm:['upper_arm.R',[-.36,2.28,.0]],leg:['shin.R',[-.177,.70,.13]],body:['chest',[.03,2.46,.18]]};
-   const item=pts[key];if(!item)return null;
+   let item=pts[key];if(!item)return null;
+   // Anchor the projectile and charge to the actual striking foot. Body,
+   // injury, header and cricket anchors keep their anatomical geometry.
+   if(key==='foot'&&ha&&window.JAYOSportMotion?.preferredSide(active.athlete)==='left')item=['foot.L',[-item[1][0],item[1][1],item[1][2]]];
    const i=active.skin.joints.findIndex(j=>active.j.nodes[j].name===item[0]);if(i<0)return null;
    const bones=at!==null&&active.clips[clip]?skeleton(active,pose(active,active.clips[clip],Math.min(at,active.clips[clip].duration))):lastBones;
    const b=bones.slice(i*16,i*16+16),[x,y,z]=item[1];
@@ -706,7 +738,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
    if(!Number.isFinite(X)||!Number.isFinite(Y)||X< -20||X>stage.width+20||Y< -20||Y>stage.height+20)return null;
    return {x:X,y:Y};
  }
- function status(){return {ready:ready&&!!active,clips:active?Object.keys(active.clips):[],correctives:!!active?.corrections};}
+ function status(){return {ready:ready&&!!active,clips:active?Object.keys(active.clips):[],correctives:!!active?.corrections,foot:active?.athlete?.dominantFoot,battingHand:active?.athlete?.battingHand,bowlingArm:active?.athlete?.bowlingArm,mirrorCoverage:active?.mirrorMap?active.mirrorMap.reduce((n,i)=>n+(i>=0),0)/active.mirrorMap.length:null};}
  // Exercise the exact loaded renderer: sample the entire clip at 13 times and issue a real GPU draw at mid-pose.
  function verifyOne(name){
   if(!ready||!active?.clips[name])return {name,ok:false,error:'Model or clip unavailable'};

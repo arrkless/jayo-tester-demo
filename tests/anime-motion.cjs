@@ -34,6 +34,7 @@ let canvasIndex=0;
 const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,createElement:()=>hosts[canvasIndex++===0?'p':'e'].canvasFactory(),getElementById:()=>null};
 const win={JAYOSportMotion:Sports};let reduced=false;
 const ctx=vm.createContext({window:win,document,performance:{now:()=>now},requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:q=>({matches:q.includes("prefers-reduced-motion")&&reduced}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});
+vm.runInContext(read('data.js'),ctx);
 vm.runInContext(rigs,ctx);
 const api=win.JAYORigs;
 function step(ms=100){now+=ms;const pending=raf;raf=[];for(const f of pending)f(now);}
@@ -117,12 +118,27 @@ function sprintSamples(side,id,dir){
  api.clearMotion(side,x,0);step(350);
 }
 (async()=>{
- let attacks=0,dodges=0,directions=0,injuries=0,sprints=0,newClips=0,derivedContacts=0,exactSnaps=0,sportClips=0,sportSnaps=0;
+ let footChecks=0,attacks=0,dodges=0,directions=0,injuries=0,sprints=0,newClips=0,derivedContacts=0,exactSnaps=0,sportClips=0,sportSnaps=0;
  for(const roster of [ids,[...ids].reverse()]){
   await Promise.all([api.set('p',roster[0]),api.set('e',roster[1])]);
   for(const side of ['p','e']){
    api.health(side,100,'body',0);api.reset();step(300);
    const status=api.status(side);assert(status.ready&&status.correctives,'real GLB/JCM missing');
+   const id=roster[side==='p'?0:1];
+   if(id.includes('haaland')){
+    assert.equal(status.foot,'left');assert(status.mirrorCoverage>.95,'reflected corrective coverage '+status.mirrorCoverage);
+    const ankles=rigBind(id).slice(0,2);
+    for(const clip of ['Cannon_Shot','Curve_Shot','Soccer_Power_Windup','Soccer_Curve_Windup','Soccer_Ultimate_Windup','Soccer_Rally_Return','Rally_Return','Ultimate_Attack']){
+     const bones=clipFrame(side,clip,625,false),[l,r]=ankles.map(j=>ankle(bones,j));
+     assert(l[1]>r[1]+.35&&l[2]>r[2]+.60,clip+' must visibly strike with left foot: '+[l,r]);footChecks++;
+    }
+    for(const clip of ['Soccer_Rally_Ready','Soccer_Rally_Control']){
+     const bones=clipFrame(side,clip,300,false),[l,r]=ankles.map(j=>ankle(bones,j));
+     assert(l[1]>r[1]+.02,clip+' left-foot trap not raised '+[l,r]);footChecks++;
+    }
+    console.log('Haaland left-foot corrective map coverage',status.mirrorCoverage);
+   }else {assert.equal(status.battingHand,'right');assert.equal(status.bowlingArm,'right');assert.equal(status.mirrorCoverage,null);}
+
    for(const clip of ['Cannon_Shot','Curve_Shot','Rocket_Header','Six_Smash','Cover_Drive','Sweep_Strike'].filter(c=>status.clips.includes(c))){
     const original=clipFrame(side,clip,300,true),anime=clipFrame(side,clip,300,false);
     assert(diff(original,anime)>.005,clip+' anticipation not amplified: '+side);
@@ -188,6 +204,7 @@ function sprintSamples(side,id,dir){
    assert(api.verifyInjury(side,'leg').ok);assert(api.verifyInjury(side,'arm').ok);injuries+=2;
   }
  }
+ assert(footChecks===20);
  assert(attacks>=12&&directions===24&&dodges===12&&injuries===8&&sprints===8&&newClips===104&&derivedContacts===8&&exactSnaps===32&&sportClips===28&&sportSnaps===20);
- console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; '+newClips+' choreography checks, '+exactSnaps+' original exact live contact-frame draws, '+sportClips+' sport-specific clip checks and '+sportSnaps+' exact sport contact draws; combat hash checked when requested.');
+ console.log('PASS anime motion: '+footChecks+' left-foot contact and trapping checks; '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; '+sprints+' full lateral run cycles; '+newClips+' choreography checks, '+exactSnaps+' original exact live contact-frame draws, '+sportClips+' sport-specific clip checks and '+sportSnaps+' exact sport contact draws; combat hash checked when requested.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -30,7 +30,8 @@ window.JAYOBurst=(()=>{
    // Dead in line, there is no far side yet, so use the side of the flight path.
    const out=d>6?{x:dx/d,y:dy/d}:{x:-flight.y,y:flight.x},side={x:-out.y,y:out.x};
    const row=i%3-1,rank=i<3?-.5:.5,a=ease(away[i]);
-   const near={x:aim.x-out.x*Math.min(d*.45,26)+side.x*row*gap+out.x*rank*gap,y:aim.y-out.y*Math.min(d*.45,26)+side.y*row*gap+out.y*rank*gap};
+   // Coming in, the ranks face along the flight, the same way they fan out below. Facing the athlete instead, the two could cancel and bunch the balls up.
+   const near={x:aim.x-out.x*Math.min(d*.45,26)-flight.y*row*gap+flight.x*rank*gap,y:aim.y-out.y*Math.min(d*.45,26)+flight.x*row*gap+flight.y*rank*gap};
    const far={x:aim.x+out.x*(size*1.3+(i%3)*gap)+side.x*rank*size*1.8,y:aim.y+out.y*(size*1.3+(i%3)*gap)+side.y*rank*size*1.8};
    const target={x:near.x+(far.x-near.x)*a,y:near.y+(far.y-near.y)*a};
    const p=window.JAYOTrajectory.point(from,target,t,path,stage.clientHeight);

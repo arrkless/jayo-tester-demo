@@ -80,7 +80,8 @@ const TurnEngine=(()=>{
  const fatigueMobilityBonus=a=>a?.sport==='soccer'?(3.5)+(a.id==='men-soccer-erling-haaland'?4:0):0;
  // Additional football agility reward applies only to permanent-withdrawal team battles.
  const eliminationMobilityBonus=a=>a?.battleSize===3&&a.battleRules==='elimination'&&a.sport==='soccer'?tuning.eliminationMobilitySlope*clamp(a.agility-65,0,30):0;
- const sixVolley=m=>m?.name==='Six Smash'||m?.name==='King’s Six';
+ // Six balls at once: Six Smash, and every cricketer's signature (ultimateMove marks it). The ball sent back is a copy of the move, but never an ultimate.
+ const sixVolley=m=>m?.name==='Six Smash'||!!(m?.sixBalls&&m.ultimate);
  const duelDodgeBonus=a=>a?.battleSize===1&&a.sport==='soccer'?4-1.5*clamp((a.rating-8)/2,0,1):0;
  // V43: independent impact and precision curves at a normalized arena depth.
  // These coefficients are prototype role/move priors, not measured athlete statistics.
@@ -135,7 +136,7 @@ const TurnEngine=(()=>{
   const profile=depthProfile(a,m);
   return {...m,depth:profile.depth,rangePower:profile.power,rangeAccuracy:profile.accuracy,flightFactor:profile.flightFactor,damage:m.damage*profile.power,acc:profile.power===0?0:clamp(m.acc+profile.accuracy,0,99)};
  }
- function ultimateMove(a){const cricket=a.sport==='cricket',h=a.id==='men-soccer-erling-haaland',k=a.id==='men-cricket-virat-kohli';return rangeMove(a,{name:h?'Thunder Volley':k?"King’s Six":cricket?'Power Drive':'Power Finish',type:'Attack',kind:'attack',ultimate:true,damage:tuning.ultimateDamage*ratingProfile(a.rating).damage*damageScale(a.battleSize),acc:clamp(tuning.ultimateAcc+ratingProfile(a.rating).accuracy+athleteAccuracy(a),0,99),cost:3,mit:0,tag:'power',strong:[]});}
+ function ultimateMove(a){const cricket=a.sport==='cricket',h=a.id==='men-soccer-erling-haaland',k=a.id==='men-cricket-virat-kohli';return rangeMove(a,{name:h?'Thunder Volley':k?"King’s Six":cricket?'Power Drive':'Power Finish',type:'Attack',kind:'attack',ultimate:true,...(cricket?{sixBalls:true}:{}),damage:tuning.ultimateDamage*ratingProfile(a.rating).damage*damageScale(a.battleSize),acc:clamp(tuning.ultimateAcc+ratingProfile(a.rating).accuracy+athleteAccuracy(a),0,99),cost:3,mit:0,tag:'power',strong:[]});}
  const recoverGain=f=>Math.max(0,Math.min(tuning.recoverEnergy,8-f.energy));
  const recoverMove=()=>({name:'Recover',type:'Utility',kind:'recover',damage:0,acc:100,cost:0,mit:0,tag:'',strong:[]});
  const canUse=(f,m)=>!!f&&f.hp>0&&!f.withdrawn&&!!m&&(m.kind==='recover'?f.energy<8:m.type==='Attack'&&m.rangePower!==0&&m.cost<=f.energy&&(!m.ultimate||momentum(f)>=100));

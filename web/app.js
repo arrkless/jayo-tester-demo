@@ -114,7 +114,7 @@ const combatProfiles={
  'Thunder Volley':{intro:1150,windup:1030,release:1400,flight:650,color:'#65deff',power:2.0,anchor:'foot'},
  'King’s Six':{intro:1150,windup:1120,release:1470,flight:1230,color:'#ffd36b',power:2.0,anchor:'bat',projectiles:6}
 };
-function combatProfile(move,a){return combatProfiles[move.name]||(move.ultimate?(a.sport==='cricket'?{...combatProfiles['King’s Six'],intro:950,windup:880,release:1200,flight:860,projectiles:1}:{...combatProfiles['Thunder Volley'],intro:950,windup:780,release:1110,flight:520,color:'#c3a4ff'}):null)||{windup:420,release:650,flight:650,color:a.sport==='cricket'?'#ffb447':'#92f6ff',power:1,anchor:a.sport==='cricket'?'bat':'foot'};}
+function combatProfile(move,a){return combatProfiles[move.name]||(move.ultimate?(a.sport==='cricket'?{...combatProfiles['King’s Six'],intro:950,windup:880,release:1200,flight:860}:{...combatProfiles['Thunder Volley'],intro:950,windup:780,release:1110,flight:520,color:'#c3a4ff'}):null)||{windup:420,release:650,flight:650,color:a.sport==='cricket'?'#ffb447':'#92f6ff',power:1,anchor:a.sport==='cricket'?'bat':'foot'};}
 function burst(pt,cricket=false,blocked=false,profile=null){
  if(reduced())return;
  const colors=blocked?'#7deeff':profile?.color||(cricket?'#ffad48':'#96faff');
@@ -145,7 +145,7 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
  if(!visualOnly)profile.flight=Math.round(profile.flight*(move.flightFactor||1));
  const manual=side==='e'&&!visualOnly&&!p().guard&&p().energy>=TurnEngine.activeEvadeCost,evadeToken=turnToken;
  if(manual)profile.release=Math.max(profile.release,1400);
- const special=move.name==='Thunder Volley'?'thunder':move.name==='King’s Six'?'king':null;
+ const special=move.name==='Thunder Volley'?'thunder':TurnEngine.sixVolley(move)&&move.ultimate?'king':null;
  const slash=!reduced()&&window.JAYOSuperSlide?.is(move);if(slash){await superSlideCoil(side,turnToken,450);profile.release=450;}
  const signature=slash?window.JAYOSuperSlide.current():!reduced()&&special?window.JAYOSignature?.begin($('#stage'),special,side):null;
  let batDeflection=!!result.blocked&&athlete.sport==='soccer'&&(other==='p'?p():e()).athlete.sport==='cricket'&&!TurnEngine.isKeeper((other==='p'?p():e()).athlete);
@@ -268,7 +268,7 @@ function evadeClip(m){let path=trajectory(m);return path==='HIGH ARC'?'Duck_Dodg
 function animateBall(from,to,m,athlete,hit,region,source,profile,dodged=false,hitBalls=null,signature=null,batDeflection=false,aim=null,counterContext=null,placement=null){return new Promise(resolve=>{
  source=source||launchOrigin(from,m,athlete,true);let target=aim|| (batDeflection?(window.JAYORigs.anchor?.(to,'bat')||pos(to,'arm')):pos(to,region)),stage=$('#stage').getBoundingClientRect();
  const dir=from==='p'?1:-1;
- const six=athlete.sport==='cricket'&&(m.name==='Six Smash'||m.name==='King’s Six')&&profile.projectiles===6;
+ const six=TurnEngine.sixVolley(m)&&profile.projectiles===6;
  let partial=six&&hitBalls>0&&hitBalls<6,bypass=dodged||partial;
  if(!hit&&!dodged){target={x:clamp(target.x+dir*stage.width*.12,10,stage.width-10),y:clamp(target.y-stage.height*.14,10,stage.height-12)};}
  let path=trajectory(m),c=athlete.sport==='cricket'?' cricket':'',ball=fxElement('projectile'+c,source.x,source.y),start=performance.now(),duration=counterContext?counterContext.timing.flightMs:reduced()?180:profile.flight*(dodged?1.25:1);
@@ -549,7 +549,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  const bomb=!!shot.move.bomb&&!tp.depth;
  for(const v of ['--bomb-shadow','--bomb-dark'])$('#floorTarget')?.style.setProperty(v,'0');
  let nearDown=false,nearLens=false,ball=null,kick=null,own=0,start=performance.now(),step=0,lateStep=0,contactShown=false,timingStarted=false,volleyOffered=false,lastTrail=-1,aiTiming=null,dodged=false,burst=null;
- // Six Smash and King’s Six arrive as six balls; a volley sends back only the ones that were still coming.
+ // Six Smash and every cricketer's signature arrive as six balls; a volley sends back only the ones that were still coming.
  const six=TurnEngine.sixVolley(shot.move),ballCount=window.JAYOBurst?(six?6:shot.move.balls||1):1;
  const stillComing=()=>{const gap=Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y);return six?(shot.t>=tp.lockMs?TurnEngine.burstHits(tp,gap):6):gap>=tp.outerRadius&&shot.t>=tp.lockMs?0:ballCount;};
  const assisted=window.JAYOCombatAssist.enabled;

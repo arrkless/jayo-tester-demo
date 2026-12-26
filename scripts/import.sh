@@ -11,6 +11,6 @@ echo "$folder @ $(git -C "$src" rev-parse HEAD)" > SOURCE
 (cd web && find . -type f | LC_ALL=C sort | xargs shasum -a 256) > SHA256SUMS
 # The demo's own tests travel with it, pointed at the assembled site instead of ../dist.
 for t in "$src/$(dirname "$folder")"/tests/*.cjs; do
-  sed "s#path.join(__dirname,'../dist')#path.resolve(process.argv[2]||'site')#; s#path.join(__dirname,'../dist/\([^']*\)')#path.resolve(process.argv[2]||'site','\1')#" "$t" > "tests/$(basename "$t")"
+  sed "s#path.join(__dirname,'../dist',#path.resolve(process.argv[2]||'site',#g; s#path.join(__dirname,'../dist')#path.resolve(process.argv[2]||'site')#; s#path.join(__dirname,'../dist/\([^']*\)')#path.resolve(process.argv[2]||'site','\1')#" "$t" > "tests/$(basename "$t")"
   if grep -q __dirname "tests/$(basename "$t")"; then echo "Point tests/$(basename "$t") at the site by hand" >&2; exit 1; fi
 done

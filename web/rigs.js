@@ -303,9 +303,39 @@ function evadePose(model,name,t){
   rot('shin.L',.34*a,0,0);rot('shin.R',.26*a,0,0);
   rot('upper_arm.L',.15*a,0,.20*a);rot('upper_arm.R',-.16*a,0,-.18*a);
  }else if(name==='Duck_Dodge'){
-  translate('pelvis',dir*.36*a,-.46*a,-.03*a);
-  rot('pelvis',.10*a,0,0);rot('spine',.43*a,0,-.20*dir*a);rot('chest',.30*a,0,0);rot('neck',-.18*a,0,0);
-  for(let side of ['L','R']){rot('thigh.'+side,-.50*a,0,0);rot('shin.'+side,.80*a,0,0);rot('foot.'+side,-.22*a,0,0);rot('forearm.'+side,-.20*a,0,0);}
+  // V116: a fast, grounded slip under the incoming high shot. The defending
+  // athlete compresses through the knees, tucks the head, holds through the
+  // existing .48 pass key, then recovers; neither ankle leaves its rest anchor.
+  // Here the hips also travel as far to the side, and lean away from the ball, as in every other two-way dodge.
+  const d=curve(.035,.275,t)*(1-curve(.65,1,t));if(d<1e-8)return values;
+  const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+  model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+  const add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+  const rotate=(q,p)=>{const u=q.slice(0,3),v=cross(u,p);return add(p,add(scale(v,2*q[3]),scale(cross(u,v),2)));};
+  function world(name){let i=ids.get(name),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mulQ(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+  const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+  function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;bone(name).rotation=parent?mulQ(inv(world(parent).q),q):q;}
+  function aim(n,child,target){const A=world(n),B=world(child);orient(n,mulQ(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+  function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+  const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R','hand.L','hand.R','forearm.L','forearm.R'])rest[n]=world(n);
+  translate('pelvis',dir*.36*d,-.54*d,-.13*d);rot('pelvis',.15*d,0,0);
+  rot('spine',.63*d,0,-.20*dir*d);rot('chest',.37*d,.035*dir*d,0);rot('neck',.14*d,0,0);rot('head',-.08*d,0,0);
+  // Two-bone IK anchors both feet in world space; restore boot orientations so
+  // the action reads as a squat rather than sinking the character below ground.
+  for(const side of ['L','R']){
+   const foot='foot.'+side,shin='shin.'+side,thigh='thigh.'+side,sign=side==='L'?1:-1;
+   solve(thigh,shin,foot,rest[foot].p,add(rest[shin].p,[sign*.18*d,0,.75*d]));orient(foot,rest[foot].q);
+  }
+  // Brace hands in front of the body. Cricket keeps the bat on its dominant
+  // hand and rotates the blade up and outward to clear both the floor and head.
+  for(const side of ['L','R']){
+   const hand='hand.'+side,fore='forearm.'+side,upper='upper_arm.'+side,sign=side==='L'?1:-1;
+   const bat=model.hasBat&&side==='R';const delta=bat?[-.14*d,-.12*d,.34*d]:[-sign*.20*d,.06*d,.40*d];
+   const target=add(rest[hand].p,delta),pole=add(rest[fore].p,[sign*.34*d,-.10*d,.32*d]);
+   solve(upper,fore,hand,target,pole);
+   if(bat){const tip=[-.38159606,.19295758,.53507179],old=norm(sub(tip,rest[hand].p)),out=norm([-.95,.28,.72]);const direction=norm(add(scale(old,1-d),scale(out,d)));orient(hand,mulQ(swing(old,direction),rest[hand].q));}
+   else orient(hand,mulQ(swing([0,-1,0],[0,-1,.65*d]),rest[hand].q));
+  }
  }else {
   let jump=Math.sin(Math.PI*curve(.12,.86,t));translate('pelvis',dir*.40*a,.60*jump-.16*anticipate,-.04*a);
   rot('spine',.13*a,0,-.16*dir*a);rot('thigh.L',-.48*a,0,0);rot('thigh.R',-.37*a,0,0);

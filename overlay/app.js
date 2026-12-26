@@ -159,9 +159,9 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
   let spark=effect('guard-spark',arrival,500);spark.style.setProperty('--fxcolor',perfect?'#b8fa35':'#ffc56b');
   const held=fxElement('projectile keeper-held'+(athlete.sport==='cricket'?' cricket':''),arrival.x,arrival.y);
   held.style.color=perfect?'#b8fa35':'#ffc56b';
-  if(athlete.sport==='soccer')window.JAYOBall?.draw(held,'STRAIGHT',0,side);
+  window.JAYOBall?.draw(held,'STRAIGHT',0,side);
   if(!perfect){const dx=other==='p'?-65:65;held.animate([{transform:'translate(-50%,-50%)'},{transform:'translate('+dx+'px,-70px)',opacity:0}],{duration:450,fill:'forwards'});effect('float-damage',{x:arrival.x,y:arrival.y+30},900,'-'+formatDamage(result.damage));}
-  await wait(reduced()?200:600);if(athlete.sport==='soccer')window.JAYOBall?.detach(held);held.remove();return;
+  await wait(reduced()?200:600);window.JAYOBall?.detach(held);held.remove();return;
  }
  if(result.countered){
   signature?.fade(arrival);camera(other,'release');banner('PERFECT COUNTER');
@@ -262,20 +262,20 @@ function animateBall(from,to,m,athlete,hit,region,source,profile,dodged=false,hi
   const q=clamp((t-splitAt)/(1-splitAt),0,1);
   const fan=six?Math.min(1,q/.22,(1-q)/.24):0;
   const trailDue=!reduced()&&t-prev>(six?.072:.035);if(trailDue)prev=t;
-  const soccer=athlete.sport==='soccer',p=window.JAYOBall?.profiles[path],turns=soccer?(p?.turns||3)*(path==='HIGH ARC'?-1:1)*(from==='e'?-1:1):3;
+  const p=window.JAYOBall?.profiles[path],turns=(p?.turns||3)*(path==='HIGH ARC'?-1:1)*(from==='e'?-1:1);
   for(let i=0;i<balls.length;i++){
    const item=balls[i],n=item.node,row=i%3-1,rank=i<3?-.5:.5;
-   if(partial&&i<hitBalls&&t>=.80){if(!item.arrived){item.arrived=true;n.remove();if(!reduced()){let spark=effect('guard-spark',target,240);spark.style.setProperty('--fxcolor',profile.color);}}continue;}
+   if(partial&&i<hitBalls&&t>=.80){if(!item.arrived){item.arrived=true;window.JAYOBall?.detach(n);n.remove();if(!reduced()){let spark=effect('guard-spark',target,240);spark.style.setProperty('--fxcolor',profile.color);}}continue;}
    const laneFan=partial&&i<hitBalls?fan*clamp((.80-t)/.15,0,1):fan;
    const along=laneFan*spread*(rank*1.18+Math.abs(row)*.22),across=laneFan*spread*row;
    const bx=x+axis.x*along+normal.x*across,by=y+axis.y*along+normal.y*across;
    n.style.left=bx+'px';n.style.top=by+'px';
-   n.style.setProperty('--spin',(t*360*turns+(i*53*fan))+'deg');if(soccer)window.JAYOBall?.draw(n,path,t,from);n.style.setProperty('--depth',String(.87+.23*t));
+   n.style.setProperty('--spin',(t*360*turns+(i*53*fan))+'deg');window.JAYOBall?.draw(n,path,t,from,m.ultimate?1:0);n.style.setProperty('--depth',String(.87+.23*t));
    if(trailDue){let tr=fxElement('trail'+c+' trail-'+path.toLowerCase().replace(' ','-')+(six?' six-trail':''),bx,by);tr.style.color=profile.color;tr.style.setProperty('--trail-angle',Math.atan2(by-item.last.y,bx-item.last.x)+'rad');tr.style.setProperty('--trail-dir',dir===1?'1':'-1');tr.animate([{opacity:.88},{opacity:0}],{duration:190,fill:'forwards'});setTimeout(()=>tr.remove(),215);}
    item.last={x:bx,y:by};
   }
   signature?.flight(balls.map(item=>item.arrived?null:item.last));
-  if(t<1)requestAnimationFrame(frame);else{for(const item of balls){if(soccer)window.JAYOBall?.detach(item.node);item.node.remove();}resolve(partial?target:{x,y});}
+  if(t<1)requestAnimationFrame(frame);else{for(const item of balls){window.JAYOBall?.detach(item.node);item.node.remove();}resolve(partial?target:{x,y});}
  }requestAnimationFrame(frame);
  });}
 let deflectionSequence=0;
@@ -386,7 +386,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
     const t=clamp((elapsed-tp.windupMs)/tp.flightMs,0,1),aim={x:base.x+shot.aimX*radius,y:base.y+shot.aimY*radius*.75};
     const {x,y}=window.JAYOTrajectory.point(from,aim,t,path,$('#stage').clientHeight);
     ball.style.left=x+'px';ball.style.top=y+'px';ball.style.setProperty('--spin',(t*1080)+'deg');
-    if(a.sport==='soccer')window.JAYOBall?.draw(ball,path,t,sender);
+    window.JAYOBall?.draw(ball,path,t,sender,shot.move.ultimate?1:Math.min(1,(tp.depth||0)*.28));
     if(!reduced()&&t-lastTrail>.06){lastTrail=t;const tr=effect('trail', {x,y},180);tr.style.color=cp.color;}
    }
    if(shot.contact&&!contactShown){

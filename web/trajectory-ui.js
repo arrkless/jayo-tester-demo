@@ -21,9 +21,18 @@ const JAYOTrajectory=(()=>{
  }
  // How big the bomb punt looks: 0 is its real size, 1 its biggest, at the top. It is back to real size before it lands. Looks only.
  function swell(t){t=clamp(t,0,1);if(t<.45)return Math.pow(Math.sin(t/.45*Math.PI/2),1.6);const k=(t-.45)/.45;return k>=1?0:Math.pow(Math.cos(k*Math.PI/2),1.6);}
- function samples(from,to,progress,path,height,segments=24){
+ /* Haaland's kicks: off the foot straight at the viewer, close to the lens, then curling away to the opponent. Looks only:
+    it starts at `from`, ends exactly on `to` at t=1, and grow is 1 at both ends. most: how many times bigger it is at the lens. */
+ const NEAR=.34;
+ function lensPoint(from,to,t,{lens,most}){
+  t=clamp(t,0,1);
+  // How near it is, in distance, not in size: that is why it rushes up at the lens and shrinks quickly once it is past it.
+  const q=t<NEAR?Math.sin(t/NEAR*Math.PI/2):Math.pow(Math.cos((t-NEAR)/(1-NEAR)*Math.PI/2),1.5),grow=1/(1-(1-1/most)*q),k=(grow-1)/(most-1),u=t*t*(3-2*t);
+  return {x:(from.x+(to.x-from.x)*u)*(1-k)+lens.x*k,y:(from.y+(to.y-from.y)*u)*(1-k)+lens.y*k,grow};
+ }
+ function samples(from,to,progress,path,height,segments=24,curve=null){
   const start=clamp(progress,0,1);
-  return Array.from({length:segments+1},(_,i)=>point(from,to,start+(1-start)*i/segments,path,height));
+  return Array.from({length:segments+1},(_,i)=>curve?lensPoint(from,to,start+(1-start)*i/segments,curve):point(from,to,start+(1-start)*i/segments,path,height));
  }
  function trace(ctx,points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}
  function chevron(ctx,point,direction,size){
@@ -34,14 +43,14 @@ const JAYOTrajectory=(()=>{
   ctx.lineTo(point.x-ux*size-nx*size*.68,point.y-uy*size-ny*size*.68);
   ctx.stroke();
  }
- function draw(canvas,{from,to,progress,path,width,height,locked,manual,dpr=1}){
+ function draw(canvas,{from,to,progress,path,width,height,locked,manual,dpr=1,curve=null}){
   if(!canvas||!width||!height)return;
   const ctx=canvas.getContext?.('2d');if(!ctx){canvas.hidden=true;return;}
   const ratio=clamp(dpr||1,1,2),w=Math.round(width*ratio),h=Math.round(height*ratio);
   if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
   canvas.hidden=false;canvas.dataset.locked=String(locked);
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
-  const pts=samples(from,to,progress,path,height);
+  const pts=samples(from,to,progress,path,height,24,curve);
   let length=0;for(let i=1;i<pts.length;i++)length+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
   if(length<3)return;
   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.globalAlpha=manual?1:.68;
@@ -60,7 +69,7 @@ const JAYOTrajectory=(()=>{
   ctx.restore();
  }
  function clear(canvas){if(!canvas)return;canvas.hidden=true;delete canvas.dataset.locked;const ctx=canvas.getContext?.('2d');if(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);}}
- return {point,swell,samples,draw,clear};
+ return {NEAR,point,lensPoint,swell,samples,draw,clear};
 })();
 if(typeof window!=='undefined')window.JAYOTrajectory=JAYOTrajectory;
 if(typeof module!=='undefined')module.exports=JAYOTrajectory;

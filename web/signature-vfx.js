@@ -59,8 +59,8 @@
           fireball({x:p.x,y:p.y,r:(p.r||9)*1.12},trail,now+i*137,2.3);continue;
         }
         for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,16*age,.18*age);stroke([trail[j-1],trail[j]],c.mid,6*age,.66*age);stroke([trail[j-1],trail[j]],c.core,1.5*age,.8*age);}
-        glow(p,36,.65);
-        {for(let k=0;k<3;k++){const a=now*.006+k*tau/3;bolt(p,{x:p.x+Math.cos(a)*34,y:p.y+Math.sin(a)*28},i*13+k+Math.floor(now/90)*19,.53,.9);}}
+        const big=Math.max(1,(p.r||0)/20);glow(p,36*big,.65);
+        {for(let k=0;k<3;k++){const a=now*.006+k*tau/3;bolt(p,{x:p.x+Math.cos(a)*34*big,y:p.y+Math.sin(a)*28*big},i*13+k+Math.floor(now/90)*19,.53,.9);}}
       }
     }
     function impact(now,q){

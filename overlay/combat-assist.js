@@ -1,0 +1,27 @@
+'use strict';
+// V96 presentation/input clock only. No change to the authoritative engine's
+// hit radii, green/amber thresholds, energy requirements or virtual time.
+const JAYOCombatAssist=(()=>{
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ // Display effective (context/release-adjusted) accuracy, from 65%=1.00 to
+ // 100%=1.25, extrapolated gently below 65% to a minimum of .78.
+ const ballScale=acc=>clamp(1+( (Number.isFinite(+acc)?+acc:85)-65)*.25/35,.78,1.25);
+ function clock(start,profile,enabled,rate=.55){
+  const a=Math.max(0,profile.lockMs??0,profile.contactMs-70),b=Math.max(a,profile.centerMs+profile.windowMs/2),r=enabled?clamp(rate,.45,1):1;
+  const realEnd=a+(b-a)/r;
+  return {slowStart:a,slowEnd:b,rate:r,extraMs:realEnd-b,
+   at(real){const t=Math.max(0,real-start);return start+(t<=a?t:t<realEnd?a+(t-a)*r:t-(realEnd-b));},
+   slowed(real){const t=real-start;return r<1&&t>=a&&t<realEnd;}
+  };
+ }
+ function poseFor(f,penalties){
+  const agi=penalties?.agility||0,vol=penalties?.volley||0;
+  const region=agi||vol?(agi>=vol?'leg':'arm'):(f.injury||'body'),limb=region==='leg'?agi:region==='arm'?vol:0;
+  return {region,severity:limb>0?Math.min(.8,.24+.56*limb/12):0};
+ }
+ const defenseMode=search=>new URLSearchParams(search||'').get('defense')==='classic'?'classic':'assist';
+ const enabled=typeof location==='undefined'||defenseMode(location.search)==='assist';
+ return {ballScale,clock,poseFor,defenseMode,enabled};
+})();
+if(typeof window!=='undefined')window.JAYOCombatAssist=JAYOCombatAssist;
+if(typeof module!=='undefined')module.exports=JAYOCombatAssist;

@@ -14,3 +14,7 @@
  .projectile.cricket.six-projectile{width:clamp(17px,2.4vw,25px);height:clamp(17px,2.4vw,25px)}
  .projectile.thunder-projectile:not(.cricket),.projectile.cricket.king-projectile:not(.six-projectile){width:34px;height:34px}
 }
+
+/* Accuracy is visual only; do not change the normalized tracking hit radius. */
+.projectile:not(.has-3d-ball){transform:translate(-50%,-50%) rotate(var(--spin,0deg)) scale(var(--depth,1)) scale(var(--accuracy-scale,1))}
+.projectile.has-3d-ball,.projectile.cricket.has-3d-ball{transform:translate(-50%,-50%) scale(var(--depth,1)) scale(var(--accuracy-scale,1))}

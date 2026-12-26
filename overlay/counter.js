@@ -18,10 +18,11 @@ window.JAYOCounter=(()=>{
   reset();setKeeper(keeper);windowState={start,ringStart:start,center:start+duration*.58,width,keeper,attempt:null,available:true};
   control.dataset.defensePhase='counter';control.dataset.ready='true';button.setAttribute('aria-disabled','false');label.textContent=keeper?'WAIT TO CATCH':'WAIT TO COUNTER';window.JAYOTimingHUD?.volleyFrame(windowState,start,'charging',label.textContent);
  }
- function beginVolley(start,centerMs,width,keeper=false,cleanWidth=width,onCommit=null){
+ function beginVolley(start,centerMs,width,keeper=false,cleanWidth=width,onCommit=null,timeSource=null,assist=false){
   reset();setKeeper(keeper);
-  windowState={start,ringStart:performance.now(),center:start+centerMs,width,cleanWidth:Math.min(width,cleanWidth),keeper,volley:true,attempt:null,available:true,onCommit};
-  control.dataset.volley='active';control.dataset.phase='charging';button.setAttribute('aria-disabled','false');label.textContent=keeper?'TAP GREEN TO CATCH':'TAP GREEN TO CAPTURE';window.JAYOTimingHUD?.volleyFrame(windowState,performance.now(),'charging',label.textContent);
+  const virtualNow=timeSource?timeSource(performance.now()):performance.now();
+  windowState={start,ringStart:virtualNow,center:start+centerMs,width,cleanWidth:Math.min(width,cleanWidth),keeper,volley:true,attempt:null,available:true,onCommit,timeSource,assist};
+  control.dataset.volley='active';control.dataset.phase='charging';button.setAttribute('aria-disabled','false');label.textContent=keeper?'TAP GREEN TO CATCH':'TAP GREEN TO CAPTURE';window.JAYOTimingHUD?.volleyFrame(windowState,virtualNow,'charging',label.textContent);
  }
  function canTap(){return !!(windowState?.volley&&windowState.available&&windowState.attempt===null);}
  function setOpportunity(available,cleanWidth){
@@ -31,6 +32,9 @@ window.JAYOCounter=(()=>{
  }
  function press(now){
   const s=windowState;if(!s||s.attempt!==null||!s.available)return false;
+  const dist=now-s.center;
+  // A premature tap should not burn the only capture attempt before amber opens.
+  if(s.volley&&s.assist&&Math.abs(dist)>s.width/2){label.textContent=dist<0?'WAIT FOR GREEN':'WINDOW CLOSED';return false;}
   if(s.onCommit&&s.onCommit()===false)return false;
   s.attempt=now-s.center;const clean=Math.abs(s.attempt)<=(s.cleanWidth??s.width)/2,amber=s.volley&&Math.abs(s.attempt)<=s.width/2;
   control.dataset.phase='pressed';control.dataset.result=clean?'clean':amber?'deflect':'miss';
@@ -40,13 +44,13 @@ window.JAYOCounter=(()=>{
   window.JAYOTimingHUD?.volleyFrame(s,now,clean?'clean':amber?'deflect':'miss',label.textContent,true);
   return true;
  }
- function captureTap(now=performance.now()){return canTap()&&press(now);}
+ function captureTap(now=performance.now()){return canTap()&&press(windowState.timeSource?windowState.timeSource(now):now);}
  // Pointer gestures in tracking are classified by JAYOEvade; this listener is
  // retained only for the legacy counter preview. Accessibility activation and
  // C key are single-click equivalents of a short stationary tap.
  button.addEventListener('pointerdown',e=>{if(windowState&&!windowState.volley){e.preventDefault();press(performance.now());}});
- button.addEventListener('click',e=>{if(e.detail===0&&windowState)press(performance.now());});
- window.addEventListener('keydown',e=>{if(windowState&&e.key.toLowerCase()==='c'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();press(performance.now());}});
+ button.addEventListener('click',e=>{if(e.detail===0&&windowState){if(windowState.volley)captureTap();else press(performance.now());}});
+ window.addEventListener('keydown',e=>{if(windowState&&e.key.toLowerCase()==='c'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();if(windowState.volley)captureTap();else press(performance.now());}});
  function update(now){
   const s=windowState;if(!s||s.attempt!==null)return;
   if(!s.available){window.JAYOTimingHUD?.volleyFrame(s,now,'incoming','MOVE · DODGE');return;}
@@ -54,7 +58,7 @@ window.JAYOCounter=(()=>{
   control.style.setProperty('--counter-progress',progress*100+'%');
   const perfect=Math.abs(dist)<=(s.cleanWidth??s.width)/2,near=s.volley?Math.abs(dist)<=s.width/2:s.keeper&&Math.abs(dist)<=s.width*.85;
   control.dataset.phase=perfect?'perfect':near?'near':dist>0?'late':'charging';
-  label.textContent=perfect?(s.volley?(s.keeper?'TAP TO CATCH':'TAP TO CAPTURE'):'TAP NOW!'):near?(s.volley?'TAP TO DEFLECT':'GLANCING SAVE'):dist>0?'TOO LATE':s.volley?'DODGE · WAIT FOR GREEN':s.keeper?'WAIT TO CATCH':'WAIT TO COUNTER';
+  label.textContent=perfect?(s.volley?(s.keeper?'TAP NOW · CATCH':'TAP NOW · CAPTURE'):'TAP NOW!'):near?(s.volley?'TAP TO DEFLECT':'GLANCING SAVE'):dist>0?'TOO LATE':s.volley?'MOVE TO RIM · WAIT FOR GREEN':s.keeper?'WAIT TO CATCH':'WAIT TO COUNTER';
   window.JAYOTimingHUD?.volleyFrame(s,now,control.dataset.phase,label.textContent);
  }
  function end(){const attempt=windowState?.attempt??null;reset();return attempt;}

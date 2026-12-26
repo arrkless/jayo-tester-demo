@@ -4,6 +4,7 @@ window.JAYOEvade=(()=>{
  const control=document.getElementById('evadeControl'),stick=document.getElementById('evadeStick'),label=document.getElementById('evadeStatus'),fighter=document.getElementById('pFighter'),stage=document.getElementById('stage');
  let aiming=null,active=null,offset={x:0,y:0},vector={x:0,y:0},pointer=null,origin=null,dragging=false,keys=new Set(),raf=0,resolveWindow=null,tapAt=null,tapEligible=false,attackRaf=0;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const assisted=window.JAYOCombatAssist?.enabled!==false,deadzone=assisted?10:7,tapDuration=assisted?260:220;
  function position(x,y){offset={x,y};fighter.style.setProperty('--evade-x',x+'px');fighter.style.setProperty('--evade-y',y+'px');}
  function input(x,y){const len=Math.hypot(x,y)||1;vector={x:x/Math.max(1,len),y:y/Math.max(1,len)};if(active&&!active.tracking&&!active.engaged&&Math.hypot(vector.x,vector.y)>.2){active.engaged=true;position(offset.x+vector.x*active.radius*.16,offset.y+vector.y*active.radius*.12);}if(aiming){const lane=aimLane(vector);if(aiming.returnAim)label.textContent=lane?"RELEASE · "+lane.toUpperCase():"SWIPE TO RETURN";else if(aiming.chargeStart!==null)attackFeedback(performance.now());else label.textContent="DRAG & HOLD";control.dataset.aimLane=lane||"";}const travel=Math.min(19,stick.clientWidth*.27);stick.style.setProperty('--knob-x',vector.x*travel+'px');stick.style.setProperty('--knob-y',vector.y*travel+'px');}
  function aimLane(v){if(Math.hypot(v.x,v.y)<.24)return null;return Math.abs(v.x)>=Math.abs(v.y)?(v.x>0?'right':'left'):(v.y>0?'backward':'forward');}
@@ -36,16 +37,16 @@ window.JAYOEvade=(()=>{
   });
  }
  function keyVector(){input(Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a')),Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w')));}
- function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<7)return;dragging=true;input(dx/(r.width*.34),dy/(r.height*.34));}
+ function point(e){const r=stick.getBoundingClientRect(),dx=e.clientX-origin.x,dy=e.clientY-origin.y;if(!dragging&&Math.hypot(dx,dy)<deadzone)return;dragging=true;input(dx/(r.width*.34),dy/(r.height*.34));}
  stick.addEventListener('pointerdown',e=>{if((!active&&!aiming)||pointer!==null)return;e.preventDefault();pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};dragging=false;tapAt=performance.now();tapEligible=!!(active?.tracking&&window.JAYOCounter?.canTap());if(aiming&&!aiming.returnAim)startCharge();stick.setPointerCapture(pointer);});
  stick.addEventListener('pointermove',e=>{if((active||aiming)&&e.pointerId===pointer){e.preventDefault();point(e);}});
  function release(e){
   if(e.pointerId!==pointer)return;
   const valid=e.type!=='pointercancel'&&e.type!=='lostpointercapture';
-  if(valid&&origin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>=7&&!dragging)point(e);
+  if(valid&&origin&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>=deadzone&&!dragging)point(e);
   const lane=aiming&&dragging?aimLane(vector):null;
   const error=aiming&&!aiming.returnAim&&aiming.chargeStart!==null?performance.now()-aiming.chargeStart-TurnEngine.attackTimingTuning.centerMs:null;
-  const capture=valid&&active?.tracking&&tapEligible&&!dragging&&tapAt!==null&&performance.now()-tapAt<=220;
+  const capture=valid&&active?.tracking&&(tapEligible||(assisted&&window.JAYOCounter?.canTap()))&&!dragging&&tapAt!==null&&performance.now()-tapAt<=tapDuration;
   pointer=null;origin=null;dragging=false;tapAt=null;tapEligible=false;input(0,0);
   if(aiming&&lane&&valid)endAim(lane,error);else if(aiming&&!aiming.returnAim){clearCharge();label.textContent='DRAG & HOLD';}else if(capture)window.JAYOCounter?.captureTap(performance.now());
  }

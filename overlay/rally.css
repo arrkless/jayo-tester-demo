@@ -140,3 +140,18 @@
 
 /* Injury penalties are match-local, shown inline to preserve arena space. */
 .hud-statline .injured-stat{color:#ffb675;font-weight:800;white-space:nowrap}.injured-stat small{font-size:.82em;color:#ff977b;margin-left:1px;font-weight:750}
+
+/* V96: visual accuracy and capture accessibility; geometry stays in TurnEngine. */
+.projectile:not(.has-3d-ball){transform:translate(-50%,-50%) rotate(var(--spin,0deg)) scale(var(--depth,1)) scale(var(--accuracy-scale,1))}
+.projectile.has-3d-ball,.projectile.cricket.has-3d-ball{transform:translate(-50%,-50%) scale(var(--depth,1)) scale(var(--accuracy-scale,1))}
+.stage[data-capture-slow="true"] .tracking-lock-state{color:#e2ff87;border-color:#c9ff32;background:#1a2c10}
+.stage[data-capture-slow="true"] .shared-defense[data-volley="active"][data-phase="perfect"] #evadeStick{box-shadow:0 0 0 4px #c9ff3255,0 0 24px #c9ff3288;border-color:#d6ff60;background:#223b1c}
+.stage[data-capture-slow="true"] .shared-defense[data-volley="active"][data-phase="perfect"] .evade-knob{background:#c9ff32!important}
+.stage .shared-defense[data-volley="active"][data-phase="perfect"] #evadeStatus{font-weight:950;color:#dcff7b;text-shadow:0 1px 2px #000}
+.injury-callout{position:absolute;transform:translate(-50%,-50%);z-index:22;white-space:nowrap;font-size:clamp(11px,2.8vw,16px);font-weight:950;letter-spacing:.035em;color:#fff3d2;background:#251712e8;border:1px solid #ffac64;padding:5px 8px;border-radius:4px;text-shadow:0 1px 2px #000;pointer-events:none}
+.injury-callout[data-region="leg"],.injury-callout[data-region="arm"]{color:#ffdc91;border-color:#ffb872}
+.stage .fighter[data-impairment="true"][data-injury="leg"]:not(.rig-ready) img{animation:v96LimpIdle 1.7s ease-in-out infinite;transform-origin:50% 100%}
+.stage .fighter[data-impairment="true"][data-injury="arm"]:not(.rig-ready) img{animation:v96ArmIdle 2s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes v96LimpIdle{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(2deg) translateY(-3px)}}
+@keyframes v96ArmIdle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(-4deg) translateY(1px)}}
+@media(prefers-reduced-motion:reduce){.stage .fighter[data-impairment="true"]:not(.rig-ready) img{animation:none}}

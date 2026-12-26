@@ -25,11 +25,11 @@ window.JAYORings=(()=>{
  let rise=0,riseAt=0;
  function reset(){rise=0;riseAt=0;}
  /* ring: centre and size on the normal picture. feetY: where the athlete stands; what is nearer than that is drawn in front of them. */
- function floor(back,front,{x,y,w,h,floorY,feetY,locked,safe,split,dodged,pieces,lift=0,area=0}){
+ function floor(back,front,{x,y,w,h,floorY,feetY,locked,safe,split,dodged,pieces,lift=0,area=0,follow=.6}){
   const cam=camera(),up=lift>0&&window.JAYOOverhead?.active?.(),k=up?mix(1,.43/.75,lift):1,cy=floorY+(y-floorY)*k,rx=w/2,ry=h/2*k;
   const show=up?p=>JAYOOverhead.project(p,lift):cam.flat,mid=cam.flat(cam.floor(x,cy)).scale;
-  // It lies low while the shot still follows you and stands up when the spot is fixed.
-  const now=performance.now(),dt=riseAt?Math.min(60,now-riseAt):16;riseAt=now;rise+=((locked?1:.35)-rise)*(1-Math.exp(-dt/55));
+  // It lies low while the shot still follows you, grows as the lock gets close, and stands up when the spot is fixed.
+  const now=performance.now(),dt=riseAt?Math.min(60,now-riseAt):16;riseAt=now;rise+=((locked?1:mix(.12,.55,follow))-rise)*(1-Math.exp(-dt/55));
   const px=clamp($('#stage').clientHeight*.031,9,15),tall=px*rise/mid,thick=px*1.05/Math.max(rx,1);
   const at=(t,r,H)=>{const p=cam.floor(x+Math.cos(t)*rx*r,cy+Math.sin(t)*ry*r);p.y=H;return show(p);};
   const seg=[];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;

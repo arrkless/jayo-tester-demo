@@ -18,8 +18,10 @@ window.JAYOBurst=(()=>{
  }
  function begin({layer,first,from,count,path,flightMs,sender,stage,charge=0,trail=null}){
   const balls=[first];
+  first.style.width=first.style.height=Math.min(24,Math.max(15,stage.clientWidth*.042))+'px';
   for(let i=1;i<count;i++){const n=first.cloneNode(false);layer.append(n);balls.push(n);}
-  const size=Math.min(30,Math.max(18,stage.clientWidth*.05)),away=balls.map(()=>0),last=balls.map(()=>({...from}));
+  // Six small balls, always a gap between them. size is a ball's width.
+  const size=Math.min(24,Math.max(15,stage.clientWidth*.042)),gap=size*1.42,away=balls.map(()=>0),last=balls.map(()=>({...from}));
   let previous=null,lastTrail=0,ended=false,state=null;
   // Where ball i is heading: dodged balls pass on the far side of the aim point from the athlete.
   function place(i,s){
@@ -28,8 +30,8 @@ window.JAYOBurst=(()=>{
    // Dead in line, there is no far side yet, so use the side of the flight path.
    const out=d>6?{x:dx/d,y:dy/d}:{x:-flight.y,y:flight.x},side={x:-out.y,y:out.x};
    const row=i%3-1,rank=i<3?-.5:.5,a=ease(away[i]);
-   const near={x:aim.x-out.x*Math.min(d*.45,26)+side.x*row*size*.62+out.x*rank*size*.5,y:aim.y-out.y*Math.min(d*.45,26)+side.y*row*size*.62+out.y*rank*size*.5};
-   const far={x:aim.x+out.x*(size*(1+(i%3)*.95))+side.x*rank*size*1.5,y:aim.y+out.y*(size*(1+(i%3)*.95))+side.y*rank*size*1.5};
+   const near={x:aim.x-out.x*Math.min(d*.45,26)+side.x*row*gap+out.x*rank*gap,y:aim.y-out.y*Math.min(d*.45,26)+side.y*row*gap+out.y*rank*gap};
+   const far={x:aim.x+out.x*(size*1.3+(i%3)*gap)+side.x*rank*size*1.8,y:aim.y+out.y*(size*1.3+(i%3)*gap)+side.y*rank*size*1.8};
    const target={x:near.x+(far.x-near.x)*a,y:near.y+(far.y-near.y)*a};
    const p=window.JAYOTrajectory.point(from,target,t,path,stage.clientHeight);
    // One bat contact, then the six spread quickly into two staggered ranks.
@@ -53,7 +55,7 @@ window.JAYOBurst=(()=>{
     n.dataset.burst=!s.locked?'':goal?'dodged':'incoming';
     n.style.setProperty('--spin',s.t*1080+i*53+'deg');n.style.opacity=String(goal?clamp(1-(s.t-1.12)/.3,0,1):1);
     window.JAYOBall?.draw(n,path,s.t,sender,charge);
-    if(trailNow)trail(p,last[i]);last[i]=p;points.push(p);
+    if(trailNow)trail(p,last[i],goal);last[i]=p;points[i]={x:p.x,y:p.y,r:size*.55,dodged:!!goal&&!!s.locked};
    });
    return points;
   }

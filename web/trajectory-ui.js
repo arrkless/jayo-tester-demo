@@ -16,6 +16,7 @@ const JAYOTrajectory=(()=>{
   if(path==='HIGH ARC')y-=wave*Math.min(100,stageHeight*.18);
   if(path==='CURVE')y-=wave*42;
   if(path==='LOW SKIM')y+=wave*30;
+  // 'DRIVEN', a headed volley, keeps the straight line: from the forehead flat down to the feet.
   return {x,y};
  }
  // How big the bomb punt looks: 0 is its real size, 1 its biggest, at the top. It is back to real size before it lands. Looks only.

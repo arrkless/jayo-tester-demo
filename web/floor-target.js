@@ -28,7 +28,7 @@ const JAYOFloorTarget=(()=>{
   let at={x:p.x,y:p.y,w:p.w,h:p.h};if(lift){const g=window.JAYOOverhead,q=(x,y)=>g.project(g.floor(x,y),lift),cy=input.floorY+(p.y-input.floorY)*k,L=q(p.x-p.w/2,cy),R=q(p.x+p.w/2,cy),T=q(p.x,cy-p.h*k/2),B=q(p.x,cy+p.h*k/2);at={x:(L.x+R.x)/2,y:(T.y+B.y)/2,w:R.x-L.x,h:B.y-T.y};}
   el.style.left=at.x+'px';el.style.top=at.y+'px';el.style.width=at.w+'px';el.style.height=at.h+'px';
   const back=document.getElementById('floorBack'),front=document.getElementById('floorFront'),b=document.getElementById('floorCheck');back.hidden=front.hidden=false;
-  const edge=window.JAYORings.floor(back,front,{...p,floorY:input.floorY,feetY:lift>.02?null:input.floorY+(input.shotY||0)*input.radius*FLOOR,pieces:input.sixLeft==null?0:6,lift,area:input.area||0});
+  const edge=window.JAYORings.floor(back,front,{...p,floorY:input.floorY,feetY:lift>.02?null:input.floorY+(input.shotY||0)*input.radius*FLOOR,pieces:input.sixLeft==null?0:6,lift,area:input.area||0,follow:input.follow??.6});
   b.hidden=!p.safe;b.style.left=edge.x+'px';b.style.top=Math.min(edge.y,(el.parentElement?.clientHeight||Infinity)-20)+'px';
   return p;
  }

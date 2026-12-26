@@ -32,7 +32,7 @@
       rays(center,q,17,a*.7);
     }
     // The giant punt burns: a fire halo the size of the ball, and flame tongues streaming off the side it came from.
-    function fireball(p,trail,now){
+    function fireball(p,trail,now,long=1){
       const r=p.r||14,q=trail[Math.max(0,trail.length-4)]||p,vx=p.x-q.x,vy=p.y-q.y,speed=Math.hypot(vx,vy),mix=clamp(speed/18);
       const back=Math.atan2(-vy*mix-(1-mix),-vx*mix),halo=ctx.createRadialGradient(p.x,p.y,r*.7,p.x,p.y,r*1.5);
       halo.addColorStop(0,c.core+'ff');halo.addColorStop(.38,c.mid+'d8');halo.addColorStop(.68,c.glow+'70');halo.addColorStop(1,c.glow+'00');
@@ -40,7 +40,7 @@
       for(const [n,color,size,alpha] of [[9,c.glow,1.5,.55],[8,c.mid,1.05,.7],[6,c.core,.6,.75]]){
         ctx.fillStyle=color;ctx.globalAlpha=alpha;
         for(let k=0;k<n;k++){
-          const off=((k+.5)/n-.5)*2.5,a=back+off,flick=.72+.28*Math.sin(now*.013+k*2.4+size*5),len=r*size*flick*(1-.52*Math.abs(off)/1.25),w=.2+.05*size;
+          const off=((k+.5)/n-.5)*2.5,a=back+off,flick=.72+.28*Math.sin(now*.013+k*2.4+size*5),len=r*size*flick*(1-.52*Math.abs(off)/1.25)*(1+(long-1)*Math.max(0,1-Math.abs(off))),w=.2+.05*size;
           const tip={x:p.x+Math.cos(a)*r*.92+Math.cos(back+off*.35)*len,y:p.y+Math.sin(a)*r*.92+Math.sin(back+off*.35)*len};
           const l={x:p.x+Math.cos(a-w)*r*.95,y:p.y+Math.sin(a-w)*r*.95},m={x:p.x+Math.cos(a+w)*r*.95,y:p.y+Math.sin(a+w)*r*.95},bend=Math.sin(now*.009+k)*r*.1;
           ctx.beginPath();ctx.moveTo(l.x,l.y);ctx.quadraticCurveTo((l.x+tip.x)/2+bend,(l.y+tip.y)/2,tip.x,tip.y);ctx.quadraticCurveTo((m.x+tip.x)/2+bend,(m.y+tip.y)/2,m.x,m.y);ctx.fill();
@@ -52,10 +52,15 @@
       for(let i=0;i<positions.length;i++){const p=positions[i],trail=tails[i]||[];if(!p)continue;
         // The giant punt burns: a fire halo that follows the ball's size, with flames streaming off it.
         if(punt){fireball(p,trail,now);continue;}
-        for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,(gold?12:16)*age,.18*age);stroke([trail[j-1],trail[j]],c.mid,(gold?5:6)*age,.66*age);stroke([trail[j-1],trail[j]],c.core,1.5*age,.8*age);}
-        glow(p,gold?24:36,.65);
-        if(!gold){for(let k=0;k<3;k++){const a=now*.006+k*tau/3;bolt(p,{x:p.x+Math.cos(a)*34,y:p.y+Math.sin(a)*28},i*13+k+Math.floor(now/90)*19,.53,.9);}}
-        else {ring(p,13, .65,now*.003+i,.65,.72);}
+        // King's Six: every ball still coming is its own small fireball. A dodged one goes out and leaves a green streak, like its piece of the feet ring.
+        if(gold){
+          if(p.dodged){for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],'#7dff3c',5*age,.5*age);}continue;}
+          for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,(p.r||9)*1.5*age,.30*age);stroke([trail[j-1],trail[j]],c.mid,(p.r||9)*.7*age,.55*age);}
+          fireball({x:p.x,y:p.y,r:(p.r||9)*1.12},trail,now+i*137,2.3);continue;
+        }
+        for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,16*age,.18*age);stroke([trail[j-1],trail[j]],c.mid,6*age,.66*age);stroke([trail[j-1],trail[j]],c.core,1.5*age,.8*age);}
+        glow(p,36,.65);
+        {for(let k=0;k<3;k++){const a=now*.006+k*tau/3;bolt(p,{x:p.x+Math.cos(a)*34,y:p.y+Math.sin(a)*28},i*13+k+Math.floor(now/90)*19,.53,.9);}}
       }
     }
     function impact(now,q){
@@ -72,7 +77,7 @@
     }
     const session={
       charge(getPoint,getBody,ms){phase='charge';start=performance.now();duration=ms;point=getPoint;body=getBody;},
-      flight(points){if(phase!=='flight'){phase='flight';tails=[];}positions=points.map(z=>z?{x:z.x,y:z.y,r:z.r}:null);positions.forEach((z,i)=>{if(!z){tails[i]=[];return;}let list=tails[i]||(tails[i]=[]);list.push(z);if(list.length>9)list.shift();});},
+      flight(points){if(phase!=='flight'){phase='flight';tails=[];}positions=points.map(z=>z?{x:z.x,y:z.y,r:z.r,dodged:z.dodged}:null);positions.forEach((z,i)=>{if(!z){tails[i]=[];return;}let list=tails[i]||(tails[i]=[]);list.push(z);if(list.length>9)list.shift();});},
       impact(pt,blocked=false,scale=1){phase='impact';start=performance.now();duration=700;point={...pt};guarded=blocked;strength=clamp(scale,.25,1);positions=[];tails=[];},
       fade(pt){phase='fade';start=performance.now();duration=300;point={...pt};strength=.33;guarded=true;},
       cancel(){live=false;canvas.remove();if(current===session){delete stage.dataset.signature;current=null;}}

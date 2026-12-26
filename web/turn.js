@@ -70,7 +70,8 @@ const TurnEngine=(()=>{
  const athleteAccuracy=a=>a?.id==='men-soccer-erling-haaland'?1:0;
  const momentum=f=>f?.momentum||0;
  const startingMomentum=teamSize=>teamSize===1?75:0;
- const damageScale=teamSize=>teamSize===1?.4:1;
+ // 1v1 was .4 until shots led a runner and more of them landed: .33 keeps battles as long as they were.
+ const damageScale=teamSize=>teamSize===1?.33:1;
  const roundLimit=teamSize=>teamSize===1?40:20*teamSize;
  // Long 1v1 duels give cricket more opportunities to absorb damage.
  // Preserve cricket's bat block; compensate football's passive mobility only in duels.
@@ -299,7 +300,7 @@ const TurnEngine=(()=>{
  const trackingTuning={ownerSkillBlend:.79,ticks:20,lockFraction:.52,contactFraction:.80,directRadius:0.12,outerRadius:0.41,
   baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,burstBallReturn:.25,returnSpeed:.93,minReturnFlight:700,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,soccerInterceptReach:.065,soccerReturnWindowScale:1.15,lateCaptureEnabled:true,firstSoccerGreenScale:1.10,firstCricketGreenScale:1.13,firstSoccerOuterScale:1.08,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
   firstWindow:185,duelWindowAdjustment:-20,eliminationWindowAdjustment:25,rotationWindowAdjustment:-25,blockWindow:1.5,windowScale:.96,trackingAttempt:.68,travelCostThreshold:.10,returnMinWindow:85,
-  duelBlockWindow:2.6,duelMobilityScale:0.38,eliminationMobilityScale:1.80,rotationMobilityScale:0.6,teamReactionBonus:.03,reactionBase:.40,reactionSkill:.05,reactionJitter:.25,directionBlend:.55,dodgeControl:.40,spreadHit:.075,spreadMiss:.62,moveEnergyCost:1};
+  duelBlockWindow:2.6,duelMobilityScale:0.38,eliminationMobilityScale:1.80,rotationMobilityScale:0.6,teamReactionBonus:.03,reactionBase:.48,reactionSkill:0,reactionJitter:.12,reactionJitterSkill:.075,directionBlend:.55,dodgeControl:.40,spreadHit:.075,spreadMiss:.62,moveEnergyCost:1};
  // Goalkeepers: a catch cannot be returned for damage like a volley, so it gets a green window in line
  // with field players and pays out energy and ultimate charge instead.
  const keeperTuning={greenWindowScale:2,catchEnergy:2,catchMomentum:10};
@@ -313,10 +314,31 @@ const TurnEngine=(()=>{
  // leaves him on the ground, so the hit does more damage. High balls hang, so he gets away from them faster instead.
  const slideTuning={role:'Defender',reach:.10,greenScale:1.15,missRisk:.4,highSpeed:1.2};
  const canSlide=(athlete,move)=>athlete?.role===slideTuning.role&&!!move&&move.tag!=='aerial'&&!move.bomb;
+ // Haaland heads a volley when the ball reaches him at head height. Nothing is rolled: it is where the ball arrives
+ // against where he stands. `height` is ball centre above his chest, in arena units (.10 is his shoulders, .56
+ // his forehead); `side` is how far to either side his head can still meet it. `rise` is the shape of the shot: lobs and punts
+ // drop in from above, skimming shots stay down. The return is driven flat at the opponent's feet: it arrives sooner
+ // (`flight`) for the same damage. A burst is headed only when a single ball is left.
+ const headerTuning={athlete:'men-soccer-erling-haaland',height:.10,side:.34,rise:{aerial:.10,bomb:.12,ground:-.20},flight:.70};
+ function headerArrival(shot){
+  const t=headerTuning,m=shot.move,balls=sixVolley(m)?shot.contact?.hitBalls??6:m.balls||1;
+  if(shot.receiver.athlete.id!==t.athlete||balls>1)return false;
+  const rise=m.bomb?t.rise.bomb:t.rise[m.tag]||0;
+  return (shot.y-shot.aimY)*.75+rise>=t.height&&Math.abs(shot.aimX-shot.x)<=t.side;
+ }
  // Return fatigue: a volley costs 1 energy, then 2, then 3 for each one tried in a row, hit or miss.
  // A clean dodge clears it and Recover takes one step off. Attacking does not, or it would never build up.
  const fatigueTuning={energyStep:1,maxSteps:2,recoverSteps:1};
  const volleyCostNext=f=>trackingTuning.initialVolleyCost+fatigueTuning.energyStep*(f?.volleyFatigue||0);
+ // Tracker: the more accurate the shot, the further it aims ahead of a runner, so running one way from the kick meets the
+ // ball. It locks where it is aimed at lockMs; standing until then, or cutting back as it locks, leaves it behind.
+ // Seconds of lead at 65% accuracy or less, and at 100%; returned volleys the same. High balls lead less. A bomb locks
+ // early and is aimed at a wide area, so it needs more. Checked for every athlete by qa/balance/check.cjs.
+ const trackerTuning={leadMin:.36,leadMax:.56,highShot:.7,bomb:1.2,returned:1};
+ function trackerLead(move,depth=0){
+  const t=trackerTuning;
+  return (t.leadMin+(t.leadMax-t.leadMin)*clamp((move.acc-65)/35,0,1))*(depth?t.returned:move.bomb?t.bomb:move.tag==='aerial'?t.highShot:1);
+ }
  const trackingLane=(r=Math.random)=>r()*Math.PI*2;
  const rallyCalibrationByMode=Object.freeze({"duel":{"firstSoccerGreenScale":1.475,"firstCricketGreenScale":1.465,"firstSoccerOuterScale":1.22,"rallyGreenWindowScale":0.93,"soccerRallyGreenWindowScale":1.03},"elimination":{"firstSoccerGreenScale":1.42,"firstCricketGreenScale":1.46,"firstSoccerOuterScale":1.15,"rallyGreenWindowScale":0.98,"soccerRallyGreenWindowScale":1.07},"rotation":{"firstSoccerGreenScale":1.42,"firstCricketGreenScale":1.44,"firstSoccerOuterScale":1.18,"rallyGreenWindowScale":0.98,"soccerRallyGreenWindowScale":1.07}});
  function trackingProfile(move,receiver,depth=0,chase=false){
@@ -348,7 +370,7 @@ const TurnEngine=(()=>{
   const centerMs=windupMs+flightMs;
   const speed=clamp((trackingTuning.moveSpeed+trackingTuning.agilitySpeed*(a.agility-75)*(a.battleSize===1?trackingTuning.duelMobilityScale:a.battleRules==='elimination'?trackingTuning.eliminationMobilityScale:trackingTuning.rotationMobilityScale))*(1+physical)*(.78+.22*passiveDodgeFactor(receiver.hp))*(high?slideTuning.highSpeed:1),.42,1.55);
   return {depth,windupMs,flightMs,totalMs,windowMs,volleyWindowMs,slide,greenWindowScale:isKeeper(a)?(depth?1:keeperTuning.greenWindowScale):(slide?slideTuning.greenScale:1)*(a.sport==='soccer'?rallyCalibration.soccerRallyGreenWindowScale*(depth?1:rallyCalibration.firstSoccerGreenScale):rallyCalibration.rallyGreenWindowScale*(depth?1:rallyCalibration.firstCricketGreenScale)),pressure,lockMs,contactMs,centerMs,speed,
-    trackRate:trackingTuning.baseTrack+trackingTuning.accuracyTrack*clamp((move.acc-65)/35,0,1),
+    lead:trackerLead(move,depth),trackRate:trackingTuning.baseTrack+trackingTuning.accuracyTrack*clamp((move.acc-65)/35,0,1),
     directRadius:depth?trackingTuning.returnDirectRadius:bomb?punt.directRadius:trackingTuning.directRadius,outerRadius:depth?trackingTuning.returnOuterRadius:bomb?punt.outerRadius:trackingTuning.outerRadius,
     interceptRadius:(depth?trackingTuning.returnOuterRadius:bomb?punt.outerRadius:trackingTuning.outerRadius)+(fieldSoccer&&!bomb?trackingTuning.soccerInterceptReach*clamp((a.agility-65)/20,.25,1.25):0)+(slide?slideTuning.reach:0)};
  }
@@ -409,7 +431,9 @@ const TurnEngine=(()=>{
   if(trackingDt>0){
    const alpha=1-Math.exp(-p.trackRate*trackingDt);
    const f=clamp(trackingDt/dt,0,1),x=oldX+(shot.x-oldX)*f,y=oldY+(shot.y-oldY)*f;
-   shot.aimX+=(x+shot.biasX-shot.aimX)*alpha;shot.aimY+=(y+shot.biasY-shot.aimY)*alpha;
+   // Where the runner will be, not where they are: this step's speed, carried forward by the lead.
+   const lead=(p.lead||0)/dt,leadX=(shot.x-oldX)*lead,leadY=(shot.y-oldY)*lead;
+   shot.aimX+=(x+leadX+shot.biasX-shot.aimX)*alpha;shot.aimY+=(y+leadY+shot.biasY-shot.aimY)*alpha;
   }
   shot.t=until;
   if(until>=p.contactMs-1e-7){classifyTracking(shot);}
@@ -433,7 +457,7 @@ const TurnEngine=(()=>{
   // A reach just outside the burst catches the single nearest ball.
   const burst=hitBalls===null?null:{dodged:6-hitBalls,incoming:hitBalls,returned:returned?Math.max(1,hitBalls):0};
   const damage=clean?0:shot.move.damage*(remainingHits===null?Math.min(1,fraction*(deflected?residual:risk)):Math.min(1,remainingHits/6*risk));
-  return {injuryRegion:impactRegion(shot,{damage,zone,returned,caught}),zone,originalZone,intercept,interceptAttempt,initialCanVolley:shot.initialCanVolley,everCanVolley:shot.everCanVolley,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
+  return {header:returned&&headerArrival(shot),injuryRegion:shot.move.header&&damage>0?'leg':impactRegion(shot,{damage,zone,returned,caught}),zone,originalZone,intercept,interceptAttempt,initialCanVolley:shot.initialCanVolley,everCanVolley:shot.everCanVolley,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
    counterCost:attempted?(deflected&&trackingTuning.firstDeflectCost>=0?Math.min(trackingVolleyCost(shot),trackingTuning.firstDeflectCost):trackingVolleyCost(shot)):0,returned,caught,deflected,hitBalls:remainingHits,burst,
    damage,moved:movementCost>0,accurate:shot.accurate};
  }
@@ -445,7 +469,8 @@ const TurnEngine=(()=>{
   // Human input and contact geometry are unchanged. The revised simulation-only
   // policy compresses owner defensive differences to account for the new attack skill axis.
   const raw=skillValue('counterErrorMs',230),skillRel=clamp((raw-120)/200,0,1);
-  const reaction=p.windupMs+Math.max(0,p.flightMs*(trackingTuning.reactionBase+(trackingTuning.reactionSkill+(shot.receiver.athlete.battleSize===3?trackingTuning.teamReactionBonus:0))*skillRel+(random()-.5)*trackingTuning.reactionJitter));
+  // Computer owners aim to go as the shot locks. The less skilled they are, the further off they are, early or late.
+  const reaction=p.windupMs+Math.max(0,p.flightMs*(trackingTuning.reactionBase+(trackingTuning.reactionSkill+(shot.receiver.athlete.battleSize===3?trackingTuning.teamReactionBonus:0))*skillRel+(random()-.5)*(trackingTuning.reactionJitter+trackingTuning.reactionJitterSkill*skillRel)));
   const [lx,ly]=laneVector(shot.placement),angle=Math.atan2(-ly,-lx)+(random()*2-1)*(180+(dirError-180)*trackingTuning.directionBlend)*Math.PI/180;
   const strength=clamp(.80+(random()*2-1)*dodgeError*trackingTuning.dodgeControl,.25,1);
   return {input(t){if(!attempt||t<reaction)return {x:0,y:0};return {x:Math.cos(angle)*strength,y:Math.sin(angle)*strength};},
@@ -496,9 +521,9 @@ const TurnEngine=(()=>{
  }
  function trackingExchangeShot(exchange,actor,target,random=Math.random,placement=attackPlacement(random)){
   const side=exchange.receiver,f=side==='actor'?actor:target,other=side==='actor'?target:actor;
-  const move=exchange.depth?{...exchange.original,bomb:false,name:'Counter Return',tag:'power',ultimate:false,damage:(exchange.baseDamage??exchange.original.damage)*trackingTuning.returnFraction*(exchange.balls?exchange.balls*trackingTuning.burstBallReturn:1),balls:exchange.balls,
+  const move=exchange.depth?{...exchange.original,bomb:false,name:'Counter Return',header:!!exchange.header,tag:exchange.header?'ground':'power',ultimate:false,damage:(exchange.baseDamage??exchange.original.damage)*trackingTuning.returnFraction*(exchange.balls?exchange.balls*trackingTuning.burstBallReturn:1),balls:exchange.balls,
    // The returning athlete supplies accuracy, not the original shooter's rating.
-   acc:clamp((other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).reduce((sum,m)=>sum+m.acc,0)/Math.max(1,other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).length))-3+trackingTuning.returnAccuracyBonus,0,99),flightFactor:1,initialFlightMs:trackingProfile({...exchange.original,bomb:false},target).flightMs}:exchange.original;
+   acc:clamp((other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).reduce((sum,m)=>sum+m.acc,0)/Math.max(1,other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).length))-3+trackingTuning.returnAccuracyBonus,0,99),flightFactor:1,initialFlightMs:trackingProfile({...exchange.original,bomb:false},target).flightMs*(exchange.header?headerTuning.flight:1)}:exchange.original;
   return trackingStart(move,{...f,energy:exchange.energy[side],volleyFatigue:exchange.volleyFatigue[side]},{depth:exchange.depth,placement,random,chase:f.athlete.id==='men-cricket-virat-kohli'&&f.hp<other.hp});
  }
  function trackingExchangeAdvance(exchange,contact){
@@ -510,6 +535,7 @@ const TurnEngine=(()=>{
   if(contact.attempted)exchange.volleyFatigue[side]=Math.min(fatigueTuning.maxSteps,exchange.volleyFatigue[side]+1);
   else if(contact.zone==='miss'&&contact.moved)exchange.volleyFatigue[side]=0;
   if(contact.returned){
+   exchange.header=contact.header;
    if(contact.burst)exchange.balls=contact.burst.returned;
    exchange.returns[side]++;exchange.depth++;exchange.receiver=side==='actor'?'target':'actor';
    // Every returned shot costs energy. Positive costs plus finite energy cap the chain naturally.
@@ -634,5 +660,5 @@ const TurnEngine=(()=>{
   }
   return {kind:'move',move:chooseAI(actor,opponent,random)};
  }
- return {slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+ return {trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
 })();

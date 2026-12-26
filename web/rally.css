@@ -204,3 +204,7 @@
 @media(prefers-reduced-motion:reduce){.arena-enter,.ultimate-title-v108,.ko-burst-v108,.missed-rally-v108,.recover-aura-v108,.floor-check{animation:none}}
 /* Return fatigue: the volley price turns orange once it has risen. */
 .shared-defense .defense-cost.tired{color:#ffb347;font-size:10px}
+/* A header happens where the callout normally sits, so it moves up out of the way. */
+.stage .rally-callout[data-header="true"]{top:11%;left:54%}.rally-callout[data-header="true"] .rally-callout-text{font-size:42px}
+/* Phones: between the health panels and the ball, clear of both. */
+@media(max-width:760px){.stage .rally-callout[data-header="true"]{top:calc(var(--mobile-hud-clearance,100px) + 13px);left:50%}.rally-callout[data-header="true"] .rally-callout-text{font-size:27px}}

@@ -4,7 +4,7 @@ let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
 window.JAYORigs = (() => {
 const manifest={
  'men-cricket-virat-kohli':'assets/rigs/Virat_Kohli.glb.pack?v=pack-1',
- 'men-soccer-erling-haaland':'assets/rigs/Erling_Haaland.glb.pack?v=pack-1',
+ 'men-soccer-erling-haaland':'assets/rigs/Erling_Haaland.glb.pack?v=header-1',
  'men-soccer-gianluigi-donnarumma':'assets/rigs/Gianluigi_Donnarumma.glb.pack?v=pack-1',
  'men-soccer-virgil-van-dijk':'assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1'
 };
@@ -777,7 +777,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
    if(!active||!ready||!lastVP||!lastBones)return null;
    const ha=currentId===HAALAND||custom(currentId);
    if(key==='mitts'){const a=anchor('gloveL',at),b=anchor('glove',at);return a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null;}
-   const pts=ha?{glove:['hand.R',[-.56,1.47,.20]],gloveL:['hand.L',[.56,1.47,.20]],foot:['foot.R',[-.555,.061,.281]],footL:['foot.L',[.555,.061,.281]],bat:['hand.R',[-.64,1.50,.04]],head:['head',[-.008,3.052,.173]],arm:['upper_arm.R',[-.46,2.28,.03]],leg:['shin.R',[-.39,.71,.10]],body:['chest',[0,2.4,.19]]}:{foot:['foot.R',[-.272,.049,.31]],bat:['hand.R',[-.483,.569,.371]],head:['head',[.189,3.079,.169]],arm:['upper_arm.R',[-.36,2.28,.0]],leg:['shin.R',[-.177,.70,.13]],body:['chest',[.03,2.46,.18]]};
+   const pts=ha?{glove:['hand.R',[-.56,1.47,.20]],gloveL:['hand.L',[.56,1.47,.20]],foot:['foot.R',[-.555,.061,.281]],footL:['foot.L',[.555,.061,.281]],bat:['hand.R',[-.64,1.50,.04]],head:['head',[-.008,3.052,.173]],brow:['head',[-.008,3.13,.33]],arm:['upper_arm.R',[-.46,2.28,.03]],leg:['shin.R',[-.39,.71,.10]],body:['chest',[0,2.4,.19]]}:{foot:['foot.R',[-.272,.049,.31]],bat:['hand.R',[-.483,.569,.371]],head:['head',[.189,3.079,.169]],arm:['upper_arm.R',[-.36,2.28,.0]],leg:['shin.R',[-.177,.70,.13]],body:['chest',[.03,2.46,.18]]};
    let item=pts[key];if(!item)return null;
    // Anchor the projectile and charge to the actual striking foot. Body,
    // injury, header and cricket anchors keep their anatomical geometry.

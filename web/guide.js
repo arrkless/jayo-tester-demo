@@ -7,7 +7,7 @@ const JAYOGuide=(()=>{
  const TRIES=3,CLEAR='jayo-practice-done',TIPS='jayo-tips-seen';
  // One line per opponent. Each was checked against the engine: moving before the shot leaves only lets it follow you.
  const rivalTips={
-  'men-cricket-virat-kohli':['Virat Kohli','Don’t run on his backswing. Go once he hits it.'],
+  'men-cricket-virat-kohli':['Virat Kohli','His shots aim ahead of you. Run, then cut back as the red ring stands up.'],
   'men-soccer-gianluigi-donnarumma':['Donnarumma','His bomb punt hangs. Wait a beat after the kick, then run.'],
   'men-soccer-virgil-van-dijk':['Van Dijk','He slides at low, straight shots. Mix in high ones.']
  };
@@ -85,7 +85,8 @@ const JAYOGuide=(()=>{
   const stop=follow(s,()=>{
    const v=window.JAYOEvade.trackingVector();
    if(shot.t<shot.profile.windupMs){if(Math.hypot(v.x,v.y)>.2)early=true;say('Wait…');}
-   else if(!wantReturn)say('Run!','go');
+   // The shot aims ahead of the run. Said just before it locks, so a normal reaction cuts back in time.
+   else if(!wantReturn)say(shot.t<shot.profile.lockMs-150?'Run!':'Cut back!','go');
    else if(window.JAYOCounter.canFlick())say(JAYOKeys.say('Flick!','Space!'),'go');
    else say(shot.t<shot.profile.lockMs?'Wait…':shot.contact?.canVolley?'Wait for green…':'Step!',shot.t>=shot.profile.lockMs&&!shot.contact?'go':'');
   });
@@ -104,14 +105,14 @@ const JAYOGuide=(()=>{
   return {...contact,early,dodged:!contact.returned&&contact.zone==='miss'&&contact.moved};
  }
  async function defenseLesson(s,wantReturn){
-  const intro=wantReturn?JAYOKeys.say('Now send it back. Take one late step, then flick.','Now send it back. Take one late step, then press Space.'):'Your turn to defend. Wait for the hit, then run.';
+  const intro=wantReturn?JAYOKeys.say('Now send it back. Take one late step, then flick.','Now send it back. Take one late step, then press Space.'):'Your turn to defend. Run, then cut back as the red ring stands up.';
   say(intro);if(!await pause(s,1500))return false;
   for(let n=0;n<TRIES;n++){
    const r=await incoming(s,wantReturn);if(!r)return false;
    if(wantReturn?r.returned:r.dodged){say(wantReturn?'Great return!':'Clean dodge!','good');return pause(s,900);}
    if(!wantReturn&&r.returned){say('Nice, that’s a return! Now try a dodge.','good');}
    else if(wantReturn)say(r.dodged?JAYOKeys.say('Clean dodge. Step less, then flick.','Clean dodge. Step less, then press Space.'):r.deflected?JAYOKeys.say('Blocked. Flick on green to send it back.','Blocked. Press Space on green to send it back.'):r.zone==='direct'?JAYOKeys.say('Take one step first, then flick.','Take one step first, then press Space.'):JAYOKeys.say('Close! Flick when the stick turns green.','Close! Press Space when the stick turns green.'),'miss');
-   else say(r.early?'Too early, it followed you. Wait for the hit.':r.moved?'Close! Run as soon as he hits it.':JAYOKeys.say('Drag the stick to run.','Hold an arrow key to run.'),'miss');
+   else say(r.early?'Too early. Run after the hit, then cut back.':r.moved?'Close! Run, then cut back as the red ring stands up.':JAYOKeys.say('Drag the stick to run.','Hold an arrow key to run.'),'miss');
    if(!await pause(s,1500))return false;
   }
   return true;

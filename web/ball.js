@@ -1,6 +1,6 @@
 'use strict';
-// V95 JAYO universal battle ball. Analytic sphere: continuous radial normals,
-// procedural seamless curved panels and satin metallic materials, no external GLB.
+// V115 JAYO universal battle ball. Analytic sphere: continuous radial normals,
+// procedural brushed titanium, deep graphite and recessed seam normals; matching portable GLB.
 // Renders once per distinct pose into a shared WebGL2 surface, copies to each
 // projectile's own bitmap, preserving multiple simultaneous projectiles.
 window.JAYOBall=(()=>{
@@ -10,7 +10,8 @@ window.JAYOBall=(()=>{
   'HIGH ARC':{axis:[.22,.08,-1],turns:1.25},
   BOMB:{axis:[.12,.05,-1],turns:4.5},
   METEOR:{axis:[.12,.05,-1],turns:6.5},
-  'LOW SKIM':{axis:[.06,.14,1],turns:3.8}
+  'LOW SKIM':{axis:[.06,.14,1],turns:3.8},
+  DRIVEN:{axis:[1,.05,.08],turns:4.2}
  });
  function spin(path,t,from){
   const p=profiles[path]||profiles.STRAIGHT,dir=from==='e'?-1:1;
@@ -19,7 +20,7 @@ window.JAYOBall=(()=>{
   return new Float32Array([c+x*x*k,y*x*k+z*s,z*x*k-y*s,x*y*k-z*s,c+y*y*k,z*y*k+x*s,x*z*k+y*s,y*z*k-x*s,c+z*z*k]);
  }
 
- const palette=Object.freeze({graphite:'#191c20',silver:'#c9d0d9',lime:'#c8fa1c',seam:'#1bf438'});
+ const palette=Object.freeze({graphite:'#343b45',silver:'#dae1e8',lime:'#b7e51b',seam:'#35cc25'});
  const SIZE=128,MAX=512; let source,gl,program,rotation,failed=false,pending,cacheKey='',owners=new WeakMap(),active=0;
  const vertex=`#version 300 es
  void main(){const vec2 p[3]=vec2[3](vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));gl_Position=vec4(p[gl_VertexID],0.,1.);}`;
@@ -29,39 +30,43 @@ window.JAYOBall=(()=>{
  out vec4 outColor;
  vec3 cy(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);}
  vec3 cz(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x-s*v.y,s*v.x+c*v.y,v.z);}
+ vec3 panelField(vec3 obj){vec3 z=cz(obj,-.37);z=cy(z,1.10*z.y+.12);z=cz(z,.42*z.z);return abs(z);}
+ float gapAt(vec3 obj){vec3 a=panelField(obj);float top=max(a.x,max(a.y,a.z));return top-(a.x+a.y+a.z-top-min(a.x,min(a.y,a.z)));}
+ float seamDepth(vec3 obj){return -.01*(1.-smoothstep(.006,.047,gapAt(obj)));}
  void main(){
   vec2 p=(gl_FragCoord.xy/size*2.-1.)/.965;
   float r=length(p);if(r>1.025){discard;}
   vec3 n=normalize(vec3(p,sqrt(max(0.,1.-dot(p,p)))));
   vec3 obj=transpose(rotation)*n;
-  // Six bowed panels: two of each material, meeting in continuous curved seams.
-  // A smooth spherical twist (not UV projection) avoids visible pole or wrap seams.
-  vec3 q=cz(obj,-.37);
-  q=cy(q,1.10*q.y+.12);
-  q=cz(q,.42*q.z);
-  vec3 a=abs(q);
-  float top=max(a.x,max(a.y,a.z));float middle=a.x+a.y+a.z-top-min(a.x,min(a.y,a.z));
-  float gap=top-middle;
-  vec3 graphite=vec3(.035,.043,.052),titanium=vec3(.66,.70,.76),lime=vec3(.49,.80,.008);
-  vec3 base=a.z>=a.x&&a.z>=a.y?graphite:(a.x>=a.y?lime:titanium);
-  // Finely brushed direction-dependent satin reflection. No flat triangle faces.
+  vec3 a=panelField(obj);float gap=gapAt(obj);
+  // Physically inspired 1.1 mm recessed channel on a 0.11 m radius. Only
+  // evaluate the radial groove gradient close to the beveled seam.
+  if(gap<.055){
+   vec3 t=normalize(cross(abs(obj.y)<.9?vec3(0,1,0):vec3(1,0,0),obj)),b=cross(obj,t);
+   float e=.0008;
+   float dt=(seamDepth(normalize(obj+t*e))-seamDepth(normalize(obj-t*e)))/(2.*e);
+   float db=(seamDepth(normalize(obj+b*e))-seamDepth(normalize(obj-b*e)))/(2.*e);
+   n=rotation*normalize(obj-t*dt-b*db);
+  }
+  bool black=a.z>=a.x&&a.z>=a.y;
+  vec3 base=black?vec3(.012,.017,.024):(a.x>=a.y?vec3(.48,.82,.009):vec3(.70,.75,.82));
   vec3 light=normalize(vec3(-.48,.65,1.)),fill=normalize(vec3(.75,-.12,.65)),v=vec3(0,0,1.);
-  float lambert=max(dot(n,light),0.),fillAmt=max(dot(n,fill),0.);
   vec3 refl=reflect(-v,n);
-  float stripe=exp(-pow((refl.x+.33)/.55,2.0)-pow((refl.y-.45)/.19,2.0));
-  float stripe2=exp(-pow((refl.x-.55)/.29,2.0)-pow((refl.y+.14)/.55,2.0));
-  float gloss=.16*pow(max(dot(n,normalize(light+v)),0.),42.);
-  float grain=1.+.012*sin(dot(obj,vec3(77.,151.,13.)));
-  vec3 color=base*(.28+.65*lambert+.25*fillAmt)*grain+(stripe*.22+stripe2*.075+gloss)*(vec3(.62,.66,.69)+base*.30);
-  color+=vec3(.035,.045,.055)*pow(1.-max(n.z,0.),3.);
-  // Dark precision joints flank the narrower luminous green inlay.
-  float aa=max(fwidth(gap),.009);
-  float joint=1.-smoothstep(.028-aa,.028+aa,gap);
-  float green=1.-smoothstep(.009-aa*.65,.009+aa*.65,gap);
-  color=mix(color,vec3(.011,.017,.014),joint*.93);
-  color=mix(color,vec3(.025,.85,.065)*(1.+charge*.5),green*.9);
+  float key=exp(-pow((refl.x+.33)/.56,2.)-pow((refl.y-.47)/.19,2.));
+  float rim=exp(-pow((refl.x-.64)/.24,2.)-pow((refl.y+.12)/.72,2.));
+  float broad=exp(-pow((refl.x+.05)/.88,2.)-pow((refl.y+.52)/.55,2.));
+  float spec=pow(max(dot(n,normalize(light+v)),0.),30.);
+  float phase=270.*obj.y+21.*obj.x+7.*obj.z+1.4*sin(44.*obj.x-24.*obj.z);
+  float grain=.5+.34*sin(phase)+.16*sin(phase*1.82+11.*obj.x);
+  float tint=black?.30:.32;
+  vec3 color=base*(.04+.4*max(dot(n,light),0.)+.16*max(dot(n,fill),0.)+.29*key+.18*rim+.09*broad)*(.97+.06*grain)+(.009+.35*key+.18*rim+.045*broad+.07*spec)*(vec3(.84,.90,1.)*tint+base*(1.-tint))*(.93+.14*grain)+.012*pow(1.-max(n.z,0.),2.);
+  float aa=max(fwidth(gap),.006);float joint=1.-smoothstep(.036-aa,.036+aa,gap),green=1.-smoothstep(.007-aa*.60,.007+aa*.60,gap);
+  color=mix(color,vec3(.003,.006,.008),joint*.95);
+  color=mix(color,vec3(.027,.48,.012)*(1.+charge*.5),green*.96);
   float alpha=1.-smoothstep(.986,1.015,r);
-  outColor=vec4(pow(clamp(color,0.,1.),vec3(.4545)),alpha);
+  vec3 linear=clamp(color,0.,1.);
+  vec3 srgb=mix(12.92*linear,1.055*pow(linear,vec3(1./2.4))-.055,step(vec3(.0031308),linear));
+  outColor=vec4(srgb,alpha);
  }`;
  function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
  function setup(){

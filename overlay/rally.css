@@ -160,3 +160,42 @@
 .stage .shared-defense[data-defense-phase="return-aim"] #evadeStick{outline:3px solid #c9ff32aa;outline-offset:3px;box-shadow:0 0 22px #b9fa4290}
 .stage .shared-defense[data-defense-phase="return-aim"] #evadeStatus{font-weight:900;letter-spacing:.035em}
 .stage .shared-defense[data-defense-phase="return-aim"] .aim-compass i{color:#ddff8f}
+
+
+/* V103 anime motion: direction-readable, noninteractive accents; never move the
+   fighter's logical container or change tracking geometry/timing. */
+.fighter:not(.rig-ready)>img {
+  rotate: var(--anime-lean,0deg);
+  scale: 1 var(--anime-squash,1);
+  transition: rotate 95ms ease-out, scale 95ms ease-out;
+}
+.anime-dash-trail,.anime-release-slash {
+  position:absolute; pointer-events:none; transform-origin:50% 50%;
+  --dash-color:#caff55; --dash-angle:0deg; z-index:1;
+}
+.anime-dash-trail {
+  width:clamp(80px,23vw,160px); height:clamp(32px,10vw,68px);
+  background:linear-gradient(90deg,transparent 4%,color-mix(in srgb,var(--dash-color) 72%,transparent) 65%,#fff 95%);
+  clip-path:polygon(0 10%,100% 0%,38% 31%,88% 38%,16% 54%,100% 70%,24% 88%,2% 100%,43% 73%,0 57%,45% 44%);
+  animation:v103DashTrail .285s cubic-bezier(.12,.8,.3,1) both;
+}
+.anime-release-slash {
+  width:clamp(96px,28vw,216px);height:clamp(66px,18vw,128px);
+  background:linear-gradient(90deg,transparent 0%,var(--dash-color) 30%,#fff 56%,var(--dash-color) 70%,transparent 100%);
+  clip-path:polygon(0 5%,100% 25%,47% 37%,98% 51%,36% 57%,81% 88%,0 100%,42% 66%,4% 51%,48% 35%);
+  animation:v103ReleaseSlash .42s cubic-bezier(.1,.75,.25,1) both;
+}
+@keyframes v103DashTrail {
+  0%{transform:translate(-78%,-50%) rotate(var(--dash-angle)) scaleX(.65);opacity:.9}
+  55%{opacity:.55}
+  100%{transform:translate(-100%,-50%) rotate(var(--dash-angle)) scaleX(1.25);opacity:0}
+}
+@keyframes v103ReleaseSlash {
+  0%{transform:translate(-50%,-50%) rotate(var(--dash-angle)) scale(.20);opacity:0}
+  22%{transform:translate(-50%,-50%) rotate(var(--dash-angle)) scale(var(--anime-force,1));opacity:1}
+  100%{transform:translate(-50%,-50%) rotate(var(--dash-angle)) scale(1.8,.72);opacity:0}
+}
+@media(prefers-reduced-motion:reduce) {
+  .anime-dash-trail,.anime-release-slash{display:none!important}
+  .fighter:not(.rig-ready)>img{rotate:none;scale:none;transition:none}
+}

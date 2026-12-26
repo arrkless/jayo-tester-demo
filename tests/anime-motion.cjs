@@ -1,0 +1,84 @@
+'use strict';
+// Actual GLB/JCM pose regression. Captures bone uniforms submitted by the
+// production renderer. This proves pose changes and release preservation, not GPU pixels.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const rigs=read('rigs.js'),app=read('app.js'),css=read('rally.css'),html=read('index.html');
+const ids=['men-soccer-erling-haaland','men-cricket-virat-kohli'];
+if(process.env.JAYO_EXPECT_ENGINE_SHA)assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'turn.js'))).digest('hex'),process.env.JAYO_EXPECT_ENGINE_SHA,'combat engine changed');
+assert(app.includes('trackingOffset(receiver,shot.x,shot.y,base)'),'real incoming live contact must supply movement');
+assert(app.includes('window.JAYORigs.move?.(side,x,y)'),'tracked offsets must reach skeleton');
+assert(app.includes('from=launchOrigin(sender,shot.move,a,true);animeRelease'),'actual projectile releases from contact limb');
+assert(app.includes("trackingOffset('p',0,0);trackingOffset('e',0,0)"),'reset both fighters');
+assert(html.includes('rigs.js?v=')&&html.includes('rally.css?v=')&&html.includes('app.js?v='));
+assert(css.includes('.anime-dash-trail')&&css.includes('.anime-release-slash')&&css.includes('prefers-reduced-motion:reduce'));
+let now=0,raf=[],playCalls=[],pulseCalls=[],uiCalls=[],fxCalls=[];
+const hosts={},records={},elements={};
+function glFor(side){
+ const metrics=records[side]={bones:null,draws:0,uploads:0};
+ const gl=new Proxy({
+  getShaderParameter:()=>true,getProgramParameter:()=>true,getExtension:()=>null,getUniformLocation:(p,k)=>k,getError:()=>0,NO_ERROR:0,
+  uniformMatrix4fv:(loc,tr,v)=>{assert(v.every(Number.isFinite),'non-finite GPU matrix');if(loc==='bones[0]'){metrics.bones=Array.from(v);metrics.uploads++;}},
+  bufferSubData:(target,off,v)=>{assert(v.every(Number.isFinite),'non-finite corrective vertex');},
+  drawElements:(...args)=>{assert(metrics.bones,'draw without skeletal transform');metrics.draws++;}
+ },{get(o,k){if(k in o)return o[k];if(typeof k==='string'&&k===k.toUpperCase())return k;if(typeof k==='string'&&k.startsWith('create'))return ()=>({});return ()=>{};}});
+ return gl;
+}
+for(const side of ['p','e']){
+ const gl=glFor(side),klass=new Set(),img={getAttribute(){return this.src},src:'',alt:''};
+ const h=hosts[side]={dataset:{},img,append(c){this.canvas=c;},classList:{add:n=>klass.add(n),remove:n=>klass.delete(n),contains:n=>klass.has(n)}};
+ h.canvasFactory=()=>({clientWidth:260,clientHeight:360,width:0,height:0,setAttribute(){},getContext:()=>gl,toDataURL:()=> 'data:image/png;base64,QA'});
+}
+let canvasIndex=0;
+const document={querySelector:k=>k==='#pFighter'?hosts.p:k==='#eFighter'?hosts.e:null,createElement:()=>hosts[canvasIndex++===0?'p':'e'].canvasFactory(),getElementById:()=>null};
+const win={};let reduced=false;
+const ctx=vm.createContext({window:win,document,performance:{now:()=>now},requestAnimationFrame(fn){raf.push(fn);return raf.length;},devicePixelRatio:1,matchMedia:q=>({matches:q.includes("prefers-reduced-motion")&&reduced}),Blob,TextDecoder,DataView,Uint8Array,console,createImageBitmap:async()=>({close(){}}),fetch:async url=>{const file=path.join(root,url.split('?')[0]);if(!fs.existsSync(file))return {ok:false};const b=fs.readFileSync(file);return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};}});
+vm.runInContext(rigs,ctx);
+const api=win.JAYORigs;
+function step(ms=100){now+=ms;const pending=raf;raf=[];for(const f of pending)f(now);}
+
+const snap=side=>{assert(records[side].bones&&records[side].draws>0);return records[side].bones.slice();};
+const diff=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
+function clipFrame(side,clip,ms,reduce){
+ reduced=reduce;api.play(side,clip,false);step(ms);return snap(side);
+}
+function idleFrame(side,move,reduce){
+ reduced=reduce;api.reset();step(220);
+ if(move)api.move(side,...move);
+ step(80);return snap(side);
+}
+(async()=>{
+ let attacks=0,dodges=0,directions=0,injuries=0;
+ for(const roster of [ids,[...ids].reverse()]){
+  await Promise.all([api.set('p',roster[0]),api.set('e',roster[1])]);
+  for(const side of ['p','e']){
+   api.health(side,100,'body',0);api.reset();step(300);
+   const status=api.status(side);assert(status.ready&&status.correctives,'real GLB/JCM missing');
+   for(const clip of ['Cannon_Shot','Curve_Shot','Rocket_Header','Six_Smash','Cover_Drive','Sweep_Strike'].filter(c=>status.clips.includes(c))){
+    const original=clipFrame(side,clip,300,true),anime=clipFrame(side,clip,300,false);
+    assert(diff(original,anime)>.005,clip+' anticipation not amplified: '+side);
+    const releaseBase=clipFrame(side,clip,625,true),releaseAnime=clipFrame(side,clip,625,false);
+    assert(diff(releaseBase,releaseAnime)<.00001,clip+' release pose must remain exact: '+side);
+    assert(api.verifyOne(side,clip).ok);attacks++;
+   }
+   reduced=false;
+   for(const clip of ['Sidestep_Dodge','Jump_Dodge','Duck_Dodge']){assert(api.verifyOne(side,clip).ok);dodges++;}
+   const neutral=idleFrame(side,null,false);
+   for(const direction of [[.23,0],[-.23,0],[0,.23],[0,-.23],[.17,.17],[-.17,-.17]]){
+    const moving=idleFrame(side,direction,false);
+    assert(diff(moving,neutral)>.02,'direction not visually animated '+direction);
+    const stationary=idleFrame(side,direction,true);
+    assert(diff(stationary,neutral)<.0001,'reduced motion must retain idle');
+    directions++;
+   }
+   const right=idleFrame(side,[.23,0],false),left=idleFrame(side,[-.23,0],false);
+   assert(diff(right,left)>.08,'opposite movement should have distinct pose');
+   api.health(side,20,'leg',1);
+   reduced=false;api.reset();step(500);api.move(side,.25,0);step(100);
+   assert(records[side].bones.every(Number.isFinite),'critical leg remains finite');
+   assert(api.verifyInjury(side,'leg').ok);assert(api.verifyInjury(side,'arm').ok);injuries+=2;
+  }
+ }
+ assert(attacks>=12&&directions===24&&dodges===12&&injuries===8);
+ console.log('PASS anime motion: '+attacks+' real attack anticipation/contact checks, '+dodges+' dodge clips, '+directions+' directional and reduced-motion checks, '+injuries+' limb pose checks; combat hash checked when requested.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

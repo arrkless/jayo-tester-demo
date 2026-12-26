@@ -378,7 +378,7 @@ function introPose(model,name,u){
   if(name==='Kohli_Win'){
    rot('head',-.12*k,.10*k,0);arm('R',[-.62,.78,.12],[-.12,1,.10],k);bat([-.18,1,.05],k);arm('L',[.86,.42+.30*pump,.22],[.12,1,.18],k);
   }else if(name==='Van_Dijk_Win'){
-   rot('head',-.14*k-.06*pump,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.95,-.12+.16*pump,.22],[x*.86,.46+.20*pump,.34],k);
+   rot('head',-.14*k-.06*pump,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.90,.02+.14*pump,.22],[x*.42,.88+.16*pump,.30],k);
   }else if(name==='Donnarumma_Win'){
    rot('head',-.12*k,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.86,.50+.22*pump,.12],[x*.34,1,.14],k);
   }else{

@@ -12,7 +12,7 @@ const win={JAYOSportMotion:require(path.join(root,'sport-motion.js'))};
 const ctx=vm.createContext({window:win,document,performance:{now:()=>0},requestAnimationFrame(){},devicePixelRatio:1,matchMedia:()=>({matches:false}),Blob,TextDecoder,DataView,Uint8Array,Uint16Array,Int8Array,Int16Array,Uint32Array,Float32Array,ArrayBuffer,Response,DecompressionStream,setTimeout,console:{...console,warn:m=>{throw Error(m);}},createImageBitmap:async()=>({close(){}}),fetch:async u=>new Response(fs.readFileSync(path.join(root,u.split('?')[0])))});
 vm.runInContext(read('data.js'),ctx);vm.runInContext(src,ctx);
 // Every fighter on the opponent screen, with the stance select.js gives them.
-const sel=read('select.js'),VIRAT='men-cricket-virat-kohli',STAND=vm.runInNewContext('('+sel.match(/const STAND=(\{.*\});/)[1]+')',{VIRAT}),cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]);
+const sel=read('select.js'),VIRAT='men-cricket-virat-kohli',STAND=vm.runInNewContext('('+sel.match(/const STAND=(\{[\s\S]*?\n \});/)[1]+')',{VIRAT}),cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]);
 assert(sel.includes('center:model?STAND[id].feet:null'),'the screen uses the stance');
 (async()=>{assert(cards.length>=3,'cards found');
  for(const id of cards){const {az,feet}=STAND[id]||{};assert(feet,id+' has no place on the pedestal');

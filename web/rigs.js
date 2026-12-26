@@ -812,11 +812,13 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  }
  let captureCue=false,cueMix=0,pendingCosmetic=null;function cue(activeCue){captureCue=!!activeCue;}
  function reset(){captureCue=false;cueMix=0;pendingCosmetic=null;clock=null;pausedUntil=0;if(clip!=='Idle'&&shownPose){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=healthHP>0&&(healthHP<65||injurySeverity>0)?330:165;}clip='Idle';start=performance.now();hold=false;}
+ // The winner: full body first, then a push in to the face and raised arms.
+ const PUSH=[{zoom:1.12,y:.30},{zoom:.64,y:1.22}],PUSH_MS=1700;let pushAt=0;
  function camera(phase){const sign=side==='p'?-1:1,old=cameraPhase;cameraPhase=phase;
  const ha=currentId===HAALAND||custom(currentId),base=(side==='p'?(ha?-.38:-2.31):.52);
  const face=(ha?(side==='p'?-.09:.30):.66)-base;
- goal=phase==='victory'?{az:face,zoom:.86,y:.88}:phase==='portrait'?{az:(ha?(side==='p'?-.09:.30):.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:0,zoom:1,y:0};
- if(phase!=='victory'&&matchMedia('(prefers-reduced-motion: reduce)').matches)goal={az:0,zoom:1,y:0};
+ pushAt=phase==='victory'?performance.now():0;goal=phase==='victory'?{az:face,...PUSH[0]}:phase==='victory-xp'?{az:face,zoom:.86,y:.88}:phase==='portrait'?{az:(ha?(side==='p'?-.09:.30):.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:0,zoom:1,y:0};
+ if(!phase.startsWith('victory')&&matchMedia('(prefers-reduced-motion: reduce)').matches)goal={az:0,zoom:1,y:0};
  // Cuts are deliberate; return to the wide shot before a projectile is created.
  if(phase==='portrait'||old==='portrait'||phase==='victory'||old==='victory'||phase==='release'){cam={...goal};if(ready&&active)draw(performance.now());}
  }
@@ -845,7 +847,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
  let c=active.clips[clip]||active.clips.Idle,dur=c.duration||1,t=Math.max(0,((pausedUntil>now?pausedUntil:now)-start)/1000);
  if(testTime===null&&clock&&clip!=='Idle'){const wall=t,keys=clock;let i=0;while(i<keys.length-2&&wall>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],f=Math.min(1,Math.max(0,(wall-a[0])/(b[0]-a[0])));t=wall>=keys[keys.length-1][0]?dur:a[1]+(b[1]-a[1])*f;}
  if(forcedTime!==null)t=Math.min(dur,Math.max(0,forcedTime));else if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(c.loop)t=c.loop+(t-c.loop)%(dur-c.loop);else if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
- clipTime=t;let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;for(const k of ['az','zoom','y'])cam[k]+=(goal[k]-cam[k])*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=(side==='p'?(currentId===HAALAND||custom(currentId)?-.38:-2.31):.52)+cam.az,ar=ow/oh,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom,eye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
+ clipTime=t;let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;if(pushAt&&testTime===null){const f=smoothBlend((now-pushAt)/PUSH_MS);for(const k of ['zoom','y'])cam[k]=goal[k]=PUSH[0][k]+(PUSH[1][k]-PUSH[0][k])*f;}for(const k of ['az','zoom','y'])cam[k]+=(goal[k]-cam[k])*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=(side==='p'?(currentId===HAALAND||custom(currentId)?-.38:-2.31):.52)+cam.az,ar=ow/oh,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom,eye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
  if(rigOverhead>0&&testTime===null){
   // Turn this fighter's camera around their feet with the arena's. It also backs away, or the head would look far too big from above.
   const a=1.28*rigOverhead,far=1+1.6*rigOverhead,ca=Math.cos(a),sa=Math.sin(a),fx=Math.sin(az),fz=Math.cos(az),turn=(o,y)=>[x+(o*ca-y*sa)*fx,o*sa+y*ca,(o*ca-y*sa)*fz];

@@ -874,13 +874,13 @@ async function playSwitch(i){
  window.JAYOMomentum?.remember(state,mode,{kind:'switch',to:i,name:(state.rules==='elimination'?'Withdraw & switch · ':'Switch · ')+state.p[i].athlete.name});const token=turnToken;busy=true;render();await advance(await switchAction('p',i,token),token);
 }
 // The winner celebrates up close first; the XP slides in beside them after WIN_MS, or on a tap.
-const WIN_MS=2600;let winTimer=0;
-function showXP(){clearTimeout(winTimer);if($('#stage').dataset.win)$('#stage').dataset.win='xp';}
+const WIN_MS=3200;let winTimer=0;
+function showXP(){clearTimeout(winTimer);const stage=$('#stage');if(!stage.dataset.win)return;stage.dataset.win='xp';window.JAYORigs.camera(stage.dataset.focus,'victory-xp');}
 function endCelebration(){clearTimeout(winTimer);const stage=$('#stage');if(!stage.dataset.win)return;delete stage.dataset.win;camera('e','idle');camera('p','idle');}
 function celebrate(side){
  const clip=window.JAYOSportMotion?.win((side==='p'?p():e())?.athlete),still=reduced();
  if(!clip||!window.JAYORigs.status(side).ready||!window.JAYORigs.play(side,clip.name,true,still?[[0,1.5],[1e6,1.5]]:null))return false;
- $('#stage').dataset.win=still?'xp':'show';camera(side,'victory');if(!still)winTimer=setTimeout(showXP,WIN_MS);return true;
+ $('#stage').dataset.win=still?'xp':'show';camera(side,'victory');if(still)window.JAYORigs.camera(side,'victory-xp');else winTimer=setTimeout(showXP,WIN_MS);return true;
 }
 const confetti=()=>'<div class="win-confetti" aria-hidden="true">'+Array.from({length:26},(_,i)=>'<i style="--x:'+(i*37%100)+'%;--d:'+(-(i*.47%2.6)).toFixed(2)+'s;--s:'+(5+i*3%5)+'px;--c:'+['#b8fa35','#ffd463','#7fd4ff','#fff'][i%4]+'"></i>').join('')+'</div>';
 function finish(title){if(state.done)return;const odds=title==='VICTORY!'?window.JAYOMomentum?.openingOdds?.():null;const reward=window.JAYORewards?.settle(state,state.rewardTracker,title,odds);window.JAYOMomentum?.end(state,title);probEvent=null;state.done=true;state.turn='end';busy=false;render();

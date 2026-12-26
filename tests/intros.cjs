@@ -20,7 +20,7 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
  for(const a of roster)assert(M.intro(a),a.name+' has no intro, and neither does '+a.sport);
  assert(app.includes("JAYOSportMotion?.intro((side==='p'?p():e()).athlete)?.name"),'the battle plays the intro');
  const names=roster.map(a=>M.playerIntro(a)?.name).filter(Boolean);assert.equal(new Set(names).size,names.length,'two players share an intro');
- const STAND=vm.runInNewContext('('+read('select.js').match(/const STAND=(\{.*\});/)[1]+')',{VIRAT});
+ const STAND=vm.runInNewContext('('+read('select.js').match(/const STAND=(\{[\s\S]*?\n \});/)[1]+')',{VIRAT});
  const middle={},shape={};// shape: where both arms point, comparable between fighters
  for(const id of PLAYABLE){
   const athlete=roster.find(a=>a.id===id),own=M.playerIntro(athlete);assert(own,id+' falls back to the sport intro');assert.equal(M.intro(athlete),own);
@@ -68,7 +68,7 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
  assert(app.indexOf('await signatureLead(')>0&&app.indexOf('await signatureLead(')<app.indexOf('await animateTrackingContact(shot,sender'),'it plays before the shot');
  // Picking a fighter on the pedestals, with the screen's own code and a stand-in clock.
  {const sel=read('select.js'),body=sel.slice(sel.indexOf(' const EASE='),sel.indexOf(' function standing(')),pickSrc=sel.match(/ function pick\(id,focus\)\{[\s\S]*?\n \}/)[0];
-  const desk=calm=>new Function('calm','window','performance','cards','root','VIRAT','let picked=VIRAT,pickedAt=0;'+body+pickSrc+'return {pick,introNow};')({matches:calm},win,{now:()=>0},[],null,VIRAT);
+  const desk=calm=>new Function('calm','window','performance','cards','root','VIRAT','let picked=VIRAT,pickedAt=0;const columns=()=>"",center=()=>{},loadNear=()=>{};'+body+pickSrc+'return {pick,introNow};')({matches:calm},win,{now:()=>0},[],null,VIRAT);
   const kit=id=>{const a=roster.find(x=>x.id===id),n=M.intro(a);return {athlete:a,clips:{[n.name]:{duration:n.duration}}};},[V,D,K]=['virgil','donnarumma','kohli'].map(k=>cards.find(c=>c.includes(k)));
   const s=desk(false);let now=0;const run=(ms,seen=()=>{})=>{for(const end=now+ms;now<end;now+=16){const o={};for(const id of [V,D,K])o[id]=s.introNow(id,kit(id),now);seen(o,now);}};
   run(100);assert(!s.introNow(K,kit(K),now),'nobody moves before a pick');

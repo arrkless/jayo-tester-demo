@@ -166,9 +166,8 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
 .hud-bolt{display:none}
 .stage[data-win] .hud,.stage[data-win] .arena-footer,.stage[data-win] .move-banner,.stage[data-win] .floor-shadow,.stage[data-win] .evade-control,.stage[data-win] .fighter,.stage[data-win] #fx{opacity:0}
 .stage[data-win] .arena-bg{filter:blur(4px) brightness(.72) saturate(1.1);transform:scale(1.08)}
-.stage[data-win][data-focus=p] #pFighter,.stage[data-win][data-focus=e] #eFighter{opacity:1;left:0!important;right:auto!important;top:0;bottom:auto!important;width:100%!important;height:100%!important;z-index:8;translate:0 0;transition:translate .45s cubic-bezier(.2,.8,.3,1);animation:win-push 2.6s ease-out both!important}
+.stage[data-win][data-focus=p] #pFighter,.stage[data-win][data-focus=e] #eFighter{opacity:1;left:0!important;right:auto!important;top:0;bottom:auto!important;width:100%!important;height:100%!important;z-index:8;translate:0 0;transition:translate .45s cubic-bezier(.2,.8,.3,1);animation:none!important}
 .stage[data-win=xp][data-focus=p] #pFighter,.stage[data-win=xp][data-focus=e] #eFighter{translate:-26% 0}
-@keyframes win-push{from{scale:.94}to{scale:1.03}}
 .stage[data-win] .result{background:none;overflow:hidden}
 .stage[data-win=show] .result{justify-content:flex-end;padding-bottom:16px;background:linear-gradient(0deg,#071017e0,#07101700 42%)}
 .stage[data-win=show] .result>:not(h2,.win-confetti){position:absolute;visibility:hidden}

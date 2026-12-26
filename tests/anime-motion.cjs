@@ -66,7 +66,7 @@ function sprintSamples(side,id,dir){
  const bind=rigBind(id),az=side==='p'?(id.includes('haaland')?-.38:-2.31):.52;
  reduced=false;api.reset();step(220);const neutral=snap(side);
  const neutralFloor=Math.min(...bind.slice(0,2).map(j=>ankle(neutral,j)[1]));
- const lead=[],lift=[],floor=[],kneeL=[],kneeR=[],batReach=[];
+ const lead=[],lift=[],floor=[],kneeL=[],kneeR=[],batReach=[],batScreen=[],batFloor=[],batLocal=[];
  const femurL=Math.hypot(...bind[4].p.map((p,i)=>p-bind[2].p[i])),femurR=Math.hypot(...bind[5].p.map((p,i)=>p-bind[3].p[i]));
  let x=0;api.clearMotion(side,x,0);
  for(let i=0;i<32;i++){
@@ -77,6 +77,14 @@ function sprintSamples(side,id,dir){
   // a bat-arm pump. The direction is in the chest's original coordinate frame.
   const cm=bones.slice(bind[6].joint*16,bind[6].joint*16+16),d=hand.map((v,j)=>v-shoulder[j]);
   batReach.push([0,1,2].map(k=>d.reduce((v,x,j)=>v+x*cm[k*4+j],0)));
+  if(id.includes('kohli')){
+   // Real lowest bat vertex from the Kohli mesh (hand.R weighted).
+   const tip=ankle(bones,{joint:bind[7].joint,p:[-.38159606,.19295758,.53507179]});
+   const grip=ankle(bones,bind[7]),r=tip.map((v,j)=>v-grip[j]);
+   batScreen.push(r[0]*Math.cos(az)-r[2]*Math.sin(az));
+   batFloor.push(tip[1]-neutralFloor);
+   batLocal.push([0,1,2].map(k=>r.reduce((v,x,j)=>v+x*cm[k*4+j],0)));
+  }
   kneeL.push((knL[1]-hipL[1])/femurL);kneeR.push((knR[1]-hipR[1])/femurR);
   lead.push((a[0]-b[0])*Math.cos(az)-(a[2]-b[2])*Math.sin(az));lift.push(a[1]-b[1]);
   floor.push(Math.min(a[1],b[1])-neutralFloor);
@@ -92,7 +100,13 @@ function sprintSamples(side,id,dir){
  if(id.includes('kohli')){
   const ranges=[0,1,2].map(k=>Math.max(...batReach.map(p=>p[k]))-Math.min(...batReach.map(p=>p[k])));
   m.batArmRange=ranges;
-  assert(ranges[2]>.09&&ranges[2]<.50,'bat arm needs a restrained forward/back swing');
+  const sweep=Math.max(...batScreen)-Math.min(...batScreen),low=Math.min(...batFloor);
+  m.batTipScreenSweep=sweep;m.batTipFloor=low;
+  m.batTipLocalRange=[0,1,2].map(k=>Math.max(...batLocal.map(p=>p[k]))-Math.min(...batLocal.map(p=>p[k])));
+  assert(ranges[2]>.40&&ranges[2]<.95,'bat-carrying arm should pump wider than V106');
+  assert(sweep>1.0,'wide visible left-right bat tip swing missing');
+  assert(Math.min(...batScreen)<-.30&&Math.max(...batScreen)>.30,'tip must swing to both sides of the grip on screen');
+  assert(low>.08,'bat tip must stay above the original support ankle height');
  }
  console.log('stride',side,id.split('-').at(-1),dir,JSON.stringify(m));
  assert(m.leadMin<-.35&&m.leadMax>.35,'long alternating screen-space stride missing');

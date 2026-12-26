@@ -450,11 +450,11 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
     rot('upper_arm.'+side,(.72*front-.88*back)*run,0,(side==='L'?.12:-.12)*run);
     rot('forearm.'+side,-(.65+.34*back)*run,0,0);
    }else if(!armHurt&&model.hasBat&&side==='R'){
-    // A restrained reciprocal bat-arm pump. The equipment stays attached to
-    // the grip; the elbow and wrist soften the swing rather than flail the bat.
-    rot('upper_arm.R',-.20*w*run,0,-.05*run);
-    rot('forearm.R',(-.08+.065*w)*run,0,0);
-    rot('hand.R',.035*w*run,0,0);
+    // V107: a pronounced left/right bat sweep in the side-on running view.
+    // Shoulder, elbow and wrist move together; the bat remains in the grip.
+    rot('upper_arm.R',(.55-.48*w)*run,0,-.65*run);
+    rot('forearm.R',(-.20+.10*w)*run,0,0);
+    rot('hand.R',(.35-.27*w)*run,0,-.70*run);
    }
   }
   // Match the original support ankle height and add a tiny airborne beat.

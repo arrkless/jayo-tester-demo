@@ -32,5 +32,8 @@ for(const act of [forced,combo,null]){const result=P.rollout(structuredClone(s),
 const next=fighter('men-soccer-lionel-messi');T.placeFighter(next,a,b);assert.deepEqual(next.arenaPos,a.arenaPos);assert.equal(next.gap,b.gap);
 console.log('Dynamic movement: '+checks+' legal swept paths; '+R.length+' athlete range/flight profiles; preview, energy, stale plans, minimum gap, injured leg and arm, forced position/attack rollouts and replacement passed.');
 
+// Exercise the shared joystick with the preview's actual movement engine.
+const joystick=require('node:child_process').spawnSync(process.execPath,[path.join(__dirname,'distance-joystick.cjs'),path.resolve(process.argv[2]||'site','distance')],{stdio:'inherit'});assert.equal(joystick.status,0,'Distance preview joystick regression failed');
+
 // Also exercise the existing real packed-model injury release gate against this preview.
 const child=require('node:child_process').spawnSync(process.execPath,[path.join(__dirname,'injury-regression.cjs'),path.resolve(process.argv[2]||'site','distance')],{stdio:'inherit'});assert.equal(child.status,0,'Distance preview injury regression failed');

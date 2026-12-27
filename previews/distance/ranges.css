@@ -2,40 +2,47 @@
 #rangeFloor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
 .stage.ranged[data-team-size="1"]:not([data-cine="portrait"]):not([data-win]) #pFighter{left:var(--rpx);right:auto;bottom:var(--rpb);width:var(--rpw);height:var(--rph);transform-origin:50% 100%}
 .stage.ranged[data-team-size="1"]:not([data-cine="portrait"]):not([data-win]) #eFighter{left:var(--rex);right:auto;bottom:var(--reb);width:var(--rew);height:var(--reh);transform-origin:50% 100%}
-#rangeBar{position:absolute;z-index:9;left:8px;bottom:8px;display:flex;gap:4px;width:min(216px,calc(100% - 134px))}
-#rangeBar[hidden],.stage[data-win] #rangeBar,.stage[data-cine=portrait] #rangeBar{display:none}
-#rangeBar button{flex:1 1 0;min-width:0;min-height:46px;display:grid;align-content:center;justify-items:center;gap:1px;padding:3px 1px 2px;border:1.5px solid var(--c);border-bottom-width:4px;border-radius:5px 9px 5px 9px;background:#0b1420e6;color:#fff;font:800 13px/1.1 Inter,Arial,sans-serif;touch-action:manipulation;cursor:pointer}
-#rangeBar button b{letter-spacing:0}
-#rangeBar button small{font-size:11px;font-weight:700;color:#d5dee8;white-space:nowrap}
-#rangeBar button.on{background:var(--c);color:#0b1118}
-#rangeBar button.on small{color:#0b1118}
-#rangeBar button:disabled{opacity:.72;border-color:#55616f;cursor:default}
-#rangeBar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .range-dot{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;background:var(--c);vertical-align:0}
 .best-range{color:var(--c);font-style:normal;font-weight:900}
-@media(min-width:761px) and (min-height:501px){
-  #rangeBar{left:38%;bottom:10px;width:min(350px,34%);gap:6px}
-  .has-keys #rangeBar::after{content:"Q in · E back";align-self:center;flex:0 0 auto;color:#dbe5ee;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
-}
-@media(max-height:500px) and (orientation:landscape){#rangeBar{width:min(216px,42%)}#rangeBar button{min-height:40px}
-  #moves .move .type:has(.range-dot){display:block!important;font-size:11px;line-height:1.1}}
-@media(max-width:380px){#rangeBar{width:calc(100% - 112px);gap:3px}#rangeBar button{font-size:12px}}
-/* Continuous movement controls: only available during player planning. */
+/* The single shared control keeps its location and combat timing behavior.
+   Planning-only widgets are invisible as soon as aiming, dodge or volley takes over. */
 .stage.ranged:not([data-win]):not([data-cine=portrait]) .arena-bg{transform:none!important;transition:none}
-#rangeBar{width:min(235px,48%);display:grid;gap:3px;left:8px;bottom:8px;z-index:11;padding:5px;background:#101925d9;border:1px solid #577183;border-radius:10px}
-#rangeBar[hidden]{display:none}
-#rangeBar .range-readout{display:flex;justify-content:space-between;gap:4px;align-items:center;font-size:11px;white-space:nowrap}
-#rangeBar .range-readout small{font-size:9px}
+#rangeBar,#rangeMoveOnly,.position-compass{display:none}
+#evadeControl[data-positioning=true][data-defense-phase=idle]{opacity:1;pointer-events:auto}
+#evadeControl[data-positioning=true][data-defense-phase=idle] #rangeBar:not([hidden]){
+ position:absolute;bottom:calc(100% + 5px);right:0;width:148px;display:grid;gap:4px;pointer-events:auto
+}
+#rangeBar .range-readout{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:5px 6px;border:1px solid #6b8294;border-radius:7px;background:#101925e8;font-size:10px;line-height:1.2;white-space:nowrap}
+#rangeBar .range-readout small{font-weight:800;font-size:10px;color:#c0cdd8}
 #rangeBar .range-pace{display:grid;grid-template-columns:1fr 1fr;gap:3px}
-#rangeBar .range-pad{display:grid;grid-template-columns:1fr 2.1fr 1fr;gap:3px}
-#rangeBar button{--c:#7294a9;min-height:28px;border-width:1px;border-radius:5px;padding:3px;display:block;font-size:11px;line-height:1.1}
-#rangeBar button.on{--c:#b9ff32;background:#24382a;color:#dfffab}
-#rangeBar button:disabled{opacity:.38}
-#rangeBar [data-position]{color:#caff81;border-color:#8acb49}
+#rangeBar button,#rangeMoveOnly{min-width:0;min-height:34px;padding:3px;border:1px solid #6b8294;border-radius:7px;background:#101925eb;color:#edf4fa;font:850 11px/1.1 Inter,Arial,sans-serif;white-space:nowrap;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+#rangeBar button.on{border-color:#b9ff32;background:#253b29;color:#d8ffa2;box-shadow:inset 0 0 8px #a0f44a22}
+#rangeBar button:disabled,#rangeMoveOnly:disabled{opacity:.48;cursor:default}
+#rangeBar button:focus-visible,#rangeMoveOnly:focus-visible{outline:2px solid white;outline-offset:2px}
+#evadeControl[data-positioning=true][data-defense-phase=idle] #evadeStick{width:106px;height:106px;min-width:106px;min-height:106px;cursor:grab;border-color:var(--position-color,#ffd551);background:radial-gradient(circle,#182634b8 0 34%,#111d29dc 36% 64%,#3d4e5cc9 66%);box-shadow:0 1px 9px #0008,inset 0 0 0 1px #9ab0be24}
+#evadeControl[data-positioning=true][data-defense-phase=idle] #evadeStick:active{cursor:grabbing}
+#evadeControl[data-positioning=true][data-defense-phase=idle] .evade-knob{background:#b7c4ce!important;z-index:2;box-shadow:0 2px 4px #0005}
+#evadeControl[data-positioning=true][data-defense-phase=idle][data-planned=true] .evade-knob{background:var(--position-color)!important}
+#evadeControl[data-positioning=true][data-defense-phase=idle] .position-compass{display:block;position:absolute;inset:0;pointer-events:none}
+.position-compass i{position:absolute;left:calc(50% + var(--sx)*40%);top:calc(50% + var(--sy)*40%);transform:translate(-50%,-50%);font:800 12px/1 Inter,Arial,sans-serif;color:#a9b8c4;font-style:normal}
+.position-compass i small{font:900 8px/1 Inter,Arial,sans-serif;letter-spacing:.01em}
+.position-compass i.on{color:#dfff9c;text-shadow:0 0 6px #aefc35}
+.position-compass i.blocked{opacity:.28}
+#evadeControl[data-positioning=true][data-defense-phase=idle] #rangeMoveOnly:not([hidden]){display:block;width:100%;min-height:32px;border-color:#9de85b;color:#ceff8a}
+#evadeControl[data-positioning=true][data-defense-phase=idle] #evadeStatus,#evadeControl[data-positioning=true][data-defense-phase=idle] .defense-cost{display:none}
+#evadeControl[data-positioning=true][data-defense-phase=idle] .key-hint{display:none}
+@media(max-width:760px){
+ #evadeControl[data-positioning=true][data-defense-phase=idle] #rangeBar:not([hidden]){width:132px}
+ #rangeBar button{min-height:38px;font-size:10px}
+ #evadeControl[data-positioning=true][data-defense-phase=idle] #evadeStick{width:98px;height:98px;min-width:98px;min-height:98px}
+ #evadeControl[data-positioning=true][data-defense-phase=idle] #rangeMoveOnly:not([hidden]){min-height:36px;width:100%}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #evadeControl[data-positioning=true][data-defense-phase=idle] #rangeBar:not([hidden]){bottom:5px;right:calc(100% + 6px);width:135px}
+ #evadeControl[data-positioning=true][data-defense-phase=idle] #evadeStick{width:84px;height:84px;min-width:84px;min-height:84px}
+ #moves .move .type:has(.range-dot){display:block!important;font-size:11px;line-height:1.1}
+}
 #rangeCamera{position:absolute;z-index:12;top:calc(var(--mobile-hud-clearance,120px) + 6px);right:8px;bottom:auto;padding:4px 7px;border:1px solid #70879a;border-radius:6px;background:#121b28c9;color:#c5d5df;font-weight:800;font-size:9px}
 .stage[data-win] #rangeCamera,.stage[data-overhead=true] #rangeCamera,.stage[data-cine=portrait] #rangeCamera{display:none}
-.has-keys #rangeBar::after{content:none}
-@media(max-width:380px){#rangeBar{width:48%;padding:3px}#rangeBar button{font-size:9px;min-height:25px}}
-@media(max-height:500px) and (orientation:landscape){#rangeBar{width:180px}#rangeBar button{min-height:24px;font-size:10px}}
 
 @media(min-width:1001px) and (min-height:501px){#rangeCamera{top:8px;right:50%;transform:translateX(50%)}}

@@ -4,10 +4,17 @@
 window.JAYORanges=(()=>{
  const COLORS=['#ff646e','#ffd551','#42e78e'],TAU=Math.PI*2,$=s=>document.querySelector(s),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
  const stage=$('#stage'),canvas=document.createElement('canvas'),bar=document.createElement('div'),bg=$('.arena-bg'),feet=.09;
+ const control=$('#evadeControl'),stick=$('#evadeStick'),status=$('#evadeStatus');
  canvas.id='rangeFloor';canvas.setAttribute('aria-hidden','true');$('.vignette').after(canvas);
  bar.id='rangeBar';bar.hidden=true;bar.setAttribute('role','group');bar.setAttribute('aria-label','Tactical movement');
- bar.innerHTML='<div class="range-readout"><b id="rangeCurrent"></b><small id="rangePreview"></small></div><div class="range-pace"><button type="button" data-pace="1">STEP ⚡1</button><button type="button" data-pace="2">SPRINT ⚡2</button></div><div class="range-pad">'+['↖','▲ CLOSER','↗','◀','● HOLD','▶','↙','▼ FARTHER','↘'].map((n,i)=>'<button type="button" data-dir="'+(i%3-1)+','+(Math.floor(i/3)-1)+'" aria-label="'+['Closer left','Closer','Closer right','Left','Hold','Right','Farther left','Farther','Farther right'][i]+'">'+n+'</button>').join('')+'</div><button type="button" data-position>MOVE ONLY</button>';
- stage.append(bar);
+ bar.innerHTML='<div class="range-readout"><b id="rangeCurrent"></b><small id="rangePreview"></small></div><div class="range-pace"><button type="button" data-pace="1" aria-pressed="true">STEP ⚡1</button><button type="button" data-pace="2" aria-pressed="false">SPRINT ⚡2</button></div>';
+ // Tactical controls are part of the existing joystick, not an additional movement pad.
+ control.prepend(bar);
+ const compass=document.createElement('span');compass.className='position-compass';compass.setAttribute('aria-hidden','true');
+ const directions=[[0,-1,'▲','CLOSER'],[1,-1,'↗',''],[1,0,'▶',''],[1,1,'↘',''],[0,1,'▼','FARTHER'],[-1,1,'↙',''],[-1,0,'◀',''],[-1,-1,'↖','']];
+ compass.innerHTML=directions.map(([x,y,arrow,label],i)=>'<i data-sector="'+x+','+y+'" style="--sx:'+Math.sin(i*Math.PI/4).toFixed(4)+';--sy:'+(-Math.cos(i*Math.PI/4)).toFixed(4)+'">'+(label?'<small>'+label+'</small>':arrow)+'</i>').join('');
+ stick.append(compass);
+ const move=document.createElement('button');move.id='rangeMoveOnly';move.type='button';move.hidden=true;move.textContent='MOVE ONLY';move.setAttribute('aria-label','Move only: commit positioning and use turn');status.after(move);
  const cameraButton=document.createElement('button');cameraButton.id='rangeCamera';cameraButton.type='button';cameraButton.textContent='CAMERA · AUTO';cameraButton.setAttribute('aria-pressed','true');stage.append(cameraButton);
  let home,info=null,model=null,shown=null,from=null,started=0,ms=0,raf=0,last=0,auto=true,zoom=1,tx=0,ty=0,centerTransition=null;
  const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,17 +74,30 @@ window.JAYORanges=(()=>{
   wake();
  }
  function layout(){if(!model)return;if(!measure())return;shown={p:{...model.p},e:{...model.e}};from=null;ms=0;zoom=1;tx=ty=0;setCamera(performance.now(),true);put('p',shown.p);put('e',shown.e);wake();}
+ // Only planning owns the joystick while its shared combat controller is idle.
+ const tactical=()=>!!info&&control.dataset.defensePhase==='idle'&&!document.querySelector('dialog[open]')&&!stage.dataset.win&&!stage.dataset.cine;
  function update(){
-  bar.hidden=!info;cameraButton.hidden=!model;if(!info)return;
+  bar.hidden=move.hidden=!info;control.dataset.positioning=String(!!info);
+  cameraButton.hidden=!model;if(!info)return;
   const a=info.actor,p=info.plan,d=a.gap,z=zone(d);
   $('#rangeCurrent').textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+'u';$('#rangeCurrent').style.color=COLORS[z];
   $('#rangePreview').textContent=p?'→ '+TurnEngine.rangeTuning.names[zone(p.gap)]+' · '+p.cost+'⚡':'HOLD · 0⚡';
   $('#rangePreview').style.color=p?COLORS[zone(p.gap)]:'';
-  bar.querySelectorAll('[data-pace]').forEach(b=>{const n=+b.dataset.pace;b.disabled=n>a.energy||n>TurnEngine.maxSteps(a);b.classList.toggle('on',info.pace===n);});
-  bar.querySelectorAll('[data-dir]').forEach(b=>{const [x,y]=b.dataset.dir.split(',').map(Number);b.disabled=!!(x||y)&&!TurnEngine.moveCandidate(a,info.target,x,y,info.pace);b.classList.toggle('on',p?p.dx===x&&p.dy===y:!x&&!y);});
-  bar.querySelector('[data-position]').disabled=!p;
+  bar.querySelectorAll('[data-pace]').forEach(b=>{const n=+b.dataset.pace;b.disabled=n>a.energy||n>TurnEngine.maxSteps(a);b.classList.toggle('on',info.pace===n);b.setAttribute('aria-pressed',String(info.pace===n));});
+  compass.querySelectorAll('[data-sector]').forEach(b=>{const [x,y]=b.dataset.sector.split(',').map(Number);b.classList.toggle('blocked',!TurnEngine.moveCandidate(a,info.target,x,y,info.pace));b.classList.toggle('on',!!p&&p.dx===x&&p.dy===y);});
+  control.dataset.planned=String(!!p);move.disabled=!p;
+  control.style.setProperty('--position-color',p?COLORS[zone(p.gap)]:COLORS[z]);
+  if(control.dataset.defensePhase==='idle'){
+   stick.setAttribute('aria-disabled','false');
+   stick.setAttribute('aria-label','Positioning joystick. Drag up to move closer, down to retreat, or sideways and diagonally. Tap the center or press Escape to hold. Use arrows or WASD on keyboard.');
+   status.textContent=p?'POSITION SELECTED':'POSITION';
+  }
  }
- function open(state){info=state;update();const control=$('#evadeControl'),stick=$('#evadeStick');if(info&&control&&!['aim','return-aim'].includes(control.dataset.defensePhase)){stick?.setAttribute('aria-disabled','false');stick?.setAttribute('aria-label','Tactical movement: swipe to preview a step or sprint');$('#evadeStatus').textContent='POSITION';}wake();}
+ function open(state){
+  if(!state&&touch){touch=null;stick.style.setProperty('--knob-x','0px');stick.style.setProperty('--knob-y','0px');}
+  if(!state&&info&&control.dataset.defensePhase==='idle'){stick.setAttribute('aria-disabled','true');status.textContent='MOVE';}
+  info=state;update();wake();
+ }
  function loop(path,ctr,r){for(let i=0;i<=96;i++){const t=TAU*i/96,f=flat({x:ctr.x+r*Math.cos(t),z:ctr.z+r*Math.sin(t)}),x=f.x*zoom+tx,y=f.y*zoom+ty;i?path.lineTo(x,y):path.moveTo(x,y);}path.closePath();return path;}
  function render(){
   if(!home||!shown)return;const {w,h}=home,dpr=Math.min(devicePixelRatio||1,2);if(canvas.width!==Math.round(w*dpr))canvas.width=Math.round(w*dpr);if(canvas.height!==Math.round(h*dpr))canvas.height=Math.round(h*dpr);
@@ -117,16 +137,57 @@ window.JAYORanges=(()=>{
   if(!home||!shown||dist(shown.p,shown.e)>2.55)return null;
   const a=flat(shown[side]),b=flat(shown[side==='p'?'e':'p']),dx=b.x-a.x,dy=(b.y-a.y)/.75,l=Math.hypot(dx,dy)||1;return {x:dx/l,y:dy/l};
  }
- bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!info||b.disabled)return;if(b.dataset.pace)info.setPace(+b.dataset.pace);else if(b.dataset.dir)info.pick(...b.dataset.dir.split(',').map(Number));else if(b.hasAttribute('data-position'))info.commit();});
+ bar.addEventListener('click',e=>{const b=e.target.closest('button[data-pace]');if(b&&!b.disabled&&tactical())info.setPace(+b.dataset.pace);});
+ move.addEventListener('click',()=>{if(tactical()&&info.plan)info.commit();});
  cameraButton.onclick=()=>{auto=!auto;cameraButton.textContent='CAMERA · '+(auto?'AUTO':'FIXED');cameraButton.setAttribute('aria-pressed',String(auto));wake();};
- // The existing thumbstick previews tactical movement when idle; aiming and
- // defense retain exclusive control as soon as their windows open.
- const tactical=()=>info&&!['aim','return-aim'].includes($('#evadeControl')?.dataset.defensePhase)&&!document.querySelector('dialog[open]');
- const stick=$('#evadeStick');let touch=null;
- stick?.addEventListener('pointerdown',e=>{if(!tactical())return;touch={id:e.pointerId,x:e.clientX,y:e.clientY};stick.setPointerCapture?.(e.pointerId);e.preventDefault();e.stopImmediatePropagation();},true);
- stick?.addEventListener('pointermove',e=>{if(touch?.id!==e.pointerId)return;const dx=e.clientX-touch.x,dy=e.clientY-touch.y,r=Math.hypot(dx,dy)||1,k=Math.min(19,r)/r;stick.style.setProperty('--knob-x',dx*k+'px');stick.style.setProperty('--knob-y',dy*k+'px');e.preventDefault();e.stopImmediatePropagation();},true);
- const release=e=>{if(touch?.id!==e.pointerId)return;const dx=e.clientX-touch.x,dy=e.clientY-touch.y,r=Math.hypot(dx,dy);touch=null;stick.style.setProperty('--knob-x','0px');stick.style.setProperty('--knob-y','0px');e.stopImmediatePropagation();if(e.type==='pointerup'&&tactical()&&r>12)info.pick(Math.abs(dx)/r>.38?Math.sign(dx):0,Math.abs(dy)/r>.38?Math.sign(dy):0);};
- for(const type of ['pointerup','pointercancel','lostpointercapture'])stick?.addEventListener(type,release,true);
- window.addEventListener('keydown',e=>{if(!tactical()||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const dirs={q:[0,-1],e:[0,1],z:[-1,0],c:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]};if(dirs[e.key.toLowerCase()]){e.preventDefault();info.pick(...dirs[e.key.toLowerCase()]);}});
+ // Direction is opponent-relative, not screen-relative: up always closes the gap
+ // and down always retreats, even after circling behind the opponent.
+ let touch=null;
+ const sector=(dx,dy,dead=10)=>{
+  if(Math.hypot(dx,dy)<dead)return [0,0];
+  const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;
+  return [Math.round(Math.cos(a)),Math.round(Math.sin(a))];
+ };
+ const preview=([x,y])=>{
+  if(!tactical())return;
+  const prev=info.plan;
+  if((prev?.dx||0)===x&&(prev?.dy||0)===y)return;
+  info.pick(x,y);
+ };
+ const setKnob=(x,y)=>{
+  const r=Math.hypot(x,y)||1,k=Math.min(stick.clientWidth*.27,r)/r;
+  stick.style.setProperty('--knob-x',x*k+'px');stick.style.setProperty('--knob-y',y*k+'px');
+ };
+ stick.addEventListener('pointerdown',e=>{
+  if(!tactical()||touch||e.button!==0)return;
+  const r=stick.getBoundingClientRect(),p=info.plan;
+  touch={id:e.pointerId,x:e.clientX,y:e.clientY,cx:r.left+r.width/2,cy:r.top+r.height/2,initial:[p?.dx||0,p?.dy||0],last:null,dragged:false};
+  stick.setPointerCapture?.(e.pointerId);e.preventDefault();e.stopImmediatePropagation();
+ },true);
+ stick.addEventListener('pointermove',e=>{
+  if(touch?.id!==e.pointerId)return;
+  e.preventDefault();e.stopImmediatePropagation();if(!tactical())return;
+  const dx=e.clientX-touch.x,dy=e.clientY-touch.y;
+  if(!touch.dragged&&Math.hypot(dx,dy)<10)return;
+  touch.dragged=true;setKnob(dx,dy);const dir=sector(dx,dy);
+  if(!touch.last||dir[0]!==touch.last[0]||dir[1]!==touch.last[1]){touch.last=dir;preview(dir);}
+ },true);
+ const release=e=>{
+  if(touch?.id!==e.pointerId)return;
+  const t=touch;touch=null;e.stopImmediatePropagation();
+  if(!tactical())return;
+  setKnob(0,0);
+  if(e.type!=='pointerup'){preview(t.initial);return;}
+  const dx=e.clientX-t.x,dy=e.clientY-t.y;
+  if(t.dragged||Math.hypot(dx,dy)>=10)preview(sector(dx,dy));
+  else preview(sector(e.clientX-t.cx,e.clientY-t.cy,Math.max(17,stick.clientWidth*.22)));
+ };
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,release,true);
+ window.addEventListener('blur',()=>{if(!touch)return;const t=touch;touch=null;if(tactical()){setKnob(0,0);preview(t.initial);}});
+ window.addEventListener('keydown',e=>{
+  if(!tactical()||e.defaultPrevented||e.repeat||e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable)return;
+  const dirs={q:[0,-1],e:[0,1],z:[-1,0],c:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0],escape:[0,0]};
+  const dir=dirs[e.key.toLowerCase()];if(dir){e.preventDefault();preview(dir);}
+ });
  return {COLORS,sync,layout,open,wall,duration:()=>ms,home:()=>home,get camera(){return {zoom,tx,ty}},project:q=>{const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
 })();

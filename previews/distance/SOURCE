@@ -1,2 +1,3 @@
-Movement runtime: web-demo/choose-opponent/dist @ dbf424e3e597f40973f09ea0c9deaf7f7c0422d3
+Movement runtime: web-demo/choose-opponent/dist @ 19c735a69287af77eb48dd01ebe36fbd31e1e8c7
 Preview shares the existing deployed web/assets and matching public pedestal renderer; asset URLs are relative to /distance/.
+Joystick integrates the directional preview, step/sprint and move-only controls without altering movement rules.

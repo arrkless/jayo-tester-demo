@@ -10,8 +10,9 @@ function game(width,ids=null,calm=false){
   addEventListener(t,f){e.on[t]=f;},append(...x){for(const c of x){c.parentElement&&(c.parentElement.children=c.parentElement.children.filter(q=>q!==c));c.parentElement=e;e.children.push(c);}},focus(){},getBoundingClientRect:()=>({left:0,right:W,width:W,top:0,bottom:100}),
   querySelector:k=>(e.q??={})[k]??=el(k),querySelectorAll:()=>[],get childElementCount(){return e.children.length;},get firstElementChild(){return e.children[0]||(e.append(el('b'),el('small')),e.children[0]);},get lastElementChild(){return e.children.at(-1);},set innerHTML(v){e.children=[];for(const _ of v.matchAll(/<i>/g))e.append(el('i'));}},over);return e;};
  const html=read('index.html');ids??=[...html.matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]);
- const row=el('row',{clientWidth:W,scrollLeft:0,scrollTo({left}){this.scrollLeft=left;}}),stage=el('stage');stage.append(row);
- const cards=ids.map(id=>{const c=el('card',{offsetWidth:W*(width<=760?.5:.26)});c.dataset.id=id;c.querySelector('.sel-name b').textContent=id.split('-').pop();row.append(c);return c;});
+ const row=el('row',{clientWidth:W,scrollLeft:0,stuck:0,scrollTo({left,behavior}){if(this.stuck>0&&behavior==='smooth'){this.stuck--;return;}this.scrollLeft=left;}}),stage=el('stage');stage.append(row);
+ const wide=W*(width<=760?.5:.26);
+ const cards=ids.map(id=>{const c=el('card',{getBoundingClientRect:()=>({left:0,right:wide,width:wide,top:0,bottom:100})});c.dataset.id=id;c.querySelector('.sel-name b').textContent=id.split('-').pop();row.append(c);return c;});
  const boxes=['me','foe'].map(s=>{const b=el('box');b.dataset.slot=s;return b;}),rootEl=el('root'),q=rootEl.querySelector;
  rootEl.querySelector=k=>k==='.sel-row'?row:k==='.sel-stage'?stage:q(k);rootEl.querySelectorAll=k=>k==='.sel-card'?cards:k==='.vs-box'?boxes:[];
  const document={documentElement:el('html'),getElementById:id=>id==='opponentSelect'?rootEl:docs[id]??=el(id,{children:[el('span')]}),createElement:t=>el(t)};
@@ -20,8 +21,9 @@ function game(width,ids=null,calm=false){
  let src=read('select.js');if(ids.some(i=>i.startsWith('x')))src=src.replace('const STAND={','const STAND={...window.X,');
  vm.runInContext(read('data.js')+';for(let i=0;i<20;i++)ROSTER.push({id:"x"+i,name:"X "+i,role:"Guard",sport:i%2?"nba":"nfl"});'+src,ctx);
  const S=win.JAYOSelect;let out;const open=first=>{out=S.open(first);};
- return {S,row,cards:row.children,boxes,tabs:q('.sel-tabs').children,start:docs.selStart,back:docs.selBack,got,played,open,get out(){return out;},w:cards[0].offsetWidth,arrows:stage.children.filter(c=>c.cls.size||/arrow/.test(c.className||'')),
-  swipe(x){row.on.touchstart();row.scrollLeft=x;row.on.scroll();const t=timers;timers=[];t.forEach(f=>f());}};
+ return {S,row,cards:row.children,boxes,tabs:q('.sel-tabs').children,start:docs.selStart,back:docs.selBack,got,played,open,get out(){return out;},w:wide,arrows:stage.children.filter(c=>c.cls.size||/arrow/.test(c.className||'')),
+  tick(){const t=timers;timers=[];t.forEach(f=>f());return t.length;},
+  swipe(x){row.on.touchstart({touches:[1]});row.scrollLeft=x;row.on.scroll();row.on.touchend({touches:[]});this.tick();}};
 }
 const both=g=>[g.S.state.warrior,g.S.state.opponent];
 (async()=>{
@@ -44,12 +46,20 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
   for(const [k,b] of [...g.tabs].entries())if(!b.disabled){b.onclick();assert.equal(on(),k,'tab '+k);assert.notEqual(...both(g));}
   assert.equal(g.S.state.warrior,H,'a tab does not take your warrior when there is someone else');
   assert([...g.tabs].some(b=>b.disabled)||last===4);}
+ // A page that stutters: the row has not moved when it is checked. The pick stands, and the row is sent there again.
+ for(const w of [390,1440])for(const stuck of [1,2,9]){const g=game(w);g.open(true);while(g.tick());g.row.stuck=stuck;
+  for(const c of [...g.cards]){g.row.stuck=stuck;const id=c.dataset.id;c.onclick();for(let k=0;k<12&&g.tick();k++)assert.equal(g.S.state.picked,id,'the pick holds while the page stutters');
+   assert.equal(g.S.state.picked,id);assert(Math.abs(g.row.scrollLeft-[...g.cards].indexOf(c)*g.w)<1,'and the row gets there');}
+  assert.equal(g.tick(),0,'nothing keeps running once the row is still');}
+ // A finger resting on the row is never fought, and what it lets go of is picked.
+ {const g=game(390);g.open(true);while(g.tick());const x=3*g.w;g.row.on.touchstart({touches:[1]});g.row.scrollLeft=x+40;g.row.on.scroll();g.tick();assert.equal(g.row.scrollLeft,x+40,'the row stays under the finger');g.row.on.touchend({touches:[]});while(g.tick());assert.equal(g.row.scrollLeft,x);assert.equal(g.S.state.picked,g.cards[3].dataset.id);}
  for(const n of [4,9,20])for(const w of [390,1440]){const ids=[H,V,...Array.from({length:n-2},(_,i)=>'x'+i)],g=game(w,ids);g.open(true);
   assert([...g.tabs].at(-1).disabled===false,'a tab opens once it has a fighter');
   assert(g.got.length<n||n<=4,'far fighters are not downloaded yet');
   [...g.cards].forEach((c,i)=>{c.onclick();assert.equal(g.S.state.picked,c.dataset.id);assert(Math.abs(g.row.scrollLeft-i*g.w)<.01,'in the middle');assert.notEqual(...both(g));});
   await new Promise(r=>setImmediate(r));assert.equal(new Set(g.got).size,g.got.length,'nobody is held twice');assert(g.got.includes(ids.at(-1))||n<5,'the one in the middle is loaded');assert(g.got.length<=(w<761?7:9),'far fighters are let go');}
  assert(!/\b(rare|epic|legendary)\b/i.test(read('index.html').split('id="battle-root"')[0]),'no rarity labels');
+ assert(/hudName\(a\.name\)/.test(read('app.js')),'long names are shortened in the health panels');
  for(const id of read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g))assert(fs.existsSync(path.join(root,'assets/faces',id[1]+'.webp')),'run source/faces.py for '+id[1]);
  console.log('Choose screen: '+game(390).cards.length+' fighters, swipes, tabs, both boxes');
 })().catch(e=>{console.error(e);process.exit(1);});

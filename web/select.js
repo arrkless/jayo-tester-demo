@@ -73,23 +73,27 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // One card per slot of the row, with the picked one in the middle. Size and light follow the slide itself.
  const row=root.querySelector('.sel-row'),narrow=()=>innerWidth<=760,index=()=>cards.findIndex(c=>c.dataset.id===picked);
  const near=r=>{const w=row.getBoundingClientRect();return Math.max(0,1-Math.abs(r.left+r.width/2-w.left-w.width/2)/r.width);};
- let going=null,timer=0; // where a tap is taking the row; null while a finger or wheel is moving it
- const at=i=>i*cards[0].offsetWidth;
- function center(smooth){const to=at(index());going=to;row.scrollTo({left:to,behavior:smooth&&!calm.matches?'smooth':'instant'});}
- const under=()=>cards[Math.max(0,Math.min(cards.length-1,Math.round(row.scrollLeft/cards[0].offsetWidth)))].dataset.id;
- for(const t of ['pointerdown','touchstart','wheel'])row.addEventListener(t,()=>{going=null;},{passive:true});
- // Once the row is still, the fighter in the middle is the one picked, even if a hard flick carried it past where a tap was taking it.
- function settle(){
+ // Exact, not offsetWidth: that is rounded, and ten cards along the row would be a few pixels out.
+ const wide=()=>cards[0].getBoundingClientRect().width,at=i=>i*wide();
+ let going=null,timer=0,held=false,was=0; // going: where the row is being taken, null when a finger or wheel moves it. held: a finger is on it. was: card width when last centered.
+ function center(smooth,tries=0){const to=at(index());going=to;was=wide();row.scrollTo({left:to,behavior:smooth&&!calm.matches?'smooth':'instant'});settle(tries);}
+ const under=()=>cards[Math.max(0,Math.min(cards.length-1,Math.round(row.scrollLeft/wide())))].dataset.id;
+ for(const t of ['pointerdown','touchstart','wheel'])row.addEventListener(t,()=>{going=null;if(t==='touchstart')held=true;},{passive:true});
+ for(const t of ['touchend','touchcancel'])row.addEventListener(t,e=>{held=e.touches?.length>0;if(!held)settle();},{passive:true});
+ // A swipe picks the fighter it stops on. A tap is the other way round: the pick stands, and the row must get there. On a page that
+ // stutters, a row that has not moved yet looks just like one that has stopped, so send it again, and the last time without the slide.
+ function settle(tries=0){
   clearTimeout(timer);const before=row.scrollLeft;
   timer=setTimeout(()=>{
-   if(!resolve||step!=='opponent')return;const off=Math.abs(row.scrollLeft-at(index()))>1;
-   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5){settle();return;}going=null;choose(under());}
-   if(going===null&&Math.abs(row.scrollLeft-at(index()))>1)center(true);
-   if(greeted!==picked)greet(picked);loadNear();
+   if(!resolve||step!=='opponent'||held)return;const off=Math.abs(row.scrollLeft-at(index()))>1;
+   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5)settle();else if(tries<3)center(tries<2,tries+1);return;}
+   if(off){choose(under());if(Math.abs(row.scrollLeft-at(index()))>1){center(true);return;}}
+   going=null;if(greeted!==picked)greet(picked);loadNear();
   },going===null?140:260);
  }
  row.addEventListener('scroll',()=>{
   if(!resolve||step!=='opponent')return;
+  if(Math.abs(wide()-was)>.5){center(false);return;} // the screen was turned or resized
   if(going===null&&under()!==picked)choose(under()); // names follow the finger
   settle();
  },{passive:true});

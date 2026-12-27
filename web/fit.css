@@ -163,7 +163,7 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
 #moves .move:disabled{pointer-events:none}
 
 /* The winner celebrates up close, then the XP slides in beside them. */
-.hud-bolt{display:none}
+.hud-bolt,.first-short{display:none}
 .stage[data-win] .hud,.stage[data-win] .arena-footer,.stage[data-win] .move-banner,.stage[data-win] .floor-shadow,.stage[data-win] .evade-control,.stage[data-win] .fighter,.stage[data-win] #fx{opacity:0}
 .stage[data-win] .arena-bg{filter:blur(4px) brightness(.72) saturate(1.1);transform:scale(1.08)}
 .stage[data-win][data-focus=p] #pFighter,.stage[data-win][data-focus=e] #eFighter{opacity:1;left:0!important;right:auto!important;top:0;bottom:auto!important;width:100%!important;height:100%!important;z-index:8;translate:0 0;transition:translate .45s cubic-bezier(.2,.8,.3,1);animation:none!important}
@@ -189,6 +189,7 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .35em;border:1px solid #8
   .stage[data-team-size="1"] .hud>*{grid-column:1/-1;margin:0}
   .stage[data-team-size="1"] .hud .hud-portrait,.stage[data-team-size="1"] .hud .hud-side-label,.stage[data-team-size="1"] .hud .hud-meta,.stage[data-team-size="1"] .hud .hud-condition,.stage[data-team-size="1"] .hud .hud-word{display:none}
   .stage[data-team-size="1"] .hud h3{padding-right:4px;font-size:clamp(11.5px,3.3vw,14px);letter-spacing:-.45px;line-height:1.1;text-overflow:clip}
+  .stage[data-team-size="1"] .hud .first-full{display:none}.stage[data-team-size="1"] .hud .first-short{display:inline}
   .stage[data-team-size="1"] #pHud h3::before{content:"YOU";margin-right:6px;padding:0 4px;border-radius:3px;background:#ffd463;color:#101923;font-size:11px;font-style:normal;letter-spacing:0}
   .stage[data-team-size="1"] .hud .hp-row>span{font-size:13px}
   .stage[data-team-size="1"] .hud .energy{grid-column:1;flex-wrap:nowrap;font-size:12px;font-weight:800}

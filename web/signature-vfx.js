@@ -1,7 +1,7 @@
 /* JAYO original signature VFX. Presentation only; no combat RNG or scores. */
 (() => {
   const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
-  const colors={thunder:{glow:'#7658ff',mid:'#53dfff',core:'#e8ffff'},king:{glow:'#ff743d',mid:'#ffcf52',core:'#fff5cf'},punt:{glow:'#ff4a1c',mid:'#ff9a2e',core:'#fff2c4'}};
+  const colors={thunder:{glow:'#7658ff',mid:'#53dfff',core:'#e8ffff'},king:{glow:'#ff743d',mid:'#ffcf52',core:'#fff5cf'},punt:{glow:'#ff4a1c',mid:'#ff9a2e',core:'#fff2c4'},slice:{glow:'#2fae3c',mid:'#c9ff2e',core:'#fbffe2'}};
   let current=null;
   const noise=n=>{const v=Math.sin(n*12.9898+78.233)*43758.5453;return v-Math.floor(v);};
   function begin(stage,kind,side){
@@ -9,11 +9,18 @@
     const canvas=document.createElement('canvas');canvas.className='signature-energy-canvas';canvas.setAttribute('aria-hidden','true');
     const ctx=canvas.getContext('2d');if(!ctx)return null;
     const fx=stage.querySelector('#fx');if(!fx)return null;fx.appendChild(canvas);
-    const c=colors[kind],gold=kind!=='thunder',punt=kind==='punt';stage.dataset.signature=kind;
+    const c=colors[kind],blade=kind==='slice',gold=kind!=='thunder'&&!blade,punt=kind==='punt';stage.dataset.signature=kind;
     let phase='intro',start=performance.now(),duration=1000,point=null,body=null,positions=[],tails=[],strength=1,guarded=false,width=0,height=0,last=0,live=true;
     const tau=Math.PI*2;
     function stroke(points,color,line,alpha=1){if(points.length<2)return;ctx.globalAlpha=clamp(alpha);ctx.strokeStyle=color;ctx.lineWidth=line;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);}ctx.stroke();ctx.globalAlpha=1;}
+    // The slice cuts the air: a curved blade, thick in the middle and sharp at both ends.
+    function cut(a,b,bend,wide,alpha=1){
+      const dx=b.x-a.x,dy=b.y-a.y,m={x:(a.x+b.x)/2-dy*bend,y:(a.y+b.y)/2+dx*bend},L=Math.hypot(dx,dy)||1,nx=-dy/L*wide,ny=dx/L*wide;
+      for(const [color,k,o] of [[c.glow,1.9,.35],[c.mid,1,.8],[c.core,.38,.95]]){ctx.globalAlpha=clamp(alpha*o);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(m.x+nx*k,m.y+ny*k,b.x,b.y);ctx.quadraticCurveTo(m.x-nx*k,m.y-ny*k,a.x,a.y);ctx.fill();}
+      ctx.globalAlpha=1;
+    }
     function bolt(a,b,seed,scale=1,alpha=1){
+      if(blade){cut(a,b,seed%2?.32:-.32,5.5*scale,alpha*.8);return;}
       const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,pts=[a];
       for(let i=1;i<7;i++){const q=i/7,j=(noise(seed+i)*2-1)*Math.min(24,L*.17)*Math.sin(Math.PI*q)*scale;pts.push({x:a.x+dx*q+nx*j,y:a.y+dy*q+ny*j});}pts.push(b);
       stroke(pts,c.glow,7*scale,.26*alpha);stroke(pts,c.mid,3.3*scale,.82*alpha);stroke(pts,c.core,1.1*scale,alpha);
@@ -52,6 +59,13 @@
       for(let i=0;i<positions.length;i++){const p=positions[i],trail=tails[i]||[];if(!p)continue;
         // The giant punt burns: a fire halo that follows the ball's size, with flames streaming off it.
         if(punt){fireball(p,trail,now);continue;}
+        // Slice, Nice: two crescents spin backwards round the ball, and it leaves one clean ribbon behind it.
+        if(blade){
+          for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,(p.r||12)*1.3*age,.28*age);stroke([trail[j-1],trail[j]],c.mid,(p.r||12)*.5*age,.7*age);stroke([trail[j-1],trail[j]],c.core,1.6*age,.9*age);}
+          const R=(p.r||12)*1.9;glow(p,R*1.25,.5);
+          for(let k=0;k<2;k++){const a=-now*.012+k*Math.PI;cut({x:p.x+Math.cos(a)*R,y:p.y+Math.sin(a)*R*.8},{x:p.x+Math.cos(a+2.1)*R,y:p.y+Math.sin(a+2.1)*R*.8},-.36,R*.20,.95);}
+          continue;
+        }
         // King's Six: every ball still coming is its own small fireball. A dodged one goes out and leaves a green streak, like its piece of the feet ring.
         if(gold){
           if(p.dodged){for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],'#7dff3c',5*age,.5*age);}continue;}

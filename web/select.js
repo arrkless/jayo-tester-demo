@@ -8,6 +8,7 @@ window.JAYOSelect=(()=>{
  // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
  // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
  const STAND={
+  'men-tennis-carlos-alcaraz':{az:-.34,feet:[.037,0,.098],reach:[.9,.8,3.18]},
   'men-soccer-virgil-van-dijk':{az:-.30,feet:[.034,0,.093],reach:[.8,.7,3.13]},
   [VIRAT]:{az:.12,feet:[.229,0,.001],reach:[1.8,1.13,4.06]},
   'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078],reach:[1.68,1.75,3.2]}

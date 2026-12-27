@@ -18,7 +18,7 @@ const cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+
  for(const id of PLAYABLE){
   await win.JAYORigs.set('e',id);const rig=win.__rig.e,m=rig.model(),nodes=m.j.nodes,parent=new Map();nodes.forEach((x,i)=>(x.children||[]).forEach(k=>parent.set(k,i)));
   const world=(v,n)=>{let i=nodes.findIndex(x=>x.name===n),o=null;assert(i>=0,n);for(;i!==undefined;i=parent.get(i))o=o?mul(trs(v[i]),o):trs(v[i]);return o;},at=(v,n)=>world(v,n).slice(12,15),idle=rig.pose(m,m.clips.Idle,0);
-  const tipIn=m.hasBat&&(()=>{const h=world(idle,'hand.R'),d=[-.38159606,.19295758,.53507179].map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;return [0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);})();
+  const tipIn=m.hasBat&&(()=>{const h=world(idle,'hand.R'),d=(m.racket?[-.5607,1.3963,1.2513]:[-.38159606,.19295758,.53507179]).map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;return [0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);})();
   const tip=v=>{const h=world(v,'hand.R');return [0,1,2].map(i=>h[i]*tipIn[0]+h[4+i]*tipIn[1]+h[8+i]*tipIn[2]+h[12+i]);};
   const ground=at(idle,'foot.L')[1],lifted=v=>at(v,'foot.R')[1]-at(v,'foot.L')[1],hurt=(region,hp,now,calm=false,floor=0,gait=null)=>rig.fatiguePose(m,idle,region,hp,now,calm,floor,gait).values;
   let least=9,top=0,bat=9;

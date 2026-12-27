@@ -9,7 +9,8 @@ const JAYOGuide=(()=>{
  const rivalTips={
   'men-cricket-virat-kohli':['Virat Kohli','His shots aim ahead of you. Run, then cut back as the red ring stands up.'],
   'men-soccer-gianluigi-donnarumma':['Donnarumma','His bomb punt hangs. Wait a beat after the kick, then run.'],
-  'men-soccer-virgil-van-dijk':['Van Dijk','He slides at low, straight shots. Mix in high ones.']
+  'men-soccer-virgil-van-dijk':['Van Dijk','He slides at low, straight shots. Mix in high ones.'],
+  'men-tennis-carlos-alcaraz':['Alcaraz','His slice follows you the longest. Run, then cut back as the red ring stands up.']
  };
  const store={
   get(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},

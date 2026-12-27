@@ -24,25 +24,29 @@ const JAYOSportMotion=(()=>{
  // Intros, in three layers. A player's own intro replaces their sport's; the sport's is for anyone without one.
  const sportIntros={
   soccer:{name:'Soccer_Intro',label:'Waves to the crowd',duration:1.6},
-  cricket:{name:'Cricket_Intro',label:'Points the bat down the pitch',duration:1.6}
+  cricket:{name:'Cricket_Intro',label:'Points the bat down the pitch',duration:1.6},
+  tennis:{name:'Tennis_Intro',label:'Swings the racket loose, then points it',duration:1.6}
  };
  // authored: the clip that ships inside the player's own model. Everything else is posed in rigs.js (introPose).
  const playerIntros={
   'men-soccer-erling-haaland':{name:'Haaland_Flex',label:'Flexes both arms',duration:1.8},
   'men-cricket-virat-kohli':{name:'Kohli_Bat_Raise',label:'Raises his bat overhead',duration:1.8},
   'men-soccer-gianluigi-donnarumma':{name:'Donnarumma_Glove_Clap',label:'Claps his gloves',duration:1.85,authored:'Arena_Entrance'},
-  'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Arms_Folded',label:'Folds his arms and nods',duration:1.8}
+  'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Arms_Folded',label:'Folds his arms and nods',duration:1.8},
+  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Ear',label:'Cups his ear, then pumps his fist',duration:1.85,authored:'Arena_Entrance'}
  };
  // Played just before a signature attack winds up. It ends before the engine's clock starts, so it never changes the dodge timing.
  const signatureIntros={
-  'men-cricket-virat-kohli':{name:'Kohli_Bat_Twirl',label:'Twirls the bat, then points it',duration:.75}
+  'men-cricket-virat-kohli':{name:'Kohli_Bat_Twirl',label:'Twirls the bat, then points it',duration:.75},
+  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Racket_Twirl',label:'Twirls the racket, then points it',duration:.75,authored:'Racket_Spin'}
  };
  // The winner's celebration, up close after the last hit. It keeps going from `loop` seconds until the next battle.
  const wins={
   'men-soccer-erling-haaland':{name:'Haaland_Win',label:'Jumps, then pumps both fists',duration:3,loop:1},
   'men-cricket-virat-kohli':{name:'Kohli_Win',label:'Bat high, punching the air',duration:3,loop:1},
   'men-soccer-gianluigi-donnarumma':{name:'Donnarumma_Win',label:'Both gloves up to the crowd',duration:3,loop:1},
-  'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Win',label:'Arms wide open, chin up',duration:3,loop:1}
+  'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Win',label:'Arms wide open, chin up',duration:3,loop:1},
+  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Win',label:'Racket up, a hand to his ear',duration:3,loop:1}
  };
  const win=a=>wins[a?.id]||null;
  const playerIntro=a=>playerIntros[a?.id]||null,sportIntro=a=>sportIntros[a?.sport]||null,signatureIntro=a=>signatureIntros[a?.id]||null;
@@ -54,6 +58,7 @@ const JAYOSportMotion=(()=>{
  // Preserve the exact authored base clip selected by the previous version.
  function attack(sport,move,oldClip){
   if(move?.name==='Counter Return')return rally(sport,'return');
+  if(move?.ultimate&&oldClip!=='Ultimate_Attack')return oldClip; // a signature attack with a clip of its own
   const clips=library(sport);
   const c=move?.ultimate?clips.find(x=>x.style==='ultimate'):clips.find(x=>x.category==='Windup'&&x.style!=='ultimate'&&x.base===oldClip);
   return c?.name||oldClip;
@@ -61,7 +66,7 @@ const JAYOSportMotion=(()=>{
  // Handedness is descriptive metadata, not an ability modifier.
  function preferredSide(athlete,action='stroke'){
   if(!athlete)return null;
-  const value=athlete.sport==='soccer'?athlete.dominantFoot:athlete.sport==='cricket'?(action==='bowl'?athlete.bowlingArm:athlete.battingHand):null;
+  const value=athlete.sport==='soccer'?athlete.dominantFoot:athlete.sport==='cricket'?(action==='bowl'?athlete.bowlingArm:athlete.battingHand):athlete.sport==='tennis'?athlete.playingHand:null;
   return value==='left'||value==='right'?value:null;
  }
  function footMotion(name){return /^(Cannon_Shot|Curve_Shot|Power_Kick|Rally_Return|Ultimate_Attack|Soccer_(Power_Windup|Curve_Windup|Ultimate_Windup|Rally_(Ready|Control|Return)))$/.test(name);}
@@ -77,6 +82,7 @@ const JAYOSportMotion=(()=>{
  }
  function label(a){
   const cap=s=>s==='left'?'Left':s==='right'?'Right':s==='both'?'Both':'Unknown';
+  if(a.sport==='tennis')return 'Hand: '+cap(a.playingHand)+(a.backhand?' · '+a.backhand[0].toUpperCase()+a.backhand.slice(1)+' backhand':'');
   return a.sport==='soccer'?'Foot: '+cap(a.dominantFoot):'Bat: '+cap(a.battingHand)+' · Bowl: '+cap(a.bowlingArm);
  }
  return {intro,win,sportIntro,playerIntro,signatureIntro,introClips,isIntro,library,rally,attack,preferredSide,footMotion,mirrorSoccer,mirrorPose,label};

@@ -26,7 +26,7 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
   const athlete=roster.find(a=>a.id===id),own=M.playerIntro(athlete);assert(own,id+' falls back to the sport intro');assert.equal(M.intro(athlete),own);
   await win.JAYORigs.set('e',id);const rig=win.__rig.e,m=rig.model(),nodes=m.j.nodes,parent=new Map();nodes.forEach((x,i)=>(x.children||[]).forEach(k=>parent.set(k,i)));
   const world=(v,n)=>{let i=nodes.findIndex(x=>x.name===n),o=null;assert(i>=0,n);for(;i!==undefined;i=parent.get(i))o=o?mul(trs(v[i]),o):trs(v[i]);return o;},at=(v,n)=>world(v,n).slice(12,15),idle=rig.pose(m,m.clips.Idle,0);
-  const tipIn=m.hasBat&&(()=>{const h=world(idle,'hand.R'),d=[-.38159606,.19295758,.53507179].map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;return [0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);})();
+  const tipIn=m.hasBat&&(()=>{const h=world(idle,'hand.R'),d=(m.racket?[-.5607,1.3963,1.2513]:[-.38159606,.19295758,.53507179]).map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;return [0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);})();
   const tip=v=>{const h=world(v,'hand.R');return [0,1,2].map(i=>h[i]*tipIn[0]+h[4+i]*tipIn[1]+h[8+i]*tipIn[2]+h[12+i]);};
   // How close the bat, from the grip to its tip, comes to the middle of the head.
   const clear=v=>{const a=at(v,'hand.R'),b=tip(v),c=at(v,'head').map((x,i)=>x+(i===1?.22:0));let d=9;for(let i=0;i<=20;i++)d=Math.min(d,Math.hypot(...c.map((x,k)=>x-a[k]-(b[k]-a[k])*i/20)));return d;};
@@ -58,6 +58,7 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
   if(id.includes('haaland'))for(const s of ['L','R']){assert(at(mid,'hand.'+s)[1]>at(mid,'forearm.'+s)[1]+.2&&at(mid,'forearm.'+s)[1]>at(mid,'chest')[1]-.2,'flexed arm '+s);}
   if(id===VIRAT){const t=tip(mid),h=at(mid,'hand.R');assert(t[1]>head+.4&&h[1]>head,'the bat is above his head');}
   if(id.includes('van-dijk')){const l=at(mid,'hand.L'),r=at(mid,'hand.R');for(const [s,h,x] of [['L',l,1],['R',r,-1]]){const elbow=at(mid,'forearm.'+s);assert((elbow[0]-h[0])*x>.25,'forearm '+s+' lies across him');assert(h[2]>at(mid,'chest')[2]+.2,'in front of his chest');}assert(Math.hypot(...l.map((v,i)=>v-r[i]))<.6,'arms are folded together, hands '+Math.hypot(...l.map((v,i)=>v-r[i])).toFixed(2)+' apart');}
+  if(id.includes('alcaraz')){const clip=m.clips[own.name],ear=Math.min(...Array.from({length:24},(_,i)=>{const v=rig.pose(m,clip,clip.duration*i/24),h=at(v,'hand.L'),c=at(v,'head');return Math.hypot(...h.map((x,k)=>x-c[k]));}));assert(ear<.42,'a hand comes to his ear, closest '+ear.toFixed(2));}
   if(id.includes('donnarumma')){const gap=v=>Math.hypot(...at(v,'hand.L').map((x,i)=>x-at(v,'hand.R')[i])),clip=m.clips[own.name];assert(Math.min(...Array.from({length:40},(_,i)=>gap(rig.pose(m,clip,clip.duration*i/40))))<gap(idle)*.65,'the gloves come together');}
  }
  for(const a of PLAYABLE)for(const b of PLAYABLE)if(a<b){const d=Math.min(...shape[a].map((v,i)=>v.reduce((s,q,k)=>s+Math.acos(Math.max(-1,Math.min(1,q.reduce((x,y,n)=>x+y*shape[b][i][k][n],0)))),0)));console.log('arms differ by',d.toFixed(2),a.split('-').pop(),b.split('-').pop());assert(d>1,a+' and '+b+' look alike ('+d.toFixed(2)+')');}

@@ -6,11 +6,14 @@ const manifest={
  'men-cricket-virat-kohli':'assets/rigs/Virat_Kohli.glb.pack?v=pack-1',
  'men-soccer-erling-haaland':'assets/rigs/Erling_Haaland.glb.pack?v=header-1',
  'men-soccer-gianluigi-donnarumma':'assets/rigs/Gianluigi_Donnarumma.glb.pack?v=pack-1',
- 'men-soccer-virgil-van-dijk':'assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1'
+ 'men-soccer-virgil-van-dijk':'assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1',
+ 'men-tennis-carlos-alcaraz':'assets/rigs/Carlos_Alcaraz.glb.pack?v=2'
 };
 const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk';
-// Fighters built on Haaland's skeleton that ship their own keyframed clips.
-const custom=id=>id===KEEPER||id===DEFENDER;
+// Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis player is one.
+const custom=id=>id===KEEPER||id===DEFENDER||/-tennis-/.test(id);
+// Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares.
+const BAT_TIP=[-.38159606,.19295758,.53507179],RACKET_TIP=[-.5607,1.3963,1.2513],RACKET_HEAD=[-.5753,1.4255,.9601];
 // One download per file, shared by the opponent screen and the battle. A dropped connection is tried again.
 const downloads=new Map(),filesOf=url=>[url,url.replace('.glb.','.jcm.')];
 // Undo source/pack-rig.py: gunzip, put like bytes back together, and turn steps back into vertex numbers.
@@ -226,7 +229,8 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
  const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  try{if(primitives.length===1)corrections=await loadCorrectives(url,primitives[0].vertexCount);}catch(err){console.warn('JAYO corrective load fallback:',err);}
  for(const name of ['Sidestep_Dodge','Duck_Dodge','Jump_Dodge'])clips[name]={procedural:name,duration:1,channels:[]};
- const hasBat=url.includes('Virat_Kohli');
+ // A racket is carried, lowered and kept clear of the head the same way as a bat.
+ const racket=athlete?.sport==='tennis',hasBat=racket||url.includes('Virat_Kohli');
  // V108 original bone-space production clips. Shared rig names, distinct
  // sport-specific posing; authored attack contact is retained exactly.
  const newDur={Forward_Run:1,Backpedal:1,Pivot_Plant:.42,Brake_Stop:.36,Backward_Dodge:.65,
@@ -234,16 +238,17 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
    Arena_Entrance:.46,Switch_Out:.35,Switch_In:.45,Victory:1.5,Defeat:1.25};
  // These fighters ship their own keyframed clips. Keep those, and mark the ones that are pure
  // presentation so a sustained injury still shows through them exactly as it does for Haaland.
- const defender=url.includes('Virgil'),keeper=defender||url.includes('Donnarumma');
+ const defender=url.includes('Virgil'),keeper=defender||racket||url.includes('Donnarumma');
  if(keeper){for(const n of ['Capture_Ready','Arena_Entrance','Wingspan','Victory'])if(clips[n])clips[n].cosmetic=true;}
  for(const [name,duration] of Object.entries(newDur))if(!keeper||!clips[name])clips[name]={procedural:name,choreo:true,duration,channels:[]};
  const bases={Rally_Return:hasBat?'Cover_Drive':'Cannon_Shot',Ultimate_Attack:hasBat?'Six_Smash':'Cannon_Shot',Glancing_Deflect:hasBat?'Forward_Block':'Body_Shield'};
  for(const [region,base] of Object.entries({Head:'Head_Clutch',Arm:'Arm_Grab',Leg:'Limp',Body:'Body_Recoil'})){
    bases['Deflect_'+region]=base;bases['Failed_Rally_'+region]=base;
  }
- if(keeper){clips.Ultimate_Attack=defender?clips.Super_Slide||clips.Tower_Header:clips.Golden_Glove;clips.Glancing_Deflect=defender?clips.Slide_Block:clips.Derby_Stretch;}
+ if(racket){clips.Rally_Return=clips.Backhand_Return;clips.Ultimate_Attack=clips.Nice_Slice||clips.Backhand_Return;clips.Glancing_Deflect=clips.Defensive_Slice;}
+ else if(keeper){clips.Ultimate_Attack=defender?clips.Super_Slide||clips.Tower_Header:clips.Golden_Glove;clips.Glancing_Deflect=defender?clips.Slide_Block:clips.Derby_Stretch;}
  for(const [name,base] of Object.entries(bases))if(!clips[name])clips[name]={procedural:name,choreo:true,base,duration:clips[base].duration,channels:[]};
- const sport=hasBat?'cricket':'soccer';
+ const sport=racket?'tennis':hasBat?'cricket':'soccer';
  // Named sport families exist only on the appropriate rig. Shared legacy
  // clips stay available for production QA and non-sport-specific actions.
  for(const spec of window.JAYOSportMotion?.library(sport)||[]){
@@ -258,7 +263,7 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
  // pre-skin corrective deltas to nearby reflected rest vertices.
  const mirrored=window.JAYOSportMotion?.preferredSide(athlete)==='left'&&athlete?.sport==='soccer';
  const mirrorMap=mirrored&&primitives.length===1?reflectVertexMap(acc(j.meshes[0].primitives[0].attributes.POSITION)[0]):null;
- return{j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat:url.includes('Virat_Kohli'),keeper,evadeDir:side==='p'?-1:1};}
+ return{j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat,racket,keeper,evadeDir:side==='p'?-1:1};}
 function reflectVertexMap(pos){
  // Destination -> nearest reflected source; bound distance so unmatched
  // asymmetric details do not inherit unrelated corrections.
@@ -291,6 +296,14 @@ function sampleCorrectives(model,clip,t,out){
 }
 function sample(c,t){let x=c.input,y=c.output,n=c.n;let i=0;while(i<x.length-1&&x[i+1]<=t)i++;if(i===x.length-1||c.kind==='STEP')return Array.from(y.slice(i*n,i*n+n));let f=(t-x[i])/(x[i+1]-x[i]);f=Math.max(0,Math.min(1,f));let a=Array.from(y.slice(i*n,i*n+n)),b=Array.from(y.slice((i+1)*n,(i+2)*n));if(c.path==='rotation'){if(dot(a,b)<0)b=b.map(v=>-v);return norm(a.map((v,k)=>v+(b[k]-v)*f));}return a.map((v,k)=>v+(b[k]-v)*f);}
 // Original reusable bone-space evade clips: larger silhouette, identical root travel.
+// Which way the bat or racket points from the right hand, when the hand is turned by q.
+function batReach(model,q){
+ if(!model.batReach){
+  const k=model.skin.joints.findIndex(j=>model.j.nodes[j].name==='hand.R'),b=model.ibm.slice(k*16,k*16+16),[x,y,z]=model.racket?RACKET_TIP:BAT_TIP;
+  model.batReach=[0,1,2].map(i=>b[i]*x+b[4+i]*y+b[8+i]*z+b[12+i]);
+ }
+ const p=model.batReach,u=q.slice(0,3),c=cross(u,p),d=cross(u,c);return p.map((v,i)=>v+2*q[3]*c[i]+2*d[i]);
+}
 function evadePose(model,name,t){
  const values=pose(model,model.clips.Idle,0),dir=model.evadeDir;
  const curve=(a,b,x)=>{let z=Math.max(0,Math.min(1,(x-a)/(b-a)));return z*z*(3-2*z)};
@@ -336,7 +349,7 @@ function evadePose(model,name,t){
    const bat=model.hasBat&&side==='R';const delta=bat?[-.14*d,-.12*d,.34*d]:[-sign*.20*d,.06*d,.40*d];
    const target=add(rest[hand].p,delta),pole=add(rest[fore].p,[sign*.34*d,-.10*d,.32*d]);
    solve(upper,fore,hand,target,pole);
-   if(bat){const tip=[-.38159606,.19295758,.53507179],old=norm(sub(tip,rest[hand].p)),out=norm([-.95,.28,.72]);const direction=norm(add(scale(old,1-d),scale(out,d)));orient(hand,mulQ(swing(old,direction),rest[hand].q));}
+   if(bat){const old=norm(batReach(model,rest[hand].q)),out=norm([-.95,.28,.72]);const direction=norm(add(scale(old,1-d),scale(out,d)));orient(hand,mulQ(swing(old,direction),rest[hand].q));}
    else orient(hand,mulQ(swing([0,-1,0],[0,-1,.65*d]),rest[hand].q));
   }
  }else {
@@ -363,9 +376,8 @@ function introPose(model,name,u){
  }
  const aim=(n,child,to,k)=>{const a=world(n).p,b=world(child).p;turn(n,b.map((x,i)=>x-a[i]),to,k);};
  const arm=(s,upper,fore,k)=>{aim('upper_arm.'+s,'forearm.'+s,upper,k);aim('forearm.'+s,'hand.'+s,fore,k);};
- // The bat is fixed to the right hand; this is where its tip is, seen from the hand.
- if(model.hasBat&&!model.batTip){const h=world('hand.R').m,d=[-.38159606,.19295758,.53507179].map((x,i)=>x-h[12+i]),s=h[0]**2+h[1]**2+h[2]**2;model.batTip=[0,4,8].map(c=>(h[c]*d[0]+h[c+1]*d[1]+h[c+2]*d[2])/s);}
- const bat=(to,k)=>{if(!model.hasBat)return;const h=world('hand.R').m,t=model.batTip;turn('hand.R',[0,1,2].map(i=>h[i]*t[0]+h[4+i]*t[1]+h[8+i]*t[2]),to,k);};
+ // The bat or racket is fixed to the right hand.
+ const bat=(to,k)=>{if(model.hasBat)turn('hand.R',batReach(model,world('hand.R').q),to,k);};
  // Roll a bone about its own length.
  const twist=(n,child,angle)=>{const a=world(n),b=world(child).p,x=norm(b.map((e,i)=>e-a.p[i])),q=[...x.map(e=>e*Math.sin(angle/2)),Math.cos(angle/2)],bone=v[ids.get(n)],p=world(up.get(ids.get(n))).q;bone.rotation=mq(mq(mq(inv(p),q),p),bone.rotation);};
  const beat=(at,w)=>Math.max(0,1-Math.abs(u-at)/w);
@@ -379,6 +391,9 @@ function introPose(model,name,u){
    rot('head',-.12*k,.10*k,0);arm('R',[-.62,.78,.12],[-.12,1,.10],k);bat([-.18,1,.05],k);arm('L',[.86,.42+.30*pump,.22],[.12,1,.18],k);
   }else if(name==='Van_Dijk_Win'){
    rot('head',-.14*k-.06*pump,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.90,.02+.14*pump,.22],[x*.42,.88+.16*pump,.30],k);
+  }else if(name==='Alcaraz_Win'){
+   // Racket up in one hand, the other cupped at his ear to hear the crowd.
+   rot('head',-.08*k,.10*k,(.07+.05*pump)*k);arm('R',[-.62,.70+.12*pump,.16],[.06,1,.16],k);bat([.62,.80,.10],k);arm('L',[.90,.34,.26],[-.62,.72-.06*pump,-.06],k);
   }else if(name==='Donnarumma_Win'){
    rot('head',-.12*k,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.86,.50+.22*pump,.12],[x*.34,1,.14],k);
   }else{
@@ -396,6 +411,10 @@ function introPose(model,name,u){
   const k=hold(.02,.26,.82,.98),nod=ease(beat(.52,.12))+.6*ease(beat(.72,.09));
   rot('spine',-.05*k,0,0);rot('chest',-.06*k,0,0);rot('head',-.10*k+.30*nod,0,0);
   arm('L',[.42,-.78,.50],[-.93,.16,.36],k);arm('R',[-.42,-.86,.40],[.93,.22,.30],k);
+ }else if(name==='Tennis_Intro'){
+  // Swings the racket loose, left and right, then points it at the opponent.
+  const k=hold(.02,.24,.80,.98),point=ease((u-.50)/.14)*(1-ease((u-.80)/.16)),swing=(ease(beat(.20,.12))-ease(beat(.38,.12)))*(1-point);
+  rot('spine',.06*k,.10*point+.14*swing,0);rot('head',-.05*k,-.10*swing,0);arm('R',[-.42-.16*swing,-.72+.50*point,.42+.45*point],[.10-.45*swing,-.05+.10*point,1],k);bat([.10-.85*swing,.72-.50*point,.60+.40*point],k);arm('L',[.72,-.62,.20],[-.30,-.10,.85],k*.7);
  }else if(name==='Soccer_Intro'){
   const k=hold(.02,.24,.80,.98),wave=Math.sin((u-.24)*Math.PI*6)*hold(.22,.32,.70,.82);
   rot('chest',-.05*k,.10*k,0);rot('head',-.05*k,0,.05*k);arm('L',[.70,.68,.15],[.10+.45*wave,1,.10],k);
@@ -900,7 +919,7 @@ function skeleton(model,values){let j=model.j;let matrices=[];function walk(i,p)
    if(!active||!ready||!lastVP||!lastBones)return null;
    const ha=currentId===HAALAND||custom(currentId);
    if(key==='mitts'){const a=anchor('gloveL',at),b=anchor('glove',at);return a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null;}
-   const pts=ha?{glove:['hand.R',[-.56,1.47,.20]],gloveL:['hand.L',[.56,1.47,.20]],foot:['foot.R',[-.555,.061,.281]],footL:['foot.L',[.555,.061,.281]],bat:['hand.R',[-.64,1.50,.04]],head:['head',[-.008,3.052,.173]],brow:['head',[-.008,3.13,.33]],arm:['upper_arm.R',[-.46,2.28,.03]],leg:['shin.R',[-.39,.71,.10]],body:['chest',[0,2.4,.19]]}:{foot:['foot.R',[-.272,.049,.31]],bat:['hand.R',[-.483,.569,.371]],head:['head',[.189,3.079,.169]],arm:['upper_arm.R',[-.36,2.28,.0]],leg:['shin.R',[-.177,.70,.13]],body:['chest',[.03,2.46,.18]]};
+   const pts=ha?{glove:['hand.R',[-.56,1.47,.20]],gloveL:['hand.L',[.56,1.47,.20]],foot:['foot.R',[-.555,.061,.281]],footL:['foot.L',[.555,.061,.281]],bat:['hand.R',[-.64,1.50,.04]],racket:['hand.R',RACKET_HEAD],head:['head',[-.008,3.052,.173]],brow:['head',[-.008,3.13,.33]],arm:['upper_arm.R',[-.46,2.28,.03]],leg:['shin.R',[-.39,.71,.10]],body:['chest',[0,2.4,.19]]}:{foot:['foot.R',[-.272,.049,.31]],bat:['hand.R',[-.483,.569,.371]],head:['head',[.189,3.079,.169]],arm:['upper_arm.R',[-.36,2.28,.0]],leg:['shin.R',[-.177,.70,.13]],body:['chest',[.03,2.46,.18]]};
    let item=pts[key];if(!item)return null;
    // Anchor the projectile and charge to the actual striking foot. Body,
    // injury, header and cricket anchors keep their anatomical geometry.

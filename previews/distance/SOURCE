@@ -1,1 +1,2 @@
-web-demo/choose-opponent/dist @ cded2a6d3cc3dcebd2a874fa5301e797a4257f0c
+Movement runtime: web-demo/choose-opponent/dist @ dbf424e3e597f40973f09ea0c9deaf7f7c0422d3
+Preview shares the existing deployed web/assets and matching public pedestal renderer; asset URLs are relative to /distance/.

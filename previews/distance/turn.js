@@ -163,38 +163,78 @@ const TurnEngine=(()=>{
   const profile=depthProfile(a,m);
   return {...m,depth:profile.depth,rangePower:profile.power,rangeAccuracy:profile.accuracy,flightFactor:profile.flightFactor,damage:m.damage*profile.power,acc:profile.power===0?0:clamp(m.acc+profile.accuracy,0,99)};
  }
- // Range circles. A 1v1 is fought at one of three distances, drawn as circles on the floor around the opponent, and it stays where
- // the last move left it. CLOSE is the nearest: nobody can step inside it. Every attack has a home circle where it hits hardest; each
- // circle away from home costs damage and accuracy. Stepping is paid for before the attack. Fighters without `range` play at the old fixed middle distance.
- // `worth` evens out the prices: with it, living on 1, 2 or 4 energy attacks wins about as often (qa/range-circles/energy.cjs).
- const rangeTuning={names:['CLOSE','MID','FAR'],start:1,power:[1.08,.92,.76],accuracy:[2,-3,-9],flight:[.85,1,1.15],minFlight:850,
-  stepCost:1,maxSteps:2,limpSteps:1,limpAt:6,worth:{2:1.07,4:.97}};
- const homeByMove={'Tackle Strike':0,'Shoulder Charge':0,'Clearance Blast':2,'Super Slide':0,'Rocket Header':0,'Dribble Shot':0,'Cannon Shot':1,'Curve Shot':2,'Thunder Volley':2,'Sky Bicycle':0,'Dios Messi':1,
-  'Quick Throw':1,'Drop Kick':1,'Power Punt':2,'Sweep Strike':0,'Cover Drive':1,'Six Smash':2,'King’s Six':1,'Forehand Drive':1,'Topspin Lob':2,'Overhead Smash':0,'Slice, Nice':0,'Lasso Whip':2,'Backhand Blast':1,
-  'Power Dunk':0,'Step-Back Three':2,'Bullet Pass':1,'Royal Tomahawk':0,'Drop Step':0,'Turnaround':1,'Outlet Pass':2,'Ace High':1,'Earthshaker Dunk':0,'Deep Three':2,'Three-Point Shot':2,'Quick Release':1,'Chef Special':1,
-  'Shoulder Truck':0,'Spin Typhoon':0,'Halfback Pass':2,'Reverse Hurdle':0,'Quick Pass':0,'QB Sneak':0,'Meteor Punt':2,'Precision Pass':1,'Deep Bomb':2,'Piss Missile':1,'Fastball':0,'Sweeper':1,'Home Run':2,'Two-Way Blast':2};
- const homeByAthlete={'men-soccer-lionel-messi':{'Cannon Shot':0,'Curve Shot':1},'men-basketball-shaquille-oneal':{'Turnaround':0,'Outlet Pass':1}};
- const homeCircle=(a,m)=>homeByAthlete[a?.id]?.[m.name]??homeByMove[m.name]??(a?.role==='Goalkeeper'?2:a?.role==='Defender'?0:1);
- const ranged=f=>Number.isInteger(f?.range);
- function movesAtRange(f,range){
-  const t=rangeTuning;return f.moves.map(m=>{if(m.type!=='Attack')return m;
-   const home=homeCircle(f.athlete,m),off=Math.abs(home-range);
-   return {...m,home,range,damage:m.damage*t.power[off]*(m.ultimate?1:t.worth[m.cost]??1),acc:clamp(m.acc+t.accuracy[off],0,99),flightFactor:t.flight[range]};});
+ const dynamicProfiles={"men-soccer-erling-haaland":[[[1.193954,1.138617,1.020346],[8.0,3.0,-1.0]],[[1.148057,1.138658,0.997694],[2.4,2.4,-4.6]],[[1.285832,1.13864,0.646259],[0.0,0.0,-21.0]],[[1.182487,1.138651,0.986336],[6.4,3.0,-3.0]]],"men-soccer-bukayo-saka":[[[1.234434,1.160376,1.101868],[5.0,0.0,-7.0]],[[1.186987,1.160336,1.077337],[3.4,0.0,-10.0]],[[1.329359,1.160419,0.69785],[0.0,0.0,-24.0]],[[1.222577,1.160372,1.065101],[5.0,0.0,-9.0]]],"men-soccer-joao-pedro":[[[1.248083,1.204156,1.163944],[5.0,0.0,-7.0]],[[1.200057,1.20419,1.138033],[3.4,0.0,-10.0]],[[1.34408,1.204162,0.737206],[0.0,0.0,-24.0]],[[1.236075,1.204178,1.125143],[5.0,0.0,-9.0]]],"men-soccer-matheus-cunha":[[[1.235282,1.159432,1.13117],[5.0,0.0,-7.0]],[[1.187768,1.159437,1.106063],[3.4,0.0,-10.0]],[[1.330379,1.159502,0.71645],[0.0,0.0,-24.0]],[[1.223442,1.159464,1.093471],[5.0,0.0,-9.0]]],"men-soccer-anthony-gordon":[[[1.235195,1.178057,1.111151],[5.0,0.0,-7.0]],[[1.187707,1.178038,1.086508],[3.4,0.0,-10.0]],[[1.33013,1.178139,0.70373],[0.0,0.0,-24.0]],[[1.223273,1.178081,1.074102],[5.0,0.0,-9.0]]],"men-soccer-bruno-fernandes":[[[1.20334,1.292656,0.956479],[0.0,0.0,-2.0]],[[1.203357,1.292625,0.956431],[3.0,0.0,-2.0]],[[1.203357,1.292578,0.956431],[3.0,0.0,-2.0]],[[1.203322,1.292602,0.956438],[3.0,0.0,-2.0]]],"men-soccer-rodri":[[[1.202258,1.276022,1.027218],[0.0,0.0,-5.0]],[[1.202237,1.276026,1.027205],[3.0,0.0,-5.0]],[[1.202286,1.275975,1.027155],[3.0,0.0,-5.0]],[[1.202268,1.275978,1.027194],[3.0,0.0,-5.0]]],"men-soccer-virgil-van-dijk":[[[1.315069,1.17232,0.828548],[0.0,0.0,-23.0]],[[1.221113,1.172275,1.497742],[4.0,0.0,-11.0]],[[1.31502,1.172258,0.87636],[6.0,0.0,-21.0]],[[1.197665,1.172289,1.370273],[3.0,0.0,-11.0]]],"men-soccer-william-saliba":[[[1.281824,1.120588,0.78055],[0.0,0.0,-24.0]],[[1.190325,1.120569,1.411022],[4.0,0.0,-12.0]],[[1.281829,1.120562,0.825564],[6.0,0.0,-22.0]],[[1.167389,1.120567,1.29094],[3.0,0.0,-12.0]]],"men-soccer-gianluigi-donnarumma":[[[1.143766,1.197646,1.202152],[2.0,4.0,0.0]],[[1.215426,1.246442,1.117061],[2.0,3.0,-2.0]],[[1.501281,1.539529,1.379855],[-8.4,-7.4,-12.4]],[[1.325768,1.388226,1.393475],[-7.0,-5.0,-9.0]]],"women-soccer-khadija-shaw":[[[1.234691,1.165353,1.127949],[5.0,0.0,-7.0]],[[1.187232,1.165359,1.102833],[3.4,0.0,-10.0]],[[1.329645,1.165304,0.714408],[0.0,0.0,-24.0]],[[1.222825,1.165334,1.090317],[5.0,0.0,-9.0]]],"women-soccer-sam-kerr":[[[1.24382,1.196317,1.16007],[5.0,0.0,-7.0]],[[1.195969,1.196276,1.134234],[3.4,0.0,-10.0]],[[1.33954,1.19636,0.734752],[0.0,0.0,-24.0]],[[1.231847,1.196313,1.12139],[5.0,0.0,-9.0]]],"women-soccer-alessia-russo":[[[1.229599,1.204102,1.15295],[5.0,0.0,-7.0]],[[1.182351,1.204102,1.127303],[3.4,0.0,-10.0]],[[1.324183,1.204102,0.730201],[0.0,0.0,-24.0]],[[1.217769,1.204102,1.114521],[5.0,0.0,-9.0]]],"women-soccer-lauren-james":[[[1.254278,1.179528,1.128663],[5.0,0.0,-7.0]],[[1.206004,1.179512,1.10361],[3.4,0.0,-10.0]],[[1.350718,1.179559,0.714778],[0.0,0.0,-24.0]],[[1.242182,1.179532,1.091029],[5.0,0.0,-9.0]]],"women-soccer-yui-hasegawa":[[[1.245692,1.300083,1.068069],[0.0,0.0,-5.0]],[[1.245697,1.30002,1.06809],[3.0,0.0,-5.0]],[[1.245713,1.300036,1.068106],[3.0,0.0,-5.0]],[[1.2457,1.300016,1.068108],[3.0,0.0,-5.0]]],"women-soccer-keira-walsh":[[[1.223733,1.332071,1.079854],[0.0,0.0,-5.0]],[[1.22372,1.33208,1.079828],[3.0,0.0,-5.0]],[[1.223736,1.332113,1.079861],[3.0,0.0,-5.0]],[[1.223711,1.332087,1.079856],[3.0,0.0,-5.0]]],"women-soccer-ella-toone":[[[1.242264,1.312,1.093949],[0.0,0.0,-5.0]],[[1.242198,1.311987,1.093936],[3.0,0.0,-5.0]],[[1.242215,1.311938,1.093953],[3.0,0.0,-5.0]],[[1.242195,1.311976,1.093977],[3.0,0.0,-5.0]]],"women-soccer-lucy-bronze":[[[1.348109,1.21364,0.812179],[0.0,0.0,-24.0]],[[1.251792,1.21362,1.468203],[4.0,0.0,-12.0]],[[1.348083,1.213613,0.859066],[6.0,0.0,-22.0]],[[1.2277,1.213618,1.343255],[3.0,0.0,-12.0]]],"women-soccer-leah-williamson":[[[1.342619,1.203924,0.829666],[0.0,0.0,-24.0]],[[1.246712,1.203914,1.499879],[4.0,0.0,-12.0]],[[1.342619,1.203863,0.877578],[6.0,0.0,-22.0]],[[1.222732,1.203885,1.37222],[3.0,0.0,-12.0]]],"women-soccer-hannah-hampton":[[[1.289796,1.471461,2.028622],[5.0,0.0,-13.0]],[[1.384822,1.471475,1.863072],[4.0,0.0,-10.0]],[[1.439082,1.471461,1.200594],[0.0,0.0,-19.0]],[[1.357667,1.471429,1.987227],[4.0,0.0,-13.0]]],"men-cricket-virat-kohli":[[[1.134113,1.25456,1.17925],[2.0,0.0,-3.0]],[[1.218588,1.264429,1.056377],[3.0,3.0,-6.0]],[[1.315104,1.254497,0.737079],[0.0,0.0,-16.0]],[[1.134125,1.254532,1.093274],[1.0,0.0,-3.0]]],"men-cricket-rohit-sharma":[[[1.222768,1.3077,1.550304],[2.0,0.0,-8.0]],[[1.313829,1.30771,1.388831],[3.0,0.0,-9.0]],[[1.417911,1.3077,0.968997],[0.0,0.0,-19.0]],[[1.222765,1.307672,1.437265],[1.0,0.0,-8.0]]],"men-cricket-shubman-gill":[[[1.172626,1.28311,1.298889],[2.0,0.0,-8.0]],[[1.259976,1.28313,1.163636],[3.0,0.0,-9.0]],[[1.359802,1.28311,0.81179],[0.0,0.0,-19.0]],[[1.172634,1.283107,1.204175],[1.0,0.0,-8.0]]],"men-cricket-jos-buttler":[[[1.363489,1.238701,0.760656],[6.0,0.0,-20.0]],[[1.217357,1.238744,1.232778],[2.0,0.0,-9.0]],[[1.314798,1.238754,0.852443],[0.0,0.0,-18.0]],[[1.241739,1.238733,1.140961],[4.0,0.0,-11.0]]],"men-cricket-jasprit-bumrah":[[[1.426939,1.385279,1.317978],[-6.0,0.0,-2.0]],[[1.426915,1.385313,1.317989],[-6.0,0.0,-2.0]],[[1.426969,1.38534,1.317938],[-6.0,0.0,-2.0]],[[1.42694,1.385281,1.317981],[-6.0,0.0,-2.0]]],"men-cricket-mitchell-starc":[[[1.386146,1.377904,1.320145],[-6.0,0.0,-5.0]],[[1.386112,1.377916,1.320122],[-6.0,0.0,-5.0]],[[1.386165,1.377916,1.320071],[-6.0,0.0,-5.0]],[[1.386101,1.377898,1.320116],[-6.0,0.0,-5.0]]],"men-cricket-kagiso-rabada":[[[1.424714,1.386781,1.303646],[-6.0,0.0,-5.0]],[[1.424738,1.386802,1.303689],[-6.0,0.0,-5.0]],[[1.424763,1.386724,1.303612],[-6.0,0.0,-5.0]],[[1.424724,1.386759,1.303662],[-6.0,0.0,-5.0]]],"men-cricket-ravindra-jadeja":[[[1.31363,1.334632,1.189609],[0.0,0.0,-9.0]],[[1.313541,1.334661,1.18967],[1.0,0.0,-9.0]],[[1.313576,1.33465,1.189646],[1.0,0.0,-9.0]],[[1.313582,1.334665,1.189677],[1.0,0.0,-9.0]]],"men-cricket-rashid-khan":[[[1.345935,1.380112,1.178684],[0.0,0.0,-9.0]],[[1.345986,1.380145,1.178646],[1.0,0.0,-9.0]],[[1.345986,1.380191,1.17868],[1.0,0.0,-9.0]],[[1.346005,1.380141,1.178656],[1.0,0.0,-9.0]]],"men-cricket-hh-pandya":[[[1.361401,1.387937,1.237722],[0.0,0.0,-9.0]],[[1.361397,1.387996,1.237744],[1.0,0.0,-9.0]],[[1.361341,1.387972,1.237757],[1.0,0.0,-9.0]],[[1.361353,1.38795,1.237764],[1.0,0.0,-9.0]]],"women-cricket-smriti-mandhana":[[[1.218139,1.342194,1.315926],[2.0,0.0,-8.0]],[[1.308812,1.342198,1.178882],[3.0,0.0,-9.0]],[[1.412559,1.342194,0.822437],[0.0,0.0,-19.0]],[[1.218106,1.342181,1.220013],[1.0,0.0,-8.0]]],"women-cricket-harmanpreet-kaur":[[[1.213025,1.340888,1.328942],[2.0,0.0,-8.0]],[[1.303358,1.34091,1.190499],[3.0,0.0,-9.0]],[[1.406507,1.340951,0.830533],[0.0,0.0,-19.0]],[[1.212995,1.340905,1.232044],[1.0,0.0,-8.0]]],"women-cricket-shafali-verma":[[[1.172273,1.333134,1.350513],[2.0,0.0,-8.0]],[[1.259572,1.333083,1.209821],[3.0,0.0,-9.0]],[[1.359379,1.333134,0.844039],[0.0,0.0,-19.0]],[[1.172275,1.333114,1.252082],[1.0,0.0,-8.0]]],"women-cricket-laura-wolvaardt":[[[1.173756,1.34663,1.374767],[2.0,0.0,-8.0]],[[1.261173,1.346597,1.231597],[3.0,0.0,-9.0]],[[1.360994,1.346567,0.859229],[0.0,0.0,-19.0]],[[1.17372,1.346642,1.27451],[1.0,0.0,-8.0]]],"women-cricket-sophie-ecclestone":[[[1.413169,1.340042,1.298271],[-6.0,0.0,-5.0]],[[1.413203,1.340087,1.298282],[-6.0,0.0,-5.0]],[[1.413229,1.340138,1.298205],[-6.0,0.0,-5.0]],[[1.413172,1.34006,1.298255],[-6.0,0.0,-5.0]]],"women-cricket-renuka-singh":[[[1.39231,1.362318,1.281209],[-6.0,0.0,-5.0]],[[1.392253,1.36234,1.281186],[-6.0,0.0,-5.0]],[[1.392228,1.362288,1.281264],[-6.0,0.0,-5.0]],[[1.392267,1.362368,1.28123],[-6.0,0.0,-5.0]]],"women-cricket-megan-schutt":[[[1.384893,1.333394,1.25724],[-6.0,0.0,-5.0]],[[1.384893,1.333461,1.257197],[-6.0,0.0,-5.0]],[[1.384919,1.333435,1.257197],[-6.0,0.0,-5.0]],[[1.384913,1.333441,1.257213],[-6.0,0.0,-5.0]]],"women-cricket-ellyse-perry":[[[1.34441,1.337542,1.152002],[0.0,0.0,-9.0]],[[1.344339,1.337525,1.152019],[1.0,0.0,-9.0]],[[1.344328,1.33757,1.152041],[1.0,0.0,-9.0]],[[1.344353,1.337552,1.152043],[1.0,0.0,-9.0]]],"women-cricket-deepti-sharma":[[[1.361868,1.361128,1.180318],[0.0,0.0,-9.0]],[[1.361842,1.361128,1.180271],[1.0,0.0,-9.0]],[[1.361842,1.361128,1.180259],[1.0,0.0,-9.0]],[[1.361832,1.361128,1.180295],[1.0,0.0,-9.0]]],"women-cricket-nat-sciver-brunt":[[[1.335213,1.354976,1.185837],[0.0,0.0,-9.0]],[[1.335171,1.35502,1.185863],[1.0,0.0,-9.0]],[[1.335148,1.354973,1.185863],[1.0,0.0,-9.0]],[[1.335137,1.355002,1.185873],[1.0,0.0,-9.0]]],"men-tennis-carlos-alcaraz":[[[1.869776,1.899744,1.481225],[-1.4,-4.4,-10.4]],[[1.097659,1.115235,0.869535],[0.0,0.0,-6.0]],[[0.569752,0.57887,0.451354],[5.7,5.7,-0.3]],[[0.962696,0.97813,0.762675],[0.0,-1.4,-7.4]]],"men-soccer-cristiano-ronaldo":[[[1.180631,1.229155,1.088672],[6.0,3.0,-3.0]],[[1.283133,1.335855,1.183185],[1.0,-2.0,-8.0]],[[1.362738,1.317426,0.824352],[-0.4,-5.4,-22.4]],[[1.175359,1.223672,1.083827],[2.0,-1.0,-7.0]]],"women-tennis-coco-gauff":[[[1.248534,1.275962,1.035312],[0.0,0.0,-6.0]],[[1.266026,1.293861,1.049842],[0.0,-0.4,-6.4]],[[1.164952,1.190503,0.965995],[6.2,3.2,-2.8]],[[1.13509,1.159951,0.941195],[2.6,0.2,-5.8]]],"men-gridiron-saquon-barkley":[[[1.236992,1.055904,0.834615],[6.0,3.0,-5.0]],[[1.329315,1.166841,0.988204],[1.0,-1.0,-6.0]],[[1.282142,1.125409,0.953191],[-1.4,-3.4,-8.4]],[[1.221257,1.042479,0.82403],[4.0,1.0,-7.0]]],"men-tennis-rafael-nadal":[[[1.267845,1.330276,1.243031],[0.0,-1.4,-7.4]],[[1.329816,1.395376,1.303805],[0.0,-0.4,-6.4]],[[1.182836,1.241157,1.159763],[2.4,-0.6,-6.6]],[[1.177581,1.235614,1.15455],[-0.4,-3.4,-9.4]]],"men-basketball-lebron-james":[[[1.176133,1.101995,0.839324],[5.9,2.9,-5.1]],[[1.25376,1.207978,0.985743],[0.9,-1.1,-6.1]],[[1.24958,1.203968,0.982512],[-1.4,-3.4,-8.4]],[[1.165873,1.092422,0.832003],[3.9,0.9,-7.1]]],"women-basketball-aja-wilson":[[[0.716357,0.583726,0.288508],[12.1,7.7,-12.3]],[[1.266255,1.231605,0.705749],[2.1,2.1,-10.9]],[[1.694582,1.73985,1.390173],[-15.4,-7.4,-7.4]],[[1.133927,1.068571,0.679708],[2.7,4.7,-7.3]]],"men-basketball-shaquille-oneal":[[[1.464508,1.173553,0.842205],[-0.3,-4.3,-14.3]],[[1.427242,1.208462,1.011758],[-5.3,-7.3,-13.3]],[[1.43649,1.216216,1.01827],[-5.4,-7.4,-13.4]],[[1.484777,1.189789,0.853859],[-3.3,-7.3,-17.3]]],"men-baseball-shohei-ohtani":[[[1.143361,1.164414,1.111588],[12.6,9.6,10.6]],[[1.199782,1.221783,1.064446],[3.0,3.0,2.0]],[[1.225465,1.248009,1.087305],[0.0,-0.4,-1.4]],[[1.114064,1.134564,1.072669],[7.0,5.6,6.6]]],"men-basketball-stephen-curry":[[[1.06697,1.100476,1.085211],[7.5,7.5,7.5]],[[1.292097,1.332655,1.301272],[0.0,0.0,0.0]],[[1.274351,1.314198,1.226619],[-0.4,-0.4,-4.4]],[[1.108079,1.142834,1.066678],[3.9,3.9,-0.1]]],"men-soccer-lionel-messi":[[[1.003697,1.023458,0.778098],[13.4,11.0,5.0]],[[1.215503,1.239359,0.942293],[3.4,3.4,-2.6]],[[1.198724,1.222277,0.929304],[0.0,-0.4,-6.4]],[[1.04237,1.062849,0.808091],[7.4,7.4,1.4]]],"men-gridiron-tom-brady":[[[1.108914,1.172457,1.102107],[1.0,1.0,-3.0]],[[1.314134,1.389461,1.306029],[0.0,0.0,-4.0]],[[1.309686,1.384798,1.301672],[-0.4,-0.4,-4.4]],[[1.114102,1.177993,1.107312],[0.0,0.0,-4.0]]]};
+ // Dynamic global arena coordinates, shared by browser, AI and probability worker.
+ // Base move arrays stay immutable; range stats interpolate at 2.5 / 6 / 10u.
+ const movement=Object.freeze({R:8.2,MIN:2.5,CL:4,MD:7.5,anchors:[2.5,6,10],start:6});
+ const rangeTuning={names:['CLOSE','MID','FAR'],start:1,minFlight:850,stepCost:1,maxSteps:2,limpSteps:1,limpAt:6};
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ const zone=d=>d<=movement.CL+1e-6?0:d<=movement.MD+1e-6?1:2;
+ const ranged=f=>!!f?.arenaPos;
+ const maxSteps=f=>injuryPenalties(f).agility>=rangeTuning.limpAt?1:2;
+ const homeCircle=(a,m)=>m.home??1;
+ const rangeCache=new WeakMap();
+ function moveAnchors(f){
+  if(f.byRange)return;
+  const p=dynamicProfiles[f.athlete.id],moves=f.moves;
+  f.byRange=movement.anchors.map((_,j)=>moves.map((m,i)=>{
+   if(m.type!=='Attack')return m;
+   const shape=p?.[i]||[[1,1,.85],[4,0,-10]],power=shape[0][j],accuracy=shape[1][j],home=shape[0].indexOf(Math.max(...shape[0]));
+   return {...m,home,range:j,depth:depths[j],damage:m.damage*power,acc:clamp(m.acc+accuracy,0,99),rangePower:power,rangeAccuracy:accuracy,flightFactor:[.8,1,1.22][j]};
+  }));
  }
- // Call once per battle with moves built at the middle distance. After that only the current circle's numbers are swapped in.
- function setRange(pair,range){for(const f of pair){f.byRange??=rangeTuning.names.map((_,r)=>movesAtRange(f,r));f.range=range;f.moves=f.byRange[range];}}
- const maxSteps=f=>injuryPenalties(f).agility>=rangeTuning.limpAt?rangeTuning.limpSteps:rangeTuning.maxSteps;
- // What it costs to stand in another circle and attack from there.
- const travelCost=(f,range)=>Math.abs(range-f.range)*rangeTuning.stepCost;
- const canReach=(f,range)=>ranged(f)&&range>=0&&range<rangeTuning.names.length&&Math.abs(range-f.range)<=maxSteps(f);
- // The same fighter as they would be in another circle, with the energy they would have left.
- const atRange=(f,range)=>range===f.range?f:{...f,energy:f.energy-travelCost(f,range),range,moves:f.byRange[range]};
- const canUseFrom=(f,range,index)=>{const m=f.byRange?.[range]?.[index];if(!m||!canReach(f,range)||m.type!=='Attack'&&range!==f.range)return false;return range===f.range?canUse(f,m):f.hp>0&&!f.withdrawn&&m.rangePower!==0&&m.cost+travelCost(f,range)<=f.energy&&(!m.ultimate||momentum(f)>=100);};
- function travel(actor,target,range){
-  if(range===undefined||!ranged(actor)||range===actor.range)return 0;
-  const cost=travelCost(actor,range);if(!canReach(actor,range)||cost>actor.energy)throw Error('Circle is out of reach');
-  actor.energy-=cost;setRange([actor,target],range);return cost;
+ function movesAtGap(f,d){
+  moveAnchors(f);
+  const sample=Math.round(clamp(d,2.5,16.4)*20),key=sample*3+zone(d),x=sample/20;let cache=rangeCache.get(f.byRange);
+  if(!cache){cache=new Map();rangeCache.set(f.byRange,cache);}
+  if(cache.has(key))return cache.get(key);
+  const lo=x<=6?0:1,hi=lo+1,t=clamp((x-movement.anchors[lo])/(movement.anchors[hi]-movement.anchors[lo]),0,1),mix=(a,b)=>a+(b-a)*t;
+  const moves=f.byRange[lo].map((a,i)=>{if(a.type!=='Attack')return a;const b=f.byRange[hi][i];return {...a,range:zone(d),depth:depths[zone(d)],damage:mix(a.damage,b.damage),acc:mix(a.acc,b.acc),rangePower:mix(a.rangePower,b.rangePower),rangeAccuracy:mix(a.rangeAccuracy,b.rangeAccuracy),flightFactor:mix(a.flightFactor,b.flightFactor)};});
+  cache.set(key,moves);return moves;
  }
+ function syncDistance(pair){const gap=distance(pair[0].arenaPos,pair[1].arenaPos);for(const f of pair){f.gap=gap;f.range=zone(gap);f.moves=movesAtGap(f,gap);}return gap;}
+ function startMovement(pair,gap=movement.start){
+  gap=clamp(gap,movement.MIN,2*movement.R);const a=gap/2;
+  pair[0].arenaPos={x:-Math.sqrt(.75)*a,z:.5*a};pair[1].arenaPos={x:Math.sqrt(.75)*a,z:-.5*a};return syncDistance(pair);
+ }
+ function placeFighter(next,old,other){next.arenaPos={...old.arenaPos};return syncDistance([next,other]);}
+ // Exact first intersection with the fixed arena rim or the opponent exclusion
+ // disk. Unlike endpoint clamps this cannot tunnel through the opponent.
+ function moveCandidate(actor,target,dx,dy,step){
+  if(!ranged(actor)||!ranged(target)||!Number.isInteger(step)||step<1||step>maxSteps(actor)||step>actor.energy||![dx,dy].every(Number.isFinite))return null;
+  const a=actor.arenaPos,b=target.arenaPos,n=Math.hypot(dx,dy),d=distance(a,b);if(!n||d<movement.MIN-1e-6)return null;
+  const ux=(b.x-a.x)/d,uz=(b.z-a.z)/d,agility=actor.athlete.agility,len=1.5*step*clamp(1+.008*(agility-75),.8,1.2);
+  const vx=(-uz*dx-ux*dy)/n*len,vz=(ux*dx-uz*dy)/n*len,aa=vx*vx+vz*vz;
+  const roots=(x,z,r)=>{const dot=x*vx+z*vz,c=x*x+z*z-r*r,disc=dot*dot-aa*c;if(disc<0)return null;const q=Math.sqrt(Math.max(0,disc));return [(-dot-q)/aa,(-dot+q)/aa];};
+  const outer=roots(a.x,a.z,movement.R);let t=Math.min(1,outer?.[1]??0);
+  const inner=roots(a.x-b.x,a.z-b.z,movement.MIN);
+  if(inner&&(a.x-b.x)*vx+(a.z-b.z)*vz<-1e-9&&inner[1]>1e-8&&inner[0]>=-1e-7)t=Math.min(t,Math.max(0,inner[0]));
+  if(len*t<.12)return null;
+  const pos={x:a.x+vx*t,z:a.z+vz*t},gap=distance(pos,b);
+  return {pos,gap,cost:step,dx,dy,step,travel:len*t,limited:t<.995,mode:Math.abs(dy/n)<.5?'side':dy<0?'advance':'retreat'};
+ }
+ function positionCandidates(a,b,still=false,dedup=true){
+  let list=[{pos:a.arenaPos,gap:a.gap,cost:0,dx:0,dy:0,step:0}];if(still)return list;
+  for(let step=1;step<=maxSteps(a);step++)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   const p=moveCandidate(a,b,dx,dy,step);if(p&&(!dedup||!list.some(v=>distance(v.pos,p.pos)<.05)))list.push(p);
+  }return list;
+ }
+ function previewMovement(f,plan){return !plan?.cost?f:{...f,arenaPos:plan.pos,energy:f.energy-plan.cost,gap:plan.gap,range:zone(plan.gap),moves:movesAtGap(f,plan.gap)};}
+ function commitMovement(actor,target,plan){
+  if(!plan?.cost)return 0;
+  const legal=moveCandidate(actor,target,plan.dx,plan.dy,plan.step);
+  if(!legal||distance(legal.pos,plan.pos)>1e-5||legal.cost!==plan.cost)throw Error('Illegal or stale movement');
+  actor.energy-=legal.cost;actor.arenaPos={...legal.pos};syncDistance([actor,target]);return legal.cost;
+ }
+ function moveOnly(actor,target,plan){if(!plan?.cost)throw Error('Reposition requires movement');commitMovement(actor,target,plan);actor.guard=null;}
+ // Fixed-distance setup remains available for regression and old callers.
+ function setRange(pair,range){return startMovement(pair,movement.anchors[range]??6);}
+ const travelCost=(f,r)=>Math.abs(r-f.range);
+ const canReach=(f,r)=>ranged(f)&&Number.isInteger(r)&&r>=0&&r<3&&Math.abs(r-f.range)<=maxSteps(f);
+ const atRange=(f,r)=>({...f,energy:f.energy-travelCost(f,r),range:r,moves:movesAtGap(f,movement.anchors[r])});
+ const canUseFrom=(f,r,i)=>canReach(f,r)&&canUse(atRange(f,r),atRange(f,r).moves[i]);
+ function travel(actor,target,r){if(r===undefined||r===actor.range)return 0;const plan=positionCandidates(actor,target).filter(p=>zone(p.gap)===r).sort((a,b)=>a.cost-b.cost)[0];return plan?commitMovement(actor,target,plan):0;}
+
  function ultimateMove(a){const cricket=a.sport==='cricket',h=a.id==='men-soccer-erling-haaland',k=a.id==='men-cricket-virat-kohli';return rangeMove(a,{...(a.signatureShot||{}),name:a.signatureShot?.name||(h?'Thunder Volley':k?"King’s Six":cricket?'Power Drive':isTennis(a)?'Match Point':'Power Finish'),type:'Attack',kind:'attack',ultimate:true,...(cricket?{sixBalls:true}:{}),damage:tuning.ultimateDamage*strikeOf(a)*ratingProfile(a.rating).damage*damageScale(a.battleSize),acc:clamp(tuning.ultimateAcc+ratingProfile(a.rating).accuracy+athleteAccuracy(a),0,99),cost:3,mit:0,tag:a.signatureShot?.tag||'power',strong:[]});}
  const recoverGain=f=>Math.max(0,Math.min(tuning.recoverEnergy,8-f.energy));
  const recoverMove=()=>({name:'Recover',type:'Utility',kind:'recover',damage:0,acc:100,cost:0,mit:0,tag:'',strong:[]});
@@ -360,7 +400,7 @@ const TurnEngine=(()=>{
  // Shared continuous-contact engine. Normalized arena units; fixed ticks are
  // used by both the browser and Monte Carlo tests. No independent passive defense roll.
  const trackingTuning={ownerSkillBlend:.79,ticks:20,lockFraction:.52,contactFraction:.80,directRadius:0.12,outerRadius:0.41,
-  baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,burstBallReturn:.25,returnSpeed:.93,minReturnFlight:700,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,soccerInterceptReach:.065,soccerReturnWindowScale:1.15,lateCaptureEnabled:true,firstSoccerGreenScale:1.10,firstCricketGreenScale:1.13,firstSoccerOuterScale:1.08,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
+  baseTrack:2.5,accuracyTrack:4.0,moveSpeed:.90,agilitySpeed:.009,returnFraction:.40,burstBallReturn:.25,returnSpeed:.93,minReturnFlight:750,returnDirectRadius:.065,returnOuterRadius:.55,returnWindowBoost:110,rallyGreenWindowScale:1.05,soccerRallyGreenWindowScale:1.15,soccerInterceptReach:.065,soccerReturnWindowScale:1.15,lateCaptureEnabled:true,firstSoccerGreenScale:1.10,firstCricketGreenScale:1.13,firstSoccerOuterScale:1.08,returnVolleyCost:1,initialVolleyCost:1,returnAccuracyBonus:0,returnLockFraction:.52,powerThreshold:20,powerFull:36,powerVolleyCap:150,deflectResidual:0.28,blockResidualSlope:.003,returnVolleySlope:1.1,powerCapMode:1,powerSixFactor:1,initialCleanBase:235,initialCleanVolleySlope:1.2,initialDeflectBase:300,initialDeflectBlockSlope:4.8,initialGreenModeScale:0.55,firstDeflectCost:-1,lateDodgeSpeed:0.2,duelLateDodgeScale:1.55,eliminationLateDodgeScale:0.15,rotationLateDodgeScale:1.4,commitRisk:0.25,
   firstWindow:185,duelWindowAdjustment:-20,eliminationWindowAdjustment:25,rotationWindowAdjustment:-25,blockWindow:1.5,windowScale:.96,trackingAttempt:.68,travelCostThreshold:.10,returnMinWindow:85,
   duelBlockWindow:2.6,duelMobilityScale:0.38,eliminationMobilityScale:1.80,rotationMobilityScale:0.6,teamReactionBonus:.03,reactionBase:.48,reactionSkill:0,reactionJitter:.12,reactionJitterSkill:.075,directionBlend:.55,dodgeControl:.40,spreadHit:.075,spreadMiss:.62,moveEnergyCost:1};
  // Goalkeepers: a catch cannot be returned for damage like a volley, so it gets a green window in line
@@ -443,7 +483,7 @@ const TurnEngine=(()=>{
   const accurate=random()*100<move.acc;
   const spread=accurate?trackingTuning.spreadHit*Math.sqrt(random()):trackingTuning.spreadMiss*(.9+.3*random());
   const biasX=lx*.035+Math.cos(angle)*spread,biasY=ly*.035+Math.sin(angle)*spread;
-  return {profile:p,move,receiver,placement,accurate,biasX,biasY,x:0,y:0,aimX:biasX,aimY:biasY,travel:0,t:0,contact:null,wall:receiver.range===0?{x:.6,y:-.8}:null};
+  return {profile:p,move,receiver,placement,accurate,biasX,biasY,x:0,y:0,aimX:biasX,aimY:biasY,travel:0,t:0,contact:null,wall:receiver.arenaPos&&receiver.gap<=movement.MIN+.05?{x:.6,y:-.8}:null};
  }
  function trackingVolleyCost(shot){return ((shot.profile.depth?trackingTuning.returnVolleyCost:trackingTuning.initialVolleyCost)||counterEnergyCost(shot.receiver))+fatigueTuning.energyStep*(shot.receiver.volleyFatigue||0);}
  function trackingGeometry(p,separation){
@@ -679,34 +719,28 @@ const TurnEngine=(()=>{
    return legal[weights.findIndex(w=>(t-=w)<0)]||legal[0];
  }
 
- // Choose a circle and an attack together. Each attack is judged from the best circle it can be reached from: what it should do
- // now, less the energy it uses, plus how the circle suits each fighter for the turns after.
- const planTuning={temperature:7,energyValue:1.15,position:.9};
- // expectedDamage without building an attack context, because planning looks at dozens of attacks. Nobody guards in a circle battle.
+ // Same continuous travel/attack planning for the opponent and Monte Carlo.
+ const planTuning={temperature:7,energyValue:1.15,position:2.7};
  const hitValue=(a,b,m)=>m.damage*(a.athlete.id==='men-soccer-erling-haaland'&&activeSignature(a,b)?clamp(m.acc+tuning.finisherAcc,0,99):m.acc)/100*(sixVolley(m)?.975:1);
- function circleEdge(me,foe,range){
-  const best=(a,b)=>{let top=0;for(const m of a.byRange[range])if(m.type==='Attack'&&!m.ultimate)top=Math.max(top,hitValue(a,b,m)-planTuning.energyValue*Math.max(0,m.cost-1));return top;};
-  return best(me,foe)-best(foe,me);
+ function circleEdge(me,foe,gap){
+  const best=(a,b)=>{let top=0;for(const m of movesAtGap(a,gap))if(m.type==='Attack'&&!m.ultimate)top=Math.max(top,hitValue(a,b,m)-planTuning.energyValue*Math.max(0,m.cost-1));return top;};return best(me,foe)-best(foe,me);
  }
  function planTurn(cpu,opponent,random=Math.random,temperature=planTuning.temperature,still=false){
-  const recover=cpu.moves.findIndex(m=>m.kind==='recover'),options=[];
-  if(cpu.energy===0)return {kind:'move',move:cpu.moves[recover],range:cpu.range};
-  const edge=cpu.byRange.map((_,r)=>circleEdge(cpu,opponent,r));
-  for(let i=0;i<cpu.moves.length;i++){
-   let best=null;if(i===recover)continue;
-   for(let r=0;r<cpu.byRange.length;r++){
-    if(still&&r!==cpu.range||!canUseFrom(cpu,r,i))continue;
-    const m=cpu.byRange[r][i],steps=travelCost(cpu,r),left=cpu.energy-steps;
-    let score=hitValue(cpu,opponent,m);if(m.ultimate)score+=3;if(score>=opponent.hp)score+=9;
-    score-=(m.cost>2?(left<5?2:.75)*(m.cost-2):0)+steps*planTuning.energyValue*(left<3?1.6:1);
-    score+=planTuning.position*(edge[r]-edge[cpu.range]);
-    if(!best||score>best.score)best={kind:'move',move:m,range:r,score};
+  const recover=cpu.moves.find(m=>m.kind==='recover'),options=new Map(),base=circleEdge(cpu,opponent,cpu.gap);
+  if(cpu.energy===0)return {kind:'move',move:recover,index:cpu.moves.indexOf(recover),plan:null};
+  for(const plan of positionCandidates(cpu,opponent,still)){
+   const f=previewMovement(cpu,plan),delta=circleEdge(cpu,opponent,plan.gap)-base,left=f.energy;
+   for(let i=0;i<f.moves.length;i++){
+    const m=f.moves[i];if(m.type!=='Attack'||!canUse(f,m))continue;
+    let score=hitValue(cpu,opponent,m)+(m.ultimate?3:0);if(score>=opponent.hp)score+=9;
+    score-=(m.cost>2?(left<5?2:.75)*(m.cost-2):0)+plan.cost*(cpu.energy<4?3:1.0)+(plan.cost?.35:0);score+=planTuning.position*delta;
+    const old=options.get(i);if(!old||score>old.score)options.set(i,{kind:'move',move:m,index:i,plan:plan.cost?plan:null,score});
    }
-   if(best)options.push(best);
+   if(plan.cost){const score=3.4*delta-plan.cost*(cpu.energy<4?3:1.0)+(cpu.energy>=5?2:-1),old=options.get('position');if(!old||score>old.score)options.set('position',{kind:'position',plan,score});}
   }
-  if(canUse(cpu,cpu.moves[recover])&&(cpu.energy<5||!options.length))options.push({kind:'move',move:cpu.moves[recover],range:cpu.range,score:(3-cpu.energy)*2+(momentum(cpu)>=100&&cpu.energy<3?3:0)-3});
-  const top=Math.max(...options.map(o=>o.score)),weights=options.map(o=>Math.exp((o.score-top)/temperature));
-  let t=random()*weights.reduce((a,b)=>a+b,0);return options[weights.findIndex(w=>(t-=w)<0)]||options[0];
+  if(canUse(cpu,recover)&&(cpu.energy<5||!options.size))options.set('recover',{kind:'move',move:recover,index:cpu.moves.indexOf(recover),plan:null,score:(3-cpu.energy)*2+(momentum(cpu)>=100&&cpu.energy<3?3:0)-3});
+  let list=[...options.values()];const attackTop=Math.max(...list.filter(a=>a.kind==='move').map(a=>a.score));list=list.filter(a=>a.kind==='move'||a.score>=attackTop-4);
+  const top=Math.max(...list.map(a=>a.score)),weights=list.map(a=>Math.exp((a.score-top)/Math.max(1,temperature)));let t=random()*weights.reduce((a,b)=>a+b,0);return list[weights.findIndex(w=>(t-=w)<0)]||list[0];
  }
 
  // Agility is the existing statistical speed proxy, not a measured sprint speed.
@@ -754,5 +788,5 @@ const TurnEngine=(()=>{
   }
   return ranged(actor)?planTurn(actor,opponent,random):{kind:'move',move:chooseAI(actor,opponent,random)};
  }
- return {rangeTuning,planTuning,homeCircle,ranged,setRange,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+ return {movement,rangeTuning,planTuning,homeCircle,ranged,setRange,syncDistance,startMovement,placeFighter,moveCandidate,positionCandidates,previewMovement,commitMovement,moveOnly,movesAtGap,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
 })();

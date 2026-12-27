@@ -8,10 +8,10 @@ window.JAYORings=(()=>{
  const PAINT={red:{top:[255,74,52],wall:[196,24,14],deep:[92,8,6],core:[255,190,160],glow:'255,60,30'},green:{top:[132,255,66],wall:[46,170,24],deep:[14,74,12],core:[236,255,196],glow:'120,255,60'}};
  const rgb=(c,k=1)=>'rgb('+c.map(v=>Math.round(clamp(v*k,0,255))).join()+')';
  // The arena's camera, or a plain one when the 3D arena can't run.
- function camera(){
-  const live=window.JAYOArena3D?.view?.(),stage=$('#stage');
+ function camera(raw=false){
+  const live=window.JAYOArena3D?.view?.(raw),stage=$('#stage');
   const {A,k,left,top,CX}=live||{A:{f:640,h:4.4,d:20,y:0,pivot:5},k:stage.clientWidth/900,left:0,top:stage.clientHeight*.3,CX:450};
-  const f=k*A.f,hx=left+k*CX,hy=top+k*A.y;
+  const frame=!raw&&!live?window.JAYORanges?.camera:null,z=frame?.zoom||1,f=k*A.f*z,hx=(left+k*CX)*z+(frame?.tx||0),hy=(top+k*A.y)*z+(frame?.ty||0);
   return {live:!!live,horizon:hy,depth:p=>A.d-p.z,floor(x,y){const depth=f*A.h/Math.max(1,y-hy);return {x:(x-hx)*depth/f,y:0,z:A.d-depth};},
    flat(p){const depth=A.d-p.z;return {x:hx+f*p.x/depth,y:hy+f*(A.h-p.y)/depth,scale:f/depth};}};
  }

@@ -92,27 +92,29 @@ async function load(id){
 // Only the arena on screen stays in graphics memory, so phones never hold all five.
 function free(s){if(!s||!gl)return;s.draws.forEach(d=>gl.deleteVertexArray(d.vao));s.buffers.forEach(b=>gl.deleteBuffer(b));s.tex.forEach(x=>gl.deleteTexture(x));}
 // Overhead camera (Meteor Punt). It backs off a little and slides the picture so both fighters fit: far and near are where they stand on the floor.
+let frameOffset={zoom:1,x:0,y:0};
 const TILT=1.10;let fit={s:.6,y:.56};
 function frameFor(far,near){
  const {A,k,top}=view(),cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),c=Math.cos(TILT),s=Math.sin(TILT),at=z=>top+k*(A.y+A.f*(A.h+(z-A.pivot)*s)/(A.d-A.pivot-(z-A.pivot)*c))-cy,a=at(far),b=at(near);
  const size=Math.min(.64,.50*box.h/Math.max(1,b-a));fit={s:size,y:(.30*box.h-size*a+.80*box.h-size*b)/2/box.h};
 }
-function pull(l){const A=ARENA[current.id],k=box.iw/WIDTH,cx=(box.w-box.iw)/2+k*CX,cy=box.top+k*(A.y+A.f*A.h/(A.d-A.pivot)),s=1-(1-fit.s)*l;return {s,cx,cy,x:cx,y:cy+(box.h*fit.y-cy)*l};}
-const view=()=>current&&box&&!failed&&!preview&&current.id===box.id?{A:ARENA[current.id],k:box.iw/WIDTH,left:(box.w-box.iw)/2,top:box.top,CX}:null;
+function pull(l){const {A,k,left,top}=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(box.w-box.iw)/2,top:box.top}:view(),cx=left+k*CX,cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),s=1-(1-fit.s)*l;return {s,cx,cy,x:cx,y:cy+(box.h*fit.y-cy)*l};}
+const view=(raw=false)=>current&&box&&!failed&&!preview&&current.id===box.id?{A:ARENA[current.id],k:box.iw/WIDTH*(raw?1:frameOffset.zoom),left:(box.w-box.iw)/2*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.x),top:box.top*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.y),CX}:null;
+function framing(next){frameOffset=next;if(current&&box&&!preview&&!failed)paint(performance.now());}
 function lift(l){if(l===up)return;up=l;if(current&&box&&!preview&&!failed){lastDraw=performance.now();yaw*=1-l;paint(lastDraw);}}
 function paint(now=0){
  const A=ARENA[current.id],w=box.w,h=box.h,phone=matchMedia('(max-width:760px)').matches,dpr=Math.min(devicePixelRatio||1,phone?1.5:2,1920/Math.max(w,h)),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
- const k=box.iw/WIDTH,left=(w-box.iw)/2;
+ const projected=preview?{k:box.iw/WIDTH,left:(w-box.iw)/2,top:box.top}:view();if(!projected)return;const {k,left,top}=projected;
  gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.55,.73,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
  gl.uniform1f(u.time,(now/1000)%3600);gl.uniform4f(u.cam,A.h,A.d,A.pivot,0);gl.uniform2f(u.rot,Math.cos(yaw),Math.sin(yaw));
- gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*CX)/w-1,2*k*A.f/h,1-2*(box.top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
+ gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*CX)/w-1,2*k*A.f/h,1-2*(top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
  {const m=pull(up),x=2*m.cx/w-1,y=1-2*m.cy/h;gl.uniform2f(u.tip,Math.cos(TILT*up),Math.sin(TILT*up));gl.uniform4f(u.pull,m.s,2*m.x/w-1-m.s*x,1-2*m.y/h-m.s*y,0);}
  for(const d of current.draws){gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,d.count,d.type,0);}
  gl.bindVertexArray(null);status.frames++;
 }
 // Slow drift at rest; swings a few degrees with each attack so the depth is visible. 30 frames a second is enough at rest; laptops get 60 during the swing.
-function aim(now){const cine=document.querySelector('#stage')?.dataset.cine;const drift=Math.sin(now/5200)*.03;return cine==='windup'?-.085:cine==='release'?-.03:cine==='impact'?.075:drift;}
+function aim(now){if(document.querySelector('#stage')?.classList.contains('ranged'))return 0;const cine=document.querySelector('#stage')?.dataset.cine;const drift=Math.sin(now/5200)*.03;return cine==='windup'?-.085:cine==='release'?-.03:cine==='impact'?.075:drift;}
 // Arena screen: the same canvas moves into the big preview and the camera pans slowly across the arena.
 // It starts at one side each time an arena is picked, crosses over about 11 seconds, then drifts back.
 const PAN=.085,PAN_MS=11000;let preview=null,stash=null;
@@ -141,12 +143,12 @@ async function show(id){
  // The arena on screen stays until the new one is ready to draw, so there is never a gap or a flat picture between them.
  wanted=id;if(!ARENA[id])return;if(failed){failStill(id);return;}
  try{if(!gl)init();const s=await load(id);if(wanted!==id||failed){free(s);return;}
-  const old=current;current=s;free(old);if(preview){preview.began=null;lastDraw=0;}status.ready=true;status.id=id;status.triangles=s.tris;if(box&&!preview){paint();canvas.classList.add('on');}run();}
+  const old=current;current=s;free(old);if(preview){preview.began=null;lastDraw=0;}status.ready=true;status.id=id;status.triangles=s.tris;if(box&&!preview){paint();canvas.classList.add('on');window.JAYORanges?.layout();}run();}
  catch(e){if(wanted===id){wanted=null;failStill(id);}status.error=String(e);console.warn('3D arena unavailable, using a still',e);}
 }
 // Only when the 3D arena can't be shown at all.
 const failStillIn=(host,id)=>{host.style.background='#101a24 url("../assets/arenas/'+id+'.webp?v='+VERSION+'") center/cover';};
 function failStill(id){canvas?.classList.remove('on');for(const h of [preview?.host,document.querySelector('.arena-bg')])if(h)failStillIn(h,id);}
 function layout(b){if(preview){stash=b;return;}box=b;if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed){paint();canvas.classList.add('on');run();}}
-return {layout,view,frameFor,pull,lift,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
+return {framing,layout,view,frameFor,pull,lift,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
 })();

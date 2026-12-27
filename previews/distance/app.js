@@ -11,13 +11,21 @@ const KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-d
  keeperNames=a=>m=>m.ultimate&&ultimateNames[a.id]?{...m,name:ultimateNames[a.id]}:ownAttacks[a.id]?.[m.name]?{...m,name:ownAttacks[a.id][m.name]}:m;
 const fighter=(id,rating,teamSize)=>{const a=TurnEngine.profileAthlete({...find(id),rating,battleSize:teamSize,depth,battleRules:teamSize===3?rules:'rotation'});return {athlete:a,hp:100,energy:6,momentum:TurnEngine.startingMomentum(teamSize),withdrawn:false,guard:null,injury:null,moves:buildMoves(a).map(keeperNames(a))};};
 const p=()=>state.p[state.pi], e=()=>state.e[state.ei];
-// You as you would be in the circle you are trying out, with the step already taken off your energy.
-const planned=()=>{const f=p(),r=window.JAYORanges?.pick;return f&&r!=null&&!busy&&state.turn==='p'?TurnEngine.atRange(f,r):f;};
-function rangeOptions(f){
- return TurnEngine.rangeTuning.names.map((_,r)=>{if(r===f.range)return {ok:true,cost:0,why:''};const cost=TurnEngine.travelCost(f,r);
-  return !TurnEngine.canReach(f,r)?{ok:false,cost,why:TurnEngine.maxSteps(f)<TurnEngine.rangeTuning.maxSteps?'LEG HURT':'TOO FAR'}:!f.byRange[r].some((m,i)=>TurnEngine.canUseFrom(f,r,i))?{ok:false,cost,why:'LOW ⚡'}:{ok:true,cost,why:''};});
+// Planning is not movement until a legal action commits it.
+let movementPlan=null,movementPace=1;
+const planned=()=>{const f=p();return f&&movementPlan&&!busy&&state.turn==='p'?TurnEngine.previewMovement(f,movementPlan):f;};
+function pickDirection(dx,dy){
+ if(busy||state.done||state.turn!=='p')return;clearPlacement();
+ movementPlan=dx||dy?TurnEngine.moveCandidate(p(),e(),dx,dy,movementPace):null;render();
 }
-function pickRange(r){if(busy||state.done||state.turn!=='p')return;clearPlacement();window.JAYORanges.preview(r);render();}
+function setPace(n){if(busy||state.done||state.turn!=='p')return;movementPace=n;const old=movementPlan;movementPlan=old?TurnEngine.moveCandidate(p(),e(),old.dx,old.dy,n):null;render();}
+async function playPosition(){
+ clearPlacement();if(busy||state.done||state.turn!=='p'||!movementPlan)return;
+ const plan=movementPlan,token=turnToken;window.JAYOMomentum?.remember(state,mode,{kind:'position',plan,name:'Reposition'});
+ movementPlan=null;busy=true;TurnEngine.moveOnly(p(),e(),plan);render();banner('REPOSITION · '+p().gap.toFixed(1)+'u');
+ log(p().athlete.name+' repositioned for '+plan.cost+' energy.');probEvent={label:'Reposition',mark:'Movement'};
+ await wait(window.JAYORanges?.duration()||0);if(token===turnToken)await advance(true,token);
+}
 // Calibrated floor points in each 1672 × 941 arena artwork, not the decorative platform fascia.
 const arenaFloor={sunstone:[.70,.59],future:[.65,.54],coliseum:[.70,.59],jade:[.66,.55],paradise:[.56,.46]};
 function groundArena(){
@@ -28,7 +36,7 @@ function groundArena(){
  const hud=(Number.parseFloat(stage.style.getPropertyValue?.('--mobile-hud-clearance'))||(mobile?120:150))+strip;
  const wide=mode===1&&matchMedia('(min-width:1001px) and (min-height:501px)').matches;
  const layout=JAYOArenaLayout.project({width:w,height:h,mobile,hud,near,far,wide});
- bg.style.backgroundSize=layout.bgWidth+'px '+layout.bgHeight+'px';bg.style.backgroundPosition='50% '+layout.top+'px';
+ stage.dataset.rangeBaseW=layout.bgWidth;stage.dataset.rangeBaseH=layout.bgHeight;stage.dataset.rangeBaseTop=layout.top;bg.style.backgroundSize=layout.bgWidth+'px '+layout.bgHeight+'px';bg.style.backgroundPosition='50% '+layout.top+'px';
  stage.style.setProperty('--p-floor',layout.pFloor+'px');
  stage.style.setProperty('--e-floor',layout.eFloor+'px');
  stage.style.setProperty('--p-size',layout.pSize+'px');
@@ -37,7 +45,7 @@ function groundArena(){
  window.JAYORanges?.layout();
 }
 function setMap(a){map=a;$('#arenaName').textContent=a.name;$('#stage').dataset.arena=a.id;groundArena();}
-function newBattle(preview=false){endCelebration();window.JAYOAnimeCues?.clear($('#fx'));window.JAYOTimingHUD?.clear(null,true);clearTimeout(attackCalloutTimer);$('#attackCallout')?.classList.remove('show');clearTimeout(rallyCalloutTimer);$('#rallyCallout')?.classList.remove('show');mode=1;selected=[defaultIds[0]];rules='elimination';placementIndex=null;window.JAYOCounter?.reset();window.JAYOEvade?.reset();window.JAYOSignature?.cancel();window.JAYOSuperSlide?.cancel();window.JAYOOverhead?.stop();turnToken++;busy=false;window.JAYOGuide?.battleReset();window.JAYOGuide?.hideTip();window.JAYORigs.reset();camera('p','idle');selected=selected.slice(0,mode);for(let id of defaultIds.concat(ROSTER.map(x=>x.id))){if(selected.length>=mode)break;if(!selected.includes(id))selected.push(id);}let enemy=(mode===1&&selected[0]===rivals[0]?[defaultIds[0]]:rivals).filter(id=>!selected.includes(id));for(let a of ROSTER.filter(a=>a.sport==='cricket')){if(enemy.length>=mode)break;if(!selected.includes(a.id)&&!enemy.includes(a.id))enemy.push(a.id);}window.JAYOMomentum?.reset(mode);probEvent=null;state={p:selected.map(id=>fighter(id,editionRatings[0],mode)),e:enemy.slice(0,mode).map(id=>fighter(id,editionRatings[1],mode)),pi:0,ei:0,rules:mode===3?rules:'rotation',round:1,turn:'p',done:false,history:[],order:[],step:0,lastSwitch:{p:-Infinity,e:-Infinity},rewardTracker:window.JAYORewards?.tracker()};TurnEngine.setRange([p(),e()],TurnEngine.rangeTuning.start);window.JAYORanges?.set(p().range,true);$('#result').classList.add('hidden');$('#fx').replaceChildren();$('#log').replaceChildren();activeTab='Attack';log(mode===1?'1v1 endurance: 40% damage · 40-round limit. Both athletes begin with '+TurnEngine.startingMomentum(1)+'% ultimate charge.':rules==='elimination'?'3v3 Elimination: withdrawing an athlete removes them for this match. Switching consumes your action. Dodge and counter are the only defensive responses.':'3v3 Rotation: healthy athletes can return after a two-round cooldown. Switching consumes your action.');if(preview===true){state.order=['p','e'];render();window.JAYOMomentum?.initial(state,mode);}else{startRound();entrance(turnToken);}}
+function newBattle(preview=false){endCelebration();window.JAYOAnimeCues?.clear($('#fx'));window.JAYOTimingHUD?.clear(null,true);clearTimeout(attackCalloutTimer);$('#attackCallout')?.classList.remove('show');clearTimeout(rallyCalloutTimer);$('#rallyCallout')?.classList.remove('show');mode=1;selected=[defaultIds[0]];rules='elimination';placementIndex=null;window.JAYOCounter?.reset();window.JAYOEvade?.reset();window.JAYOSignature?.cancel();window.JAYOSuperSlide?.cancel();window.JAYOOverhead?.stop();turnToken++;busy=false;window.JAYOGuide?.battleReset();window.JAYOGuide?.hideTip();window.JAYORigs.reset();camera('p','idle');selected=selected.slice(0,mode);for(let id of defaultIds.concat(ROSTER.map(x=>x.id))){if(selected.length>=mode)break;if(!selected.includes(id))selected.push(id);}let enemy=(mode===1&&selected[0]===rivals[0]?[defaultIds[0]]:rivals).filter(id=>!selected.includes(id));for(let a of ROSTER.filter(a=>a.sport==='cricket')){if(enemy.length>=mode)break;if(!selected.includes(a.id)&&!enemy.includes(a.id))enemy.push(a.id);}window.JAYOMomentum?.reset(mode);probEvent=null;state={p:selected.map(id=>fighter(id,editionRatings[0],mode)),e:enemy.slice(0,mode).map(id=>fighter(id,editionRatings[1],mode)),pi:0,ei:0,rules:mode===3?rules:'rotation',round:1,turn:'p',done:false,history:[],order:[],step:0,lastSwitch:{p:-Infinity,e:-Infinity},rewardTracker:window.JAYORewards?.tracker()};movementPlan=null;movementPace=1;TurnEngine.startMovement([p(),e()]);window.JAYORanges?.sync(p(),e(),'p',true);$('#result').classList.add('hidden');$('#fx').replaceChildren();$('#log').replaceChildren();activeTab='Attack';log(mode===1?'1v1 endurance: 40% damage · 40-round limit. Both athletes begin with '+TurnEngine.startingMomentum(1)+'% ultimate charge.':rules==='elimination'?'3v3 Elimination: withdrawing an athlete removes them for this match. Switching consumes your action. Dodge and counter are the only defensive responses.':'3v3 Rotation: healthy athletes can return after a two-round cooldown. Switching consumes your action.');if(preview===true){state.order=['p','e'];render();window.JAYOMomentum?.initial(state,mode);}else{startRound();entrance(turnToken);}}
 function log(s){let l=document.createElement('p');l.textContent=s;$('#log').prepend(l);}
 function pips(n){return Array.from({length:8},(_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('')}
 function injuryStat(f,key){const v=Math.round(f.athlete[key]),p=Math.round(TurnEngine.injuryPenalties(f)[key]||0);return p>0?'<span class="injured-stat" title="'+(key==='agility'?'Leg injury: ':'Arm injury: ')+'−'+p+' points">'+v+'<small>↓'+p+'</small></span>':String(v);}
@@ -66,7 +74,9 @@ $$('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===activeT
 $('#moves').classList.toggle('attack-grid',activeTab==='Attack');$('#moves').classList.toggle('switch-grid',activeTab==='Switch');$('.arena-shell').classList.toggle('four-attacks',activeTab==='Attack');
 $('#moves').innerHTML=activeTab==='Switch'?state.p.map((f,i)=>({f,i})).filter(({i})=>i!==state.pi).map(({f,i})=>'<button class="move reserve-move" data-switch="'+i+'" '+(busy||state.done||state.turn!=='p'||!TurnEngine.canSwitch(state.p,state.pi,i,state.round,state.lastSwitch.p,state.rules)?'disabled':'')+'><span class="type">'+(f.withdrawn?'WITHDRAWN · NO RETURN':f.hp<=0?'KNOCKED OUT':state.rules==='elimination'?'WITHDRAW & SWITCH':'SWITCH · USES ACTION')+'</span><b>'+f.athlete.name+'</b><span class="stats"><span>'+Math.ceil(f.hp)+' HP</span><span>'+f.energy+'/8 ENERGY</span><span>'+f.momentum+'% ULT</span></span></button>').join(''):pf.moves.map((m,i)=>({m:m.type==='Attack'?TurnEngine.attackContext(pf,ef,m).m:m,i})).filter(x=>x.m.type==='Attack'||x.m.kind==='recover').map(({m,i})=>m.kind==='recover'?recoverCard(p()||pf,m,i):m.ultimate?ultimateCard(pf,m,i):'<button class="move" data-move="'+i+'" '+(m.type==='Defense'?'title="Active success: +1 energy, denies attack charge and drains 10% momentum. Guard cooldown: two attacks." ':'')+(busy||state.done||state.turn!=='p'||!TurnEngine.canUse(pf,m)?'disabled':'')+'><span class="type">'+(m.type==='Attack'?rangeTag(m):(m.kind==='dodge'?'EVADE NEXT ATTACK · ':'BLOCK NEXT ATTACK · ')+m.strong.join(' / '))+'</span><b>'+m.name+'</b><span class="stats">'+(m.type==='Attack'?'<span><strong>'+formatDamage(m.damage)+'</strong> DMG</span>':(m.kind==='dodge'?'<span><strong>0</strong> DMG IF EVADED</span>':'<span><strong>'+Math.round(m.mit)+'%</strong> BLOCK</span>'))+'<span>'+Math.round(m.acc)+(m.kind==='dodge'?'% EVADE':'% ACC')+'</span><span>⚡ '+m.cost+'</span></span></button>').join('');
 $$('[data-switch]').forEach(b=>b.onclick=()=>playSwitch(+b.dataset.switch));$$('[data-move]').forEach(b=>b.onclick=()=>{if(performance.now()>=moveTap.quiet)choosePlacement(+b.dataset.move);});if(moveTap.early&&!busy)setTimeout(takeEarlyTap,0);$('#mapBtn').disabled=busy;$('#rivalBtn').disabled=busy;$('#restart').disabled=busy;$('#pilotBtn').disabled=busy;$('#boxBtn').disabled=busy;$$('[data-mode]').forEach(b=>b.disabled=busy);
-const yours=!busy&&!state.done&&state.turn==='p'&&!!p()&&p().energy>0&&!window.JAYOGuide?.practicing;window.JAYORanges?.open(yours?{options:rangeOptions(p()),pick:pickRange}:null);}
+const yours=!busy&&!state.done&&state.turn==='p'&&!!p()&&p().energy>0&&!window.JAYOGuide?.practicing;
+ if(p()?.arenaPos&&e()?.arenaPos)window.JAYORanges?.sync(p(),e(),state.turn);
+ window.JAYORanges?.open(yours?{actor:p(),target:e(),plan:movementPlan,pace:movementPace,pick:pickDirection,setPace,commit:playPosition}:null);}
 // Mobile perspective reserves the actual space used by the larger of the two HUDs.
 if(typeof ResizeObserver==='function'){
  const stage=$('#stage'),panels=[$('#pHud'),$('#eHud')];
@@ -935,7 +945,7 @@ async function takeTurn(side,move,token,placement=null,releaseError=null){
    window.JAYORigs.play(fallen,'Knockdown',true);effect('ko-burst-v108',pos(fallen,'body'),1100,'K.O.!');
    log((fallen===other?target:actor).athlete.name+' is knocked out.');
    await wait(1250);if(token!==turnToken)return false;
-   const idxKey=fallen+'i';state[idxKey]=TurnEngine.replacement(state[fallen],state[idxKey]);
+   const idxKey=fallen+'i',old=state[fallen][state[idxKey]];state[idxKey]=TurnEngine.replacement(state[fallen],state[idxKey]);if(state[idxKey]>=0&&old.arenaPos)TurnEngine.placeFighter(state[fallen][state[idxKey]],old,fallen==='p'?e():p());
    if(state.pi<0||state.ei<0){finish(state.ei<0?'VICTORY!':'DEFEAT');return false;}
    render();
    return false; // A defeated athlete cannot act back; replacement begins the next round.
@@ -945,7 +955,7 @@ async function takeTurn(side,move,token,placement=null,releaseError=null){
 // A round contains at most one action per side. Initiative is resampled from the
 // current active athletes; switching never grants a free attack or resets HP.
 function startRound(){
- if(state.done)return;
+ if(state.done)return;movementPlan=null;movementPace=1;
  state.order=TurnEngine.initiative(p().athlete,e().athlete)===0?['p','e']:['e','p'];state.step=0;state.turn=state.order[0];busy=state.turn==='e';render();window.JAYOMomentum?.initial(state,mode);
  // The draw can give one side the last action of a round and the first of the next. Say so, or the turn before looks free.
  const again=state.round>1&&state.lastActor===state.turn;
@@ -962,7 +972,7 @@ async function switchAction(side,to,token){
  if(!TurnEngine.canSwitch(team,state[key],to,state.round,state.lastSwitch[side],state.rules))return false;
  banner(state.rules==='elimination'?'WITHDRAW & SWITCH':'TACTICAL SWITCH');playCosmetic(side,'Switch_Out');pulse($(side==='p'?'#pFighter':'#eFighter'),'switch-out',350);await wait(350);
  if(token!==turnToken)return false;
- state[key]=TurnEngine.switchFighter(team,state[key],to,state.round,state.lastSwitch[side],state.rules);state.lastSwitch[side]=state.round;if(side==='p')activeTab='Attack';
+ state[key]=TurnEngine.switchFighter(team,state[key],to,state.round,state.lastSwitch[side],state.rules);state.lastSwitch[side]=state.round;if(side==='p')activeTab='Attack';if(old.arenaPos)TurnEngine.placeFighter(team[to],old,side==='p'?e():p());
  probEvent={label:old.athlete.name+' switched to '+team[to].athlete.name,mark:'Switch'};log(old.athlete.name+(state.rules==='elimination'?' withdrew permanently for ':' switched out for ')+team[to].athlete.name+' · turn consumed.');render();playCosmetic(side,'Switch_In');pulse($(side==='p'?'#pFighter':'#eFighter'),'switch-in',450);await wait(450);
  return token===turnToken;
 }
@@ -971,18 +981,21 @@ async function advance(cont,token){
  if(probEvent){window.JAYOMomentum?.record(state,mode,probEvent.label,probEvent.mark,cont);probEvent=null;}
  state.step++;state.lastActor=state.turn;
  if(!cont||state.step>=2){endRound();return;}
- state.turn=state.order[state.step];busy=state.turn==='e';render();
+ state.turn=state.order[state.step];movementPlan=null;movementPace=1;busy=state.turn==='e';render();
  if(busy){await wait(PACE.beforeRival);if(token===turnToken&&!state.done)await cpuAction(token);}
 }
 async function cpuAction(token){
  if(token!==turnToken||state.done||state.turn!=='e')return;
  const action=TurnEngine.chooseAction(state.e,state.ei,p(),state.round,state.lastSwitch.e,Math.random,state.rules);
- if(action.range!==undefined&&action.range!==e().range){
-  const closer=action.range<e().range,paid=TurnEngine.travel(e(),p(),action.range);render();banner((closer?'STEPS IN · ':'STEPS BACK · ')+TurnEngine.rangeTuning.names[action.range]);
-  log(e().athlete.name+' moved to '+TurnEngine.rangeTuning.names[action.range]+' for '+paid+' energy.');
-  await wait(Math.max(260,window.JAYORanges?.foe(action.range)||0));if(token!==turnToken)return;
+ if(action.kind==='position'){
+  TurnEngine.moveOnly(e(),p(),action.plan);render();banner('OPPONENT REPOSITIONS');log(e().athlete.name+' repositioned for '+action.plan.cost+' energy.');
+  probEvent={label:e().athlete.name+' repositioned',mark:'Movement'};await wait(window.JAYORanges?.duration()||0);if(token===turnToken)await advance(true,token);return;
  }
- const cont=action.kind==='switch'?await switchAction('e',action.to,token):await takeTurn('e',action.move,token);
+ if(action.plan){
+  const paid=TurnEngine.commitMovement(e(),p(),action.plan);render();banner((action.plan.mode==='advance'?'STEPS IN':action.plan.mode==='retreat'?'STEPS BACK':'SIDESTEP')+' · '+e().gap.toFixed(1)+'u');
+  log(e().athlete.name+' moved for '+paid+' energy.');await wait(window.JAYORanges?.duration()||0);if(token!==turnToken)return;
+ }
+ const cont=action.kind==='switch'?await switchAction('e',action.to,token):await takeTurn('e',action.index!==undefined?e().moves[action.index]:action.move,token);
  await advance(cont,token);
 }
 let placementIndex=null;
@@ -1014,7 +1027,7 @@ function clearPlacement(){
 }
 function choosePlacement(i){
  if(busy||!state||state.done||state.turn!=='p')return;
- const m=planned().moves[i];if(!TurnEngine.canUse(planned(),m))return;
+ const m=planned().moves[i];if(!TurnEngine.canUse(m?.kind==='recover'?p():planned(),m))return;
  if(m.type!=='Attack'){clearPlacement();return play(i);}
  if(placementIndex===i){clearPlacement();return;}
  clearPlacement();placementIndex=i;window.JAYOGuide?.hideTip();
@@ -1034,16 +1047,17 @@ async function play(i,placement=null,releaseError=null){
  clearPlacement();
  if(window.JAYOGuide?.practicing){window.JAYOGuide.takeAttack(i,placement,releaseError);return;}
  if(busy||state.done||state.turn!=='p')return;
- const recover=p().moves[i].kind==='recover',to=recover?p().range:planned().range,a=p().byRange[to][i];
- if(recover?!TurnEngine.canUse(p(),a):!TurnEngine.canUseFrom(p(),to,i))return;
- // The step is paid for here. Recover does not travel, so it takes you back to where you were.
- if(to!==p().range)TurnEngine.travel(p(),e(),to);
- window.JAYORanges?.set(to);
- window.JAYOMomentum?.remember(state,mode,{kind:'move',index:i,name:a.name});const token=turnToken;busy=true;render();await advance(await takeTurn('p',a,token,placement,releaseError),token);
+ const recover=p().moves[i].kind==='recover',plan=recover?null:movementPlan,a=(recover?p():planned()).moves[i];
+ if(!TurnEngine.canUse(recover?p():planned(),a))return;
+ // Preserve the pre-movement state for the win-probability decision review.
+ window.JAYOMomentum?.remember(state,mode,{kind:'move',index:i,plan,name:a.name});const token=turnToken;
+ movementPlan=null;busy=true;const paid=TurnEngine.commitMovement(p(),e(),plan);render();
+ if(paid){log(p().athlete.name+' moved for '+paid+' energy.');await wait(window.JAYORanges?.duration()||0);if(token!==turnToken)return;}
+ await advance(await takeTurn('p',p().moves[i],token,placement,releaseError),token);
 }
 async function playSwitch(i){
  if(mode!==3)return;
- clearPlacement();
+ clearPlacement();movementPlan=null;
  if(busy||state.done||state.turn!=='p'||!TurnEngine.canSwitch(state.p,state.pi,i,state.round,state.lastSwitch.p,state.rules))return;
  if(state.rules==='elimination'&&!confirm('Withdraw '+p().athlete.name+' permanently for this match and switch to '+state.p[i].athlete.name+'? This uses your turn.'))return;
  window.JAYOMomentum?.remember(state,mode,{kind:'switch',to:i,name:(state.rules==='elimination'?'Withdraw & switch · ':'Switch · ')+state.p[i].athlete.name});const token=turnToken;busy=true;render();await advance(await switchAction('p',i,token),token);

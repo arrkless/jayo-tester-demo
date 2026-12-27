@@ -1,5 +1,5 @@
 'use strict';
-importScripts('turn.js?v=ranges-1','probability.js?v=ranges-1');
+importScripts('turn.js?v=dynamic-movement-1','probability.js?v=dynamic-movement-1');
 onmessage=e=>{
  const q=e.data;
  try{

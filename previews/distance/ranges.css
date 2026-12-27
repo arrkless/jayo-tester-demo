@@ -20,3 +20,22 @@
 @media(max-height:500px) and (orientation:landscape){#rangeBar{width:min(216px,42%)}#rangeBar button{min-height:40px}
   #moves .move .type:has(.range-dot){display:block!important;font-size:11px;line-height:1.1}}
 @media(max-width:380px){#rangeBar{width:calc(100% - 112px);gap:3px}#rangeBar button{font-size:12px}}
+/* Continuous movement controls: only available during player planning. */
+.stage.ranged:not([data-win]):not([data-cine=portrait]) .arena-bg{transform:none!important;transition:none}
+#rangeBar{width:min(235px,48%);display:grid;gap:3px;left:8px;bottom:8px;z-index:11;padding:5px;background:#101925d9;border:1px solid #577183;border-radius:10px}
+#rangeBar[hidden]{display:none}
+#rangeBar .range-readout{display:flex;justify-content:space-between;gap:4px;align-items:center;font-size:11px;white-space:nowrap}
+#rangeBar .range-readout small{font-size:9px}
+#rangeBar .range-pace{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#rangeBar .range-pad{display:grid;grid-template-columns:1fr 2.1fr 1fr;gap:3px}
+#rangeBar button{--c:#7294a9;min-height:28px;border-width:1px;border-radius:5px;padding:3px;display:block;font-size:11px;line-height:1.1}
+#rangeBar button.on{--c:#b9ff32;background:#24382a;color:#dfffab}
+#rangeBar button:disabled{opacity:.38}
+#rangeBar [data-position]{color:#caff81;border-color:#8acb49}
+#rangeCamera{position:absolute;z-index:12;top:calc(var(--mobile-hud-clearance,120px) + 6px);right:8px;bottom:auto;padding:4px 7px;border:1px solid #70879a;border-radius:6px;background:#121b28c9;color:#c5d5df;font-weight:800;font-size:9px}
+.stage[data-win] #rangeCamera,.stage[data-overhead=true] #rangeCamera,.stage[data-cine=portrait] #rangeCamera{display:none}
+.has-keys #rangeBar::after{content:none}
+@media(max-width:380px){#rangeBar{width:48%;padding:3px}#rangeBar button{font-size:9px;min-height:25px}}
+@media(max-height:500px) and (orientation:landscape){#rangeBar{width:180px}#rangeBar button{min-height:24px;font-size:10px}}
+
+@media(min-width:1001px) and (min-height:501px){#rangeCamera{top:8px;right:50%;transform:translateX(50%)}}

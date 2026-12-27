@@ -73,7 +73,9 @@ const TurnEngine=(()=>{
  const moveSport={soccer:'Football',tennis:'Tennis',basketball:'Basketball',nfl:'Gridiron'};
  // Athletes balanced by the stats pipeline (python -m jayo.athletes) carry strike, how hard they hit against the other sports,
  // and accuracy, points added to every attack. signatureShot names and shapes their ultimate.
- const strikeOf=a=>a?.strike??1;
+ // strikeAt lists strike at ratings 6, 7, 8, 9 and 10, in between is a straight line. A higher rating is worth more to some fighters than to
+ // others (a shot already at 99% accuracy gains none), so one number would only be fair at 8. Set by qa/balance/tune.cjs.
+ const strikeOf=a=>{const at=a?.strikeAt;if(!at)return a?.strike??1;const r=clamp(Number.isFinite(+a.rating)?+a.rating:8,6,10)-6,i=Math.min(3,Math.floor(r));return at[i]+(r-i)*(at[i+1]-at[i]);};
  // Tennis: a ball hit back comes off the strings faster than off a boot or a bat, and three-a-side has a tighter green window.
  const tennisTuning={returnFlight:.842,teamGreenScale:.68},isTennis=a=>a?.sport==='tennis';
  // V45: individual, provisional accuracy prior; independent of match-day rating.
@@ -335,7 +337,7 @@ const TurnEngine=(()=>{
  // Defenders slide. On low and straight shots a slide reaches further, gives a wider green window and
  // hooks the ball straight back like any volley. It cannot reach a high ball, and a mistimed slide
  // leaves him on the ground, so the hit does more damage. High balls hang, so he gets away from them faster instead, except bomb punts.
- const slideTuning={role:'Defender',reach:.10,greenScale:1.15,missRisk:.4,highSpeed:1.2};
+ const slideTuning={role:'Defender',reach:.10,greenScale:1.15,missRisk:.4,highSpeed:1.05};
  const canSlide=(athlete,move)=>athlete?.role===slideTuning.role&&!!move&&move.tag!=='aerial'&&!move.bomb;
  // Haaland and Ronaldo head a volley when the ball reaches him at head height. Nothing is rolled: it is where the ball arrives
  // against where they stand. `height` is ball centre above his chest, in arena units (.10 is his shoulders, .56

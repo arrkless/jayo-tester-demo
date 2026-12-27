@@ -16,14 +16,14 @@ function burst(balls,error){
  assert.equal(shot.contact.hitBalls,T.burstHits(p,gap));
  const contact=T.trackingResolve(shot,error);T.trackingExchangeAdvance(e,contact);return {e,contact,shot};
 }
-const base=six.damage;
+const base=six.damage,hit=h.athlete.strikeAt[2]; // how hard Haaland hits at 8.0
 for(const balls of [1,2,3,4,5]){
  const miss=burst(balls,null).contact;
  assert.equal(miss.hitBalls,balls);assert(Math.abs(miss.damage-base*balls/6)<1e-9);assert.deepEqual({...miss.burst},{dodged:6-balls,incoming:balls,returned:0});
  const late=burst(balls,5000).contact;assert.equal(late.hitBalls,balls,'a mistimed volley never brings dodged balls back');assert(Math.abs(late.damage-base*Math.min(1,balls/6*late.risk))<1e-9&&late.risk>1,'but the ones that land hurt a little more');
  const {e,contact}=burst(balls,0);assert(contact.returned&&contact.damage===0);assert.equal(contact.burst.returned,balls);
  const back=T.trackingExchangeShot(e,k,h,random);assert.equal(back.move.balls,balls);
- assert(Math.abs(back.move.damage-base*T.trackingTuning.returnFraction*balls*T.trackingTuning.burstBallReturn)<1e-9);
+ assert(Math.abs(back.move.damage-base*T.trackingTuning.returnFraction*balls*T.trackingTuning.burstBallReturn*hit)<1e-9);
  const amber=burst(balls,140).contact;if(amber.deflected)assert(amber.hitBalls<=balls);
 }
 assert.equal(burst(6,0).contact.returned,false,'standing in the middle: all six hit, no volley');assert.equal(burst(6,null).contact.hitBalls,6);

@@ -74,11 +74,14 @@ const JAYOSportMotion=(()=>{
  // More of them, as many as you like, listed per fighter with the same fields as above. One with no `loop` is never a win.
  // moments: only for one that doesn't suit every moment, such as ['before'].
  const celebrations={
+  'men-basketball-shaquille-oneal':[
+   {name:'ONeal_Hand_Stare',label:'Stares at his shooting hand, amazed',duration:3,loop:1,authored:'Hand_Stare',camera:[{zoom:1.12,y:.30},{zoom:.94,y:.42},{zoom:.9,y:.85}]},
+   {name:'ONeal_Big_Man_Dance',label:'Drops low and rocks side to side',duration:3,loop:1,authored:'Big_Man_Dance',camera:[{zoom:1.2,y:.25},{zoom:.98,y:.02},{zoom:.95,y:.2}]}],
   'men-baseball-shohei-ohtani':[
    {name:'Ohtani_Bat_Toss',label:'Tosses the bat, both arms up',duration:3,loop:1,authored:'Bat_Toss'},
    {name:'Ohtani_Tea_Whisk',label:'Whisks tea over his fist',duration:3,loop:1,authored:'Tea_Whisk'},
    {name:'Ohtani_Called_Shot',label:'Points the bat over the fence',duration:.75,authored:'Called_Shot',moments:['before'],short:.75}],
-  'men-basketball-stephen-curry':[{name:'Curry_Shimmy',label:'Shakes his shoulders side to side',duration:3,loop:1,authored:'Shimmy'},{name:'Curry_Look_Away',label:'Holds his hand up and looks away',duration:3,loop:1,authored:'Look_Away'}],
+  'men-basketball-stephen-curry':[{name:'Curry_Shimmy',label:'Shakes his shoulders side to side',duration:3,loop:1,authored:'Shimmy'},{name:'Curry_Look_Away',label:'Holds his hand up and looks away',duration:3,loop:1,authored:'Look_Away'},{name:'Curry_Golf_Swing',label:'Swings an imaginary golf club and watches the ball fly',duration:3,loop:1,authored:'Golf_Swing',camera:[{zoom:1.12,y:.30},{zoom:.94,y:.42},{zoom:.9,y:.85}]}],
   'men-soccer-lionel-messi':[
    {name:'Messi_Shirt',label:'Holds a JAYO shirt out to the crowd',duration:3,loop:1,authored:'Shirt_Held',moments:['after','win'],camera:[{zoom:1.2,y:.45},{zoom:.64,y:.70},{zoom:.9,y:.9}]},
    {name:'Messi_Free_Kick_Walk',label:'Steps back from the ball and waits',duration:1.5,short:1.3,authored:'Free_Kick_Walk',moments:['before']},
@@ -89,7 +92,7 @@ const JAYOSportMotion=(()=>{
    {name:'Brady_Fist_Pump',label:'One huge fist pump, then a roar',duration:3,loop:1,authored:'Fist_Pump',camera:[{zoom:1.25,y:.52},{zoom:.86,y:.95},{zoom:.95,y:.9}]},
    {name:'Brady_Headbutt',label:'Three headbutts, as with his teammates',duration:3,loop:1,authored:'Triple_Headbutt',camera:[{zoom:1.12,y:.30},{zoom:.74,y:.88},{zoom:.9,y:.85}]}],
   'men-cricket-virat-kohli':[{name:'Kohli_Bat_Twirl',label:'Twirls the bat, then points it',duration:.75}],
-  'men-tennis-carlos-alcaraz':[{name:'Alcaraz_Racket_Twirl',label:'Twirls the racket, then points it',duration:.75,authored:'Racket_Spin'}],
+  'men-tennis-carlos-alcaraz':[{name:'Alcaraz_Racket_Twirl',label:'Twirls the racket, then points it',duration:.75,authored:'Racket_Spin'},{name:'Alcaraz_Golf_Swing',label:'Swings the racket like a golf club and watches the ball fly',duration:4,loop:1,short:1.3,authored:'Golf_Swing',camera:[{zoom:1.12,y:.30},{zoom:.94,y:.42},{zoom:.9,y:.85}]}],
   'women-tennis-coco-gauff':[{name:'Coco_Bounce',label:'One hard bounce, both hands on the racket',duration:.75,authored:'Racket_Spin',moments:['before']}]
  };
  const win=a=>wins[a?.id]||null,MOMENTS=['before','after','win'],SHORT=1.2;

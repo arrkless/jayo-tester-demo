@@ -50,9 +50,9 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
    assert(between(frames[n],idle)<.02,part.name+' does not end in the idle stance');assert(Math.max(...frames.map(v=>between(v,idle)))>1.5,part.name+' hardly moves');if(m.hasBat)assert(near>.2,part.name+': the bat comes within '+near.toFixed(2)+' of the head');
   }
   // Win celebrations work from the first frame, move smoothly, and end where the loop begins.
-  for(const won of M.celebrationsFor(athlete,'win')){const party=m.clips[won.name],shots=Array.from({length:181},(_,i)=>rig.pose(m,party,party.duration*i/180));
+  for(const won of M.celebrationsFor(athlete,'win')){const party=m.clips[won.name],count=Math.round(party.duration*60),shots=Array.from({length:count+1},(_,i)=>rig.pose(m,party,party.duration*i/count));
   for(const [k,v] of shots.entries()){assert(v.every(b=>b.rotation.every(Number.isFinite)&&b.translation.every(Number.isFinite)),won.name+' broke');if(k)assert(between(v,shots[k-1])<3.2,won.name+' jumps at '+(k/60).toFixed(2)+'s: '+between(v,shots[k-1]).toFixed(2));}
-  assert(between(shots[180],rig.pose(m,party,won.loop))<.05,won.name+' does not loop cleanly');}
+  assert(between(shots[count],rig.pose(m,party,won.loop))<.05,won.name+' does not loop cleanly');}
   // In the idle stance his palms face his legs, so across the hand is the way they face. Flexing, they face his head.
   if(id.includes('haaland'))for(const s of ['L','R']){const inward=world(middle[id][1],'hand.'+s)[0];assert(inward>.6,'his '+s+' fist faces his head: '+inward.toFixed(2));}
   // The opponent screen leaves room for the whole intro: how far it goes to the side and up, as drawn there.

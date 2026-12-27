@@ -59,14 +59,14 @@ const JAYOAnimationGroups=(()=>{
   'men-soccer-virgil-van-dijk':{own:{signature:'Super_Slide'},clips:['Arena_Entrance','Victory','Tower_Header'],moves:{'Super Slide':'Super_Slide','Tower Header':'Tower_Header'}},
   'men-cricket-virat-kohli':{top:true,own:{}},
   'men-basketball-lebron-james':{top:true,own:{signature:'Royal_Tomahawk',volley:'Chasedown_Block'},clips:['Powder_Toss','Victory'],moves:{'Royal Tomahawk':'Royal_Tomahawk'}},
-  'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Slice, Nice':'Nice_Slice'}},
+  'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin','Golf_Swing'],moves:{'Slice, Nice':'Nice_Slice'}},
   'women-tennis-coco-gauff':{own:{signature:'Backhand_Blast'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Backhand Blast':'Backhand_Blast'}},
   'men-gridiron-saquon-barkley':{own:{signature:'Reverse_Hurdle'},clips:['Arena_Entrance','Victory','Hurdle_Dodge','Hurdle_Dodge_R'],moves:{'Reverse Hurdle':'Reverse_Hurdle'}},
   'men-gridiron-tom-brady':{own:{signature:'Perfect_Spiral',attack:'Quarterback_Sneak'},clips:['Arena_Entrance','Victory','Fist_Pump','Triple_Headbutt'],moves:{'Piss Missile':'Perfect_Spiral','QB Sneak':'Quarterback_Sneak'}},
   'men-tennis-rafael-nadal':{top:true,own:{signature:'Lasso_Whip'},clips:['Arena_Entrance','Victory'],moves:{'Lasso Whip':'Lasso_Whip'}},
-  'men-basketball-stephen-curry':{top:true,own:{signature:'Splash_Barrage',volley:'Touch_Pass'},clips:['Two_Ball_Dribble','Victory','Shimmy','Look_Away'],moves:{'Chef Special':'Splash_Barrage'}},
+  'men-basketball-stephen-curry':{top:true,own:{signature:'Splash_Barrage',volley:'Touch_Pass'},clips:['Two_Ball_Dribble','Victory','Shimmy','Look_Away','Golf_Swing'],moves:{'Chef Special':'Splash_Barrage'}},
   'women-basketball-aja-wilson':{top:true,own:{signature:'Ace_High',volley:'Rim_Swat'},clips:['Sleeve_Pull','Tambourine','Victory'],moves:{'Ace High':'Ace_High'}},
-  'men-basketball-shaquille-oneal':{top:true,own:{signature:'Earthshaker_Dunk',volley:'Paint_Wall',attack:'Black_Tornado'},clips:['Giant_Stomp','Crowd_Wave','Victory'],moves:{'Earthshaker Dunk':'Earthshaker_Dunk','Drop Step':'Black_Tornado'}},
+  'men-basketball-shaquille-oneal':{top:true,own:{signature:'Earthshaker_Dunk',volley:'Paint_Wall',attack:'Black_Tornado'},clips:['Giant_Stomp','Crowd_Wave','Victory','Hand_Stare','Big_Man_Dance'],moves:{'Earthshaker Dunk':'Earthshaker_Dunk','Drop Step':'Black_Tornado'}},
   'men-baseball-shohei-ohtani':{top:true,own:{signature:'Two_Way_Blast'},clips:['Arena_Entrance','Victory','Called_Shot','Bat_Toss','Tea_Whisk'],moves:{'Two-Way Blast':'Two_Way_Blast'}}
  };
  const motion=()=>typeof window!=='undefined'&&window.JAYOSportMotion||(typeof module==='object'&&typeof require==='function'?require('./sport-motion.js'):null);

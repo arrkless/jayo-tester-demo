@@ -1,7 +1,7 @@
-e1bfa46bdc2239259ca5b9ab1632dd13ec3d7c9967b9e15effbe6b175157c961  ./animation-groups.js
+44e957f8cd73f40ff72bf9aa90ee93a8615b5c90f1d46e13a0a09bd417dfe5bc  ./animation-groups.js
 504c272dca0ca78ab2e0d0a98b5cdb2efdbd4cc7ec20e8381a173776c08ee552  ./anime-cues.js
 58f1fa6ba1b32c817cd79508527185b0e635e0ddaedd50e6373aad0ea3187d84  ./anime-polish.css
-028ebd7b472e7f21b0978a4701da0edc9dff68cf993a25f290882ecafb5974e9  ./app.js
+768659bb0fe014a32355ad4b2bd898aefc47fd7a35fcfb58f1028de815ca2032  ./app.js
 c3af8a6c7bc4f15e044c4e8ae31cf3f786e359b45f719b4887fa1ae9ca7ba640  ./arena-layout.js
 71d775aa5a7663a75ac8b32e0e83757b7b01766198c6f9f425dc694f8c3f573e  ./arena3d.css
 e064f85ce266feb5c70040aa2a0e78b2106aa377bd4a2bbd0bdbc49310755e30  ./arena3d.js
@@ -61,7 +61,7 @@ e896a4d119c412e175784dcc97887d1999c8458da53503f82e358f0341fac7d7  ./assets/fight
 f33fe9ec66b22142967634f6a3d307ea246117d29bb399ba2d34a84c6c2f5fea  ./assets/fighters/women-tennis-coco-gauff.png
 72bd5142e98934a879437563421751d127b23a4de1e881de141b5650d5ed8c3e  ./assets/rigs/Aja_Wilson.glb.pack
 8ba740b58d2a68a95fd8b3018b853563f747c2ec820e583552e121dc90d6daf4  ./assets/rigs/Aja_Wilson.jcm.pack
-97d88cef01ff5b4cf5cfc8cc6c3f58e29554af824d2560f9a08d477f3051130c  ./assets/rigs/Carlos_Alcaraz.glb.pack
+a683dae8552fbcffdff9f0d46eb18d538886ed3ce722035326e103ae59b726e9  ./assets/rigs/Carlos_Alcaraz.glb.pack
 3619df66ee9bc968ce007dffa20f455c2e8984cecaaf4e50cc31480965709411  ./assets/rigs/Carlos_Alcaraz.jcm.pack
 9b57a051400ab237f1fb351eade3922862395fae079c5523ee1ec5ddcc360c1b  ./assets/rigs/Coco_Gauff.glb.pack
 cec4ff8080395542b1eb8f234b1b454307ca7f0298b95eda0110f429492f8da2  ./assets/rigs/Coco_Gauff.jcm.pack
@@ -79,11 +79,11 @@ c35fc329e93ebbc06c17946f670128a3a32f820c75b1f5fdbaa8aacd84674e12  ./assets/rigs/
 3fac073188d200654ad341ef6479f2cc86d161dc19dc714af64268960c49e1d4  ./assets/rigs/Rafael_Nadal.jcm.pack
 ac432d97a5f60cc96f241b8dc240db54d9e1899807392d0df9a9a5693ea67d16  ./assets/rigs/Saquon_Barkley.glb.pack
 d67e21f2d4b4d977a6b60a643941fdabddb8d4ad4d55c80984023e0913c8da48  ./assets/rigs/Saquon_Barkley.jcm.pack
-50e3f78081f0e3530e32724329d8f647a434969701f45ac06f7ffa1b70c6a581  ./assets/rigs/Shaquille_ONeal.glb.pack
+9e178ebd365d0e181b3e97102966e6d79c23f3620da126b6bd55263a6c85ba04  ./assets/rigs/Shaquille_ONeal.glb.pack
 4054f6104c3f60c1a937aedb357351105648997af546847c9a09ed2335cc1194  ./assets/rigs/Shaquille_ONeal.jcm.pack
 60e67450a99601405bd7676915dce6786358fbd03f3f84a81f9319d0d06b0335  ./assets/rigs/Shohei_Ohtani.glb.pack
 9d6df0c793038ef376e1226ec2495353ae9dbc68b0ffb0ca658da0f3cfebfd76  ./assets/rigs/Shohei_Ohtani.jcm.pack
-c137ffa8e7f3569fb8230dd64d4b01dea8db30db31d55c14c00ec97a143f44ff  ./assets/rigs/Stephen_Curry.glb.pack
+f3f33e20343af65286c14fedf3237f676a571ee5e3aa02e054d00e8a73a65dbc  ./assets/rigs/Stephen_Curry.glb.pack
 a6ea83a41a9abb2fb2108b60155449be7384bc9da80cd7b5621a3e85b5dfb0a3  ./assets/rigs/Stephen_Curry.jcm.pack
 329e2743d5c6b7483b3b513254650eb689eec6e4f591a18e461bafe791283bbe  ./assets/rigs/Tom_Brady.glb.pack
 faa9b24c3393752ba6874ce931ac92f0b761363071f329c46407ad98415e54fc  ./assets/rigs/Tom_Brady.jcm.pack
@@ -103,7 +103,7 @@ b2b224885aa0b857375549666f0e870924b9173caa90fe5eb9771a46ec887a7b  ./evade.js
 6cd488cc2b948e41decf393b71c8c41aa148dfedcfe3cbfb3d3252e66dccef4a  ./floor-target.js
 8313c85f6df380409b56798be0042592a40838398aec3ceaa14e4a204f1266d8  ./guide.css
 65eed978cf03cad00d8e2fcc4d0fa8bf56270ab7fccb7eded9258ea646ea74c0  ./guide.js
-3feb17e4a954c2387684719ec3e29129f88a62f0b3f0c5051e1058358636f600  ./index.html
+9ba686cc97066acfd7bd27d0c7e88cf06fa713f2333b4f246d703ce5f326093a  ./index.html
 21e56e98b482c70d816f137d6b23a0073be709eb5c4d20adecb53e005921f911  ./injury-ui.js
 b1e01ab20aaebc2e818ba0e097cff6b8a8f1e96d36bd0b0b544d9c64d395e6d4  ./keys.js
 8a8905e338e93df086837d59b395ffdc92304f5f5efc0f83264dcd07c653e6f9  ./mobile-compact.css
@@ -114,12 +114,12 @@ e6ae18c321834adf61576f1dff54a68f074233c79dc99d6306b9cc40f325c295  ./pedestal.js
 3650264b20954cd5367553f4895d88e7aeb3cafbcd46a9af9d773d5868b50ad1  ./probability.js
 97747dd53ef24975fbf7ca72142d9ec3d3e53f2e4ae65918dd206c6a1b0ab281  ./rally.css
 1cab65a1289165a2f8a32601bcfbb4d7e3099d0f8a79071d854349a37b39acdd  ./rewards.js
-c50f4fd9b5fbfbe739c9a084c6f38b6695d2cdee7b3bed266d396a05dd10c1a4  ./rigs.js
+20b57cb754fe3c48fc49bee2ce2ccb9fc4f0c994e2b0db89f3d271b1dcf69e77  ./rigs.js
 87910bc0401be2043ce4c8ec3e9d957d9f2be257a75535e0f7e6ab82b98dc8fb  ./rings3d.js
 933c02cab2b5220bc3d4a2692ab4d63aa268d6ceef52606271ac4c7c7319519f  ./select.css
 3027def55fd1686af635817025611c98778820f280bafc429ba05155b2ba33a6  ./select.js
 c61e109cc80bc2bd4c808c7339542f7c9c00a2ac0c776bb12becd9aae070c1b8  ./signature-vfx.js
-10f426859079ffb7978437b6dfa8eec062aa1ada24b5fd2b1ba4927c6d53c9f7  ./sport-motion.js
+45189f3cb6543bf374f5911885e9d8c776f100e8bc750300c0814c5b4c0f61e6  ./sport-motion.js
 3a27185fa38f117c56f03ac2dc4962175937435031c6e9a3ecfbeb1b9f78f763  ./style.css
 e7f929e22bc8e859ff526cf99ebf2b8833e7de5843d67887101b4bb78e499a89  ./super-slide.js
 2f76e05184d93efc5297d07b50eec7650b3193cb5745c1ea9aadc9fde504f3eb  ./timing-bar.css

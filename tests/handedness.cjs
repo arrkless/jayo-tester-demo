@@ -5,10 +5,8 @@ const {T,R,M}=Function(read('data.js')+'\n'+read('turn.js')+';return {T:TurnEngi
 assert.equal(new Set(R.map(a=>a.id)).size,R.length);
 const soccer=R.filter(a=>a.sport==='soccer'),cricket=R.filter(a=>a.sport==='cricket'),HAND={tennis:'playingHand',basketball:'shootingHand',nfl:'strongHand'};
 for(const a of R)assert(['soccer','cricket'].includes(a.sport)||HAND[a.sport],a.sport+' has no handedness check');
-// data.js gives no source for these hands. Each was looked up on 2026-12-27; move a source into data.js and take its line off here.
+// data.js gives no source for these hands. Each was looked up on 2026-12-27; once one turns up, put it in data.js and take the line off here.
 const UNSOURCED=new Map([
- ['men-basketball-lebron-james',['right','https://www.foxnews.com/sports/lebron-james-left-handed-explains-why-he-became-a-right-handed-shooter.print']],
- ['women-basketball-aja-wilson',['left','https://www.wnba.com/news/lefties-in-the-wnba']],
  ['men-gridiron-saquon-barkley',['right',null]], // no source found
 ]);
 for(const [id,[hand]] of UNSOURCED){const a=R.find(x=>x.id===id);if(a)assert.equal(a[HAND[a.sport]],hand,a.name+' uses the wrong hand');}

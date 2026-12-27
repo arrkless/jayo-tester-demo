@@ -23,6 +23,13 @@ assert.equal(run('e',{x:0,aimX:0},{}),null,'a hit stays a hit');
 // Every dodge the page asks for becomes his hurdle, one clip each way.
 const swap=rigs.match(/if\(active\?\.clips\.Hurdle_Dodge&&(\/.*?\/)\.test\(name\)\)name=(.*?);/),re=Function('return '+swap[1])(),pick=Function('active','return '+swap[2]);
 for(const n of ['Sidestep_Dodge','Duck_Dodge','Jump_Dodge','Backward_Dodge'])assert(re.test(n),n);
+// Under the phone's health bars he jumps lower, but always leaves the ground; with room above he goes the full height.
+{const body=rigs.match(/function hurdleRoom\(\)\{[\s\S]*?\n \}/)[0],room=(headY,bar,home=0)=>{const box=(l,r,b)=>({left:l,right:r,top:0,bottom:b,width:r-l}),active={},host={style:{getPropertyValue:()=>home+'px'}};
+ const document={getElementById:()=>({getBoundingClientRect:()=>box(0,390,520),querySelectorAll:()=>[{getBoundingClientRect:()=>box(0,390,bar)}]})};
+ return Function('document','host','active','anchor',body+';return hurdleRoom()')(document,host,active,()=>({x:200,y:headY-30*active.hurdleRise}));};
+ assert.equal(room(200,68),1,'full height with room above');assert.equal(room(80,68),0,'as low as he goes at the back');
+ const part=room(105,68);assert(part>0&&part<1,'in between: '+part);assert(room(125,68,20)<room(125,68),'allows for drifting back to his mark');
+ assert.equal(room(75,138),1,'a bar he cannot get under does not hold him down');}
 assert.equal(pick({evadeDir:1}),'Hurdle_Dodge');assert.equal(pick({evadeDir:-1}),'Hurdle_Dodge_R');
 assert.match(app.match(/function runBall[\s\S]*?\n}/)[0],/now-start>=windupMs/,'the ball shows again at the release');
 assert(rigs.includes("name==='Barkley_Win'")&&read('sport-motion.js').includes("name:'Barkley_Win'"),'his own celebration');

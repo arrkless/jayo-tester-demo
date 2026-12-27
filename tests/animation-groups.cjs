@@ -11,7 +11,7 @@ const win={JAYOSportMotion:require(path.join(root,'sport-motion.js'))};
 const ctx=vm.createContext({window:win,document,performance:{now:()=>0},requestAnimationFrame(){},devicePixelRatio:1,matchMedia:()=>({matches:false}),Blob,TextDecoder,DataView,Uint8Array,Uint16Array,Int8Array,Int16Array,Uint32Array,Float32Array,ArrayBuffer,Response,DecompressionStream,setTimeout,console:{...console,warn:m=>{throw Error(m);}},createImageBitmap:async()=>({close(){}}),fetch:async u=>new Response(fs.readFileSync(path.join(root,u.split('?')[0])))});
 vm.runInContext(read('data.js'),ctx);vm.runInContext(src,ctx);
 const M=win.JAYOSportMotion;vm.runInContext(read('animation-groups.js'),ctx);const G=win.JAYOAnimationGroups,roster=vm.runInContext('ROSTER',ctx),app=read('app.js');
-const cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]),PLAYABLE=['men-soccer-erling-haaland',...cards];
+const cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]),PLAYABLE=cards;
 (async()=>{
  for(const a of roster){assert(G.sportOf(a),a.name+': add the sport '+a.sport+' to animation-groups.js');if(Object.keys(G.sportOf(a).positions).length)assert(G.positionOf(a),a.name+': no position in animation-groups.js has the role '+a.role);}
  for(const id of Object.keys(G.athletes))for(const slot of Object.keys(G.athletes[id].own))assert(G.slots[slot]&&!['intro','win','lead'].includes(slot),id+': '+slot+' is not a slot to fill in here');

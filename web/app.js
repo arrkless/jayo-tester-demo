@@ -1,8 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), wait=ms=>new Promise(r=>setTimeout(r,ms)), pick=a=>a[Math.floor(Math.random()*a.length)];
 const find=id=>ROSTER.find(x=>x.id===id), asset=a=>'assets/fighters/'+a.id+'.png'+(/^(men-soccer-erling-haaland|men-cricket-virat-kohli)$/.test(a.id)?'?v=collectible-v64':''), arenaAsset=a=>'assets/arenas/'+a.id+'.webp?v=5';
-const defaultIds=['men-soccer-erling-haaland','women-soccer-khadija-shaw','men-soccer-bukayo-saka'], rivals=['men-cricket-virat-kohli','women-cricket-smriti-mandhana','men-cricket-jos-buttler'];
-// Hosted exhibition is Haaland against whoever is picked on the opponent screen (select.js), everyone rated 8.
+const STARTER='men-soccer-erling-haaland',defaultIds=[STARTER,'women-soccer-khadija-shaw','men-soccer-bukayo-saka'], rivals=['men-cricket-virat-kohli','women-cricket-smriti-mandhana','men-cricket-jos-buttler'];
+// Hosted exhibition: both fighters are picked on the choose screen (select.js), everyone rated 8. defaultIds[0] is the player's.
 const editionRatings=[8,8],depth='mid';let mode=1, rules='elimination', selected=[defaultIds[0]], map=ARENAS[0], activeTab='Attack', state, busy=false, turnToken=0,probEvent=null;
 const formatDamage=n=>mode===1?Number(n.toFixed(1)):Math.round(n);
 function buildMoves(a){return TurnEngine.buildMoves(a,MOVES);}
@@ -60,10 +60,12 @@ if(typeof ResizeObserver==='function'){
  const observer=new ResizeObserver(()=>{measure();groundArena();});panels.forEach(h=>observer.observe(h));observer.observe(stage);
 }
 const rivalNames={'men-cricket-virat-kohli':'Kohli',[KEEPER]:'Donnarumma',[DEFENDER]:'Van Dijk','men-tennis-carlos-alcaraz':'Alcaraz',[RONALDO]:'Ronaldo',[LEBRON]:'LeBron','women-tennis-coco-gauff':'Gauff',[BACK]:'Barkley','men-tennis-rafael-nadal':'Nadal','women-basketball-aja-wilson':'Wilson'},rivalName=()=>rivalNames[rivals[0]];
-function labelRival(){const r=x=>editionRatings[x].toFixed(1);document.title='JAYO! Haaland vs '+rivalName();$('#pairing').textContent='Haaland '+r(0)+' vs '+rivalName()+' '+r(1);}
-function setRival(id){if(!rivalNames[id])throw Error('Unknown opponent '+id);rivals[0]=id;labelRival();}
-// Back to the opponent screen. The battle on screen is only replaced once a new one is started.
-function switchRival(){clearPlacement();window.JAYOSelect.open().then(id=>{if(id){setRival(id);newBattle();}});}
+const playerName=()=>defaultIds[0]===STARTER?'Haaland':rivalNames[defaultIds[0]];
+function labelRival(){const r=x=>editionRatings[x].toFixed(1);document.title='JAYO! '+playerName()+' vs '+rivalName();$('#pairing').textContent=playerName()+' '+r(0)+' vs '+rivalName()+' '+r(1);}
+// pick: {me,foe} from the choose screen, or just an opponent id.
+function setFighters(pick){const {me=defaultIds[0],foe}=typeof pick==='string'?{foe:pick}:pick,known=id=>id===STARTER||!!rivalNames[id];if(!known(me)||!known(foe)||me===foe)throw Error('Unknown fighters '+me+' and '+foe);defaultIds[0]=me;rivals[0]=foe;labelRival();}
+// Back to the choose screen. The battle on screen is only replaced once a new one is started.
+function switchRival(){clearPlacement();window.JAYOSelect.open().then(pick=>{if(pick){setFighters(pick);newBattle();}});}
 const pilotMoves={'Cannon Shot':'Cannon_Shot','Curve Shot':'Curve_Shot','Rocket Header':'Rocket_Header','Six Smash':'Six_Smash','Cover Drive':'Cover_Drive','Sweep Strike':'Sweep_Strike','Thunder Volley':'Cannon_Shot','King’s Six':'Six_Smash','Power Finish':'Cannon_Shot','Power Drive':'Six_Smash'};
 const guardClip=a=>a.sport==='cricket'?'Forward_Block':'Body_Shield';
 const baseMoveClip=(m,a)=>m.type==='Defense'?guardClip(a):window.JAYOAnimationGroups?.moveClip(a,m.name)||(m.ultimate?'Ultimate_Attack':m.name==='Counter Return'?'Rally_Return':pilotMoves[m.name]||(a.sport==='cricket'?'Cover_Drive':'Cannon_Shot'));
@@ -961,7 +963,7 @@ function finish(title){if(state.done)return;const odds=title==='VICTORY!'?window
  const winner=title==='VICTORY!'?'p':title==='DEFEAT'?'e':null;
  if(winner){const loser=winner==='p'?'e':'p';if((loser==='p'?p():e())?.hp>0)playCosmetic(loser,'Defeat',true);if(!celebrate(winner))playCosmetic(winner,'Victory',true);}
  const shownAt=performance.now();$('#result').onpointerdown=()=>{if($('#stage').dataset.win==='show'&&performance.now()-shownAt>500)showXP();};
- $('#result').innerHTML=(winner==='p'&&!reduced()?confetti():'')+'<h2>'+title+'</h2><p>Battle complete · '+state.round+(state.round===1?' round':' rounds')+'</p>'+(window.JAYORewards?.html(reward)||'')+'<div class="result-actions"><button class="primary" id="rematch">Play again ↻</button> <button class="outline" id="swapRival">Change opponent</button></div>';$('#result').classList.remove('hidden');$('#rematch').onclick=newBattle;$('#swapRival').onclick=switchRival;if(reward?.win)log('Victory XP: +'+reward.total+' · margin +'+reward.marginXP+' · comeback +'+reward.comebackXP+' · upset +'+reward.upsetXP);}
+ $('#result').innerHTML=(winner==='p'&&!reduced()?confetti():'')+'<h2>'+title+'</h2><p>Battle complete · '+state.round+(state.round===1?' round':' rounds')+'</p>'+(window.JAYORewards?.html(reward)||'')+'<div class="result-actions"><button class="primary" id="rematch">Play again ↻</button> <button class="outline" id="swapRival">Change fighters</button></div>';$('#result').classList.remove('hidden');$('#rematch').onclick=newBattle;$('#swapRival').onclick=switchRival;if(reward?.win)log('Victory XP: +'+reward.total+' · margin +'+reward.marginXP+' · comeback +'+reward.comebackXP+' · upset +'+reward.upsetXP);}
 function drawMaps(){$('#mapGrid').innerHTML=ARENAS.map(a=>'<button class="map-card '+(a.id===map.id?'selected':'')+'" data-arena="'+a.id+'"><img src="'+arenaAsset(a)+'" alt="'+a.name+'"><span>'+a.name+'</span></button>').join('');$$('[data-arena]').forEach(b=>b.onclick=()=>{setMap(ARENAS.find(a=>a.id===b.dataset.arena));$('#mapsDialog').close();});}
 labelRival();$('#rivalBtn').onclick=switchRival;$('#mapBtn').onclick=()=>{clearPlacement();drawMaps();$('#mapsDialog').showModal()};$$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).close());$$('[data-tab]').forEach(b=>b.onclick=()=>{if(!['Attack','Switch'].includes(b.dataset.tab))return;clearPlacement();activeTab=b.dataset.tab;render()});$('#restart').onclick=newBattle;
 // Opponent-specific previews; the rest of the list is shared.
@@ -1030,7 +1032,7 @@ async function reviewInjuries(regions){
  try{if(!await ensureQARigs())throw Error('Both 3D rigs must finish loading');
  const rows=[];for(const side of ['p','e'])for(const region of regions){
   const r=window.JAYORigs.verifyInjury(side,region);rows.push(r);
-  const group=document.createElement('section');group.className='injury-review-row';const title=document.createElement('h4');title.textContent=(side==='p'?'Haaland':rivalName())+' · '+({leg:'One-leg hop',arm:'Arm hold',head:'Head clutch',body:'Body fatigue'}[region])+(r.ok?' · PASS':' · '+r.error);group.append(title);
+  const group=document.createElement('section');group.className='injury-review-row';const title=document.createElement('h4');title.textContent=(side==='p'?playerName():rivalName())+' · '+({leg:'One-leg hop',arm:'Arm hold',head:'Head clutch',body:'Body fatigue'}[region])+(r.ok?' · PASS':' · '+r.error);group.append(title);
   const strip=document.createElement('div');strip.className='injury-review-strip';for(const item of r.images||[]){const frame=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=item.src;img.alt=title.textContent+' '+item.label;caption.textContent=item.label;frame.append(img,caption);strip.append(frame);}group.append(strip);grid.append(group);
   out.textContent=rows.length+'/'+total+' injury sequences tested · '+rows.filter(x=>x.ok).length+' passed';await wait(80);
  }
@@ -1047,10 +1049,10 @@ $('#qaRun').onclick=async()=>{let btn=$('#qaRun'),out=$('#qaResult');btn.disable
 
 // The battle is not initialized until the player claims the starter box and enters.
 let starterFightStarted=false;
-window.startJayoFight=rival=>{
+window.startJayoFight=pick=>{
  if(starterFightStarted)return;
- if(!window.JAYOCollection?.has(defaultIds[0]))throw Error('Claim Haaland before entering the fight');
- starterFightStarted=true;if(rival)setRival(rival);mode=1;selected=[defaultIds[0]];setMap(map);newBattle(true);
+ if(!window.JAYOCollection?.has(STARTER))throw Error('Claim Haaland before entering the fight');
+ starterFightStarted=true;if(pick)setFighters(pick);mode=1;selected=[defaultIds[0]];setMap(map);newBattle(true);
  const tutorial=$('#defenseIntro'),stage=$('#stage');
  // Use the native modal for focus/input isolation, but anchor its visible card
  // to the playfield and dim only that area.

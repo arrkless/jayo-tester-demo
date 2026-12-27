@@ -7,12 +7,12 @@ const manifest={
  'men-soccer-erling-haaland':'assets/rigs/Erling_Haaland.glb.pack?v=header-1',
  'men-soccer-gianluigi-donnarumma':'assets/rigs/Gianluigi_Donnarumma.glb.pack?v=pack-1',
  'men-soccer-virgil-van-dijk':'assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1',
- 'men-tennis-carlos-alcaraz':'assets/rigs/Carlos_Alcaraz.glb.pack?v=2',
+ 'men-tennis-carlos-alcaraz':'assets/rigs/Carlos_Alcaraz.glb.pack?v=3',
  'men-soccer-cristiano-ronaldo':'assets/rigs/Cristiano_Ronaldo.glb.pack?v=2',
  'men-basketball-lebron-james':'assets/rigs/LeBron_James.glb.pack?v=1',
- 'women-tennis-coco-gauff':'assets/rigs/Coco_Gauff.glb.pack?v=3',
+ 'women-tennis-coco-gauff':'assets/rigs/Coco_Gauff.glb.pack?v=4',
  'men-gridiron-saquon-barkley':'assets/rigs/Saquon_Barkley.glb.pack?v=3',
- 'men-tennis-rafael-nadal':'assets/rigs/Rafael_Nadal.glb.pack?v=2',
+ 'men-tennis-rafael-nadal':'assets/rigs/Rafael_Nadal.glb.pack?v=3',
  'women-basketball-aja-wilson':'assets/rigs/Aja_Wilson.glb.pack?v=1'
 };
 const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',BACK='men-gridiron-saquon-barkley';
@@ -54,11 +54,35 @@ const sub=(a,b)=>a.map((v,i)=>v-b[i]), dot=(a,b)=>a.reduce((x,v,i)=>x+v*b[i],0),
 function view(e,t){let z=norm(sub(e,t)),x=norm(cross([0,1,0],z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]);}
 function persp(f,a,n,far){let t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]);}
 function compile(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
-let pg,loc,locVP,locBone,locColor,locBase,locRough,locHasBase,locHasRough,locEye,locRoughness,locHaalandFace,locMasterKind,locCharacterStyle;
+// What the vertex shader needs to bend each arm: elbow and wrist, at rest and now, how the upper arm, forearm and hand are turned, and how far
+// the forearm is rolled against the upper arm, the hand against the forearm, and the upper arm has to roll to face the bend.
+function armBend(model,bones){
+ const rest=model.armRest??=[7,8,11,12,6,10].map(k=>{const b=model.ibm.slice(k*16,k*16+16);return [0,1,2].map(i=>-(b[i*4]*b[12]+b[i*4+1]*b[13]+b[i*4+2]*b[14]));});
+ const quat=k=>{const b=bones.subarray(k*16,k*16+16),t=[b[0]-b[5]-b[10],b[5]-b[0]-b[10],b[10]-b[0]-b[5],b[0]+b[5]+b[10]],i=t.indexOf(Math.max(...t)),r=[b[6]-b[9],b[8]-b[2],b[1]-b[4]],m=[[0,b[1]+b[4],b[8]+b[2]],[b[1]+b[4],0,b[6]+b[9]],[b[8]+b[2],b[6]+b[9],0]],q=i===3?[...r,1+t[3]]:[0,1,2].map(n=>n===i?1+t[i]:m[i][n]).concat(r[i]),l=Math.hypot(...q);return q.map(x=>x/l);};
+ const roll=(a,b,axis)=>{const v=cross(a,b).map((x,i)=>a[3]*b[i]-b[3]*a[i]-x),w=a[3]*b[3]+a[0]*b[0]+a[1]*b[1]+a[2]*b[2],r=2*Math.atan2(dot(v,axis),w);return r>Math.PI?r-2*Math.PI:r<-Math.PI?r+2*Math.PI:r;};
+ const at=rest.slice(0,4).map((v,n)=>{const k=[7,8,11,12][n]*16;return [0,1,2].map(i=>bones[k+i]*v[0]+bones[k+4+i]*v[1]+bones[k+8+i]*v[2]+bones[k+12+i]);}),turns=[6,7,8,10,11,12].map(quat);
+ const rolls=[0,1].map(k=>{const axis=norm(sub(rest[k*2+1],rest[k*2]));
+  // Which way the forearm leaves the upper arm: 0 is straight ahead, the way an elbow folds. Past a right angle to that, ease off again.
+  const spin=(q,v,s=1)=>{const u=q.slice(0,3).map(x=>x*s),t=cross(u,v).map((x,i)=>x+q[3]*v[i]),c=cross(u,t);return v.map((x,i)=>x+2*c[i]);};
+  const above=norm(sub(rest[k*2],rest[4+k])),ahead=norm([0,0,1].map((x,i)=>x-above[2]*above[i])),to=spin(turns[k*3],spin(turns[k*3+1],axis),-1),bend=Math.acos(Math.max(-1,Math.min(1,dot(to,above)))),way=Math.atan2(dot(to,cross(above,ahead)),dot(to,ahead)),x=Math.max(0,Math.min(1,(bend-.25)/.8));
+  const fold=(Math.abs(way)>Math.PI/2?Math.sign(way)*Math.PI-way:way)*x*x*(3-2*x);
+  return [roll(turns[k*3],turns[k*3+1],axis),roll(turns[k*3+1],turns[k*3+2],axis),fold];});
+ return {rest:rest.flat(),at:at.flat(),turns:turns.flat(),rolls:rolls.flat()};
+}
+function setBones(model,bones){
+ gl.uniformMatrix4fv(locBone,false,bones);const a=armBend(model,bones);
+ gl.uniform3fv(locArms[0],a.rest);gl.uniform3fv(locArms[1],a.at);gl.uniform4fv(locArms[2],a.turns);gl.uniform3fv(locArms[3],a.rolls);
+}
+let pg,loc,locVP,locBone,locColor,locBase,locRough,locHasBase,locHasRough,locEye,locRoughness,locHaalandFace,locMasterKind,locCharacterStyle,locArms;
 function setup(){let v=compile(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;
 layout(location=0)in vec3 pos;layout(location=1)in vec3 normal;layout(location=2)in vec4 joint;layout(location=3)in vec4 weight;layout(location=4)in vec4 pigment;layout(location=5)in vec2 uv;layout(location=6)in vec3 correction;
-uniform mat4 vp;uniform mat4 bones[24];uniform highp int characterStyle;out vec3 n;out vec3 p;out vec4 vColor;out vec2 vUV;out vec3 vRest;out float vUpperArm;out float vArm;
+uniform mat4 vp;uniform mat4 bones[24];uniform highp int characterStyle;
+uniform vec3 armRest[6];uniform vec3 armAt[4];uniform vec4 armTurn[6];uniform vec3 armRoll[2];
+vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+vec4 both(vec4 a,vec4 b){return vec4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w*b.w-dot(a.xyz,b.xyz));}
+vec4 between(vec4 a,vec4 b,float t){return normalize(mix(a,dot(a,b)<0.?-b:b,t));}
+out vec3 n;out vec3 p;out vec4 vColor;out vec2 vUV;out vec3 vRest;out float vUpperArm;out float vArm;
 void main(){mat4 sk=weight.x*bones[int(joint.x)]+weight.y*bones[int(joint.y)]+weight.z*bones[int(joint.z)]+weight.w*bones[int(joint.w)];vec3 shaped=pos;
  // Derive material-region weights from the actual retained skeleton, not the screen.
  vUpperArm=0.;vArm=0.;
@@ -74,7 +98,22 @@ void main(){mat4 sk=weight.x*bones[int(joint.x)]+weight.y*bones[int(joint.y)]+we
   shaped.x+=(pos.x-sign(pos.x)*axis)*.20*calf;
   shaped.z+=(pos.z+.045)*.14*calf;
  }
- vec4 w=sk*vec4(shaped+correction,1.);p=w.xyz;vRest=pos;vColor=pigment;vUV=uv;n=normalize(mat3(sk)*normal);gl_Position=vp*w;}`);let f=compile(gl.FRAGMENT_SHADER,`#version 300 es
+ vec3 q=shaped+correction,at=(sk*vec4(q,1.)).xyz,face=mat3(sk)*normal;
+ // Elbows and wrists. Averaging bone matrices, as everywhere else, squeezes a joint that turns far. Here the surface goes round the joint
+ // instead, and the roll of the hand is spread along the forearm, as in a real arm, not wrung at one end.
+ // The upper arm rolls too, so that the inside of the elbow is on the side it bends to.
+ for(int k=0;k<2;k++){
+  float up=0.,fore=0.,hand=0.;
+  for(int i=0;i<4;i++){int j=int(joint[i])-(k==0?6:10);if(j==0)up+=weight[i];else if(j==1)fore+=weight[i];else if(j==2)hand+=weight[i];}
+  if(up+fore+hand<=0.)continue;
+  vec3 elbow=armRest[k*2],wrist=armRest[k*2+1],axis=wrist-elbow,above=elbow-armRest[4+k];float along=clamp(dot(pos-elbow,axis)/dot(axis,axis),0.,1.),roll=.5*mix(armRoll[k].z-armRoll[k].x,armRoll[k].y,along),lift=.5*armRoll[k].z*smoothstep(.15,.85,1.+dot(pos-elbow,above)/dot(above,above));
+  vec4 f=both(armTurn[k*3+1],vec4(normalize(axis)*sin(roll),cos(roll))),e=between(both(armTurn[k*3],vec4(normalize(above)*sin(lift),cos(lift))),f,(fore+hand)/(up+fore+hand)),h=between(f,armTurn[k*3+2],hand/(up+fore+hand));
+  float near=smoothstep(.35,.65,along),all=up+fore+hand;
+  vec3 bent=mix(armAt[k*2]+turn(e,q-elbow),armAt[k*2+1]+turn(h,q-wrist),near),facing=mix(turn(e,normal),turn(h,normal),near);
+  at=bent*all;face=facing*all;
+  for(int i=0;i<4;i++){int j=int(joint[i])-(k==0?6:10);if(j<0||j>2){at+=weight[i]*(bones[int(joint[i])]*vec4(q,1.)).xyz;face+=weight[i]*(mat3(bones[int(joint[i])])*normal);}}
+ }
+ vec4 w=vec4(at,1.);p=at;vRest=pos;vColor=pigment;vUV=uv;n=normalize(face);gl_Position=vp*w;}`);let f=compile(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 n;in vec3 p;in vec4 vColor;in vec2 vUV;in vec3 vRest;in float vUpperArm;in float vArm;uniform float dim;uniform bool haalandFace;uniform int masterKind;uniform highp int characterStyle;uniform vec4 color;uniform sampler2D baseMap;uniform sampler2D roughMap;uniform bool hasBase;uniform bool hasRough;uniform float roughness;uniform vec3 eye;out vec4 outColor;
 // Rest-space facial pigment: follows the original skinned model, not screen coordinates.
 vec3 linearPigment(vec3 c){c/=255.;return pow((c+.055)/1.055,vec3(2.4));}
@@ -211,7 +250,7 @@ float edge=pow(1.-nv,3.)*max(dot(N,R),0.);
 vec3 irradiance=vec3(.39,.405,.43)+a*vec3(.68,.64,.56)+b*vec3(.18,.25,.31)+nv*.10;
 vec3 c=base*irradiance+vec3(1.,.96,.88)*soft+vec3(.86,.94,1.)*coat+vec3(.095,.15,.20)*edge;
 c=c/(1.+max(c-vec3(.82),vec3(0.))*.7);
-outColor=vec4(pow(max(c,vec3(0.)),vec3(.4545))*(1.-dim),1.);}`);pg=gl.createProgram();gl.attachShader(pg,v);gl.attachShader(pg,f);gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg));locVP=gl.getUniformLocation(pg,'vp');locBone=gl.getUniformLocation(pg,'bones[0]');locColor=gl.getUniformLocation(pg,'color');locBase=gl.getUniformLocation(pg,'baseMap');locRough=gl.getUniformLocation(pg,'roughMap');locHasBase=gl.getUniformLocation(pg,'hasBase');locHasRough=gl.getUniformLocation(pg,'hasRough');locEye=gl.getUniformLocation(pg,'eye');locRoughness=gl.getUniformLocation(pg,'roughness');locHaalandFace=gl.getUniformLocation(pg,'haalandFace');locMasterKind=gl.getUniformLocation(pg,'masterKind');locCharacterStyle=gl.getUniformLocation(pg,'characterStyle');gl.enable(gl.DEPTH_TEST);}
+outColor=vec4(pow(max(c,vec3(0.)),vec3(.4545))*(1.-dim),1.);}`);pg=gl.createProgram();gl.attachShader(pg,v);gl.attachShader(pg,f);gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg));locVP=gl.getUniformLocation(pg,'vp');locBone=gl.getUniformLocation(pg,'bones[0]');locColor=gl.getUniformLocation(pg,'color');locBase=gl.getUniformLocation(pg,'baseMap');locRough=gl.getUniformLocation(pg,'roughMap');locHasBase=gl.getUniformLocation(pg,'hasBase');locHasRough=gl.getUniformLocation(pg,'hasRough');locEye=gl.getUniformLocation(pg,'eye');locRoughness=gl.getUniformLocation(pg,'roughness');locHaalandFace=gl.getUniformLocation(pg,'haalandFace');locMasterKind=gl.getUniformLocation(pg,'masterKind');locCharacterStyle=gl.getUniformLocation(pg,'characterStyle');locArms=['armRest','armAt','armTurn','armRoll'].map(k=>gl.getUniformLocation(pg,k+'[0]'));gl.enable(gl.DEPTH_TEST);}
 const types={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
 async function loadCorrectives(url,count){
  const b=await download(filesOf(url)[1]),dv=new DataView(b);if(b.byteLength<8||dv.getUint32(0,false)!==0x4a434d31)throw Error('bad JCM header');
@@ -228,10 +267,11 @@ async function loadCorrectives(url,count){
 async function getModel(url,athlete){let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
  function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
  const textureCache=new Map();async function tex(index,srgb){if(index===undefined)return null;const key=index+':'+srgb;if(textureCache.has(key))return textureCache.get(key);let im=j.images[j.textures[index].source],bv=j.bufferViews[im.bufferView];let bm=await createImageBitmap(new Blob([buffer.slice(bin+(bv.byteOffset||0),bin+(bv.byteOffset||0)+bv.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.generateMipmap(gl.TEXTURE_2D);const an=gl.getExtension("EXT_texture_filter_anisotropic");if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();textureCache.set(key,t);return t;}
- let primitives=[];for(let mesh of j.meshes)for(let prim of mesh.primitives){let vao=gl.createVertexArray();gl.bindVertexArray(vao);for(let [attr,idx]of [['POSITION',0],['NORMAL',1],['JOINTS_0',2],['WEIGHTS_0',3],['COLOR_0',4],['TEXCOORD_0',5]]){if(prim.attributes[attr]===undefined){gl.disableVertexAttribArray(idx);gl.vertexAttrib4f(idx,idx===4?1:0,idx===4?1:0,idx===4?1:0,1);continue;}let [arr,a,n]=acc(prim.attributes[attr]);let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
+ const buffers=[],keepBuffer=()=>{const b=gl.createBuffer();buffers.push(b);return b;};
+ let primitives=[];for(let mesh of j.meshes)for(let prim of mesh.primitives){let vao=gl.createVertexArray();gl.bindVertexArray(vao);for(let [attr,idx]of [['POSITION',0],['NORMAL',1],['JOINTS_0',2],['WEIGHTS_0',3],['COLOR_0',4],['TEXCOORD_0',5]]){if(prim.attributes[attr]===undefined){gl.disableVertexAttribArray(idx);gl.vertexAttrib4f(idx,idx===4?1:0,idx===4?1:0,idx===4?1:0,1);continue;}let [arr,a,n]=acc(prim.attributes[attr]);let b=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
  const vertexCount=j.accessors[prim.attributes.POSITION].count;
- let correctionBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
- let [indices,a]=acc(prim.indices),ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
+ let correctionBuffer=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
+ let [indices,a]=acc(prim.indices),ib=keepBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
  const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  try{if(primitives.length===1)corrections=await loadCorrectives(url,primitives[0].vertexCount);}catch(err){console.warn('JAYO corrective load fallback:',err);}
  for(const name of ['Sidestep_Dodge','Duck_Dodge','Jump_Dodge'])clips[name]={procedural:name,duration:1,channels:[]};
@@ -274,7 +314,8 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
  // pre-skin corrective deltas to nearby reflected rest vertices.
  const mirrored=window.JAYOSportMotion?.preferredSide(athlete)==='left'&&athlete?.sport==='soccer';
  const mirrorMap=mirrored&&primitives.length===1?reflectVertexMap(acc(j.meshes[0].primitives[0].attributes.POSITION)[0]):null;
- return{j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat,racket,keeper,lefty:racket&&athlete.playingHand==='left',painted:keeper||url.includes('Ronaldo'),evadeDir:(side==='p'?-1:1)*(racket&&athlete.playingHand==='left'?-1:1)};}
+ const free=()=>{for(const p of primitives)gl.deleteVertexArray(p.vao);buffers.forEach(b=>gl.deleteBuffer(b));textureCache.forEach(t=>gl.deleteTexture(t));};
+ return{free,j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat,racket,keeper,lefty:racket&&athlete.playingHand==='left',painted:keeper||url.includes('Ronaldo'),evadeDir:(side==='p'?-1:1)*(racket&&athlete.playingHand==='left'?-1:1)};}
 function reflectVertexMap(pos){
  // Destination -> nearest reflected source; bound distance so unmatched
  // asymmetric details do not inherit unrelated corrections.
@@ -664,7 +705,7 @@ function chestCradle(model,values,idle,amount,kind='arm'){
  const arm=sourceClip===model.clips.Arm_Grab,limp=sourceClip===model.clips.Limp;
  if(arm||limp){const f=Math.max(0,Math.min(1,t/(sourceClip.duration||1))),envelope=Math.min(1,f/.22,(1-f)/.22),idle=poseRaw(model,model.clips.Idle,0);chestCradle(model,raw,idle,envelope*envelope*(3-2*envelope),arm?'arm':'leg');}
  const values=animeAttackPose(model,sourceClip,raw,t);
- if(sourceClip.hurdle){const i=model.j.nodes.findIndex(n=>n.name==='pelvis'),rest=model.j.nodes[i].translation[0],p=values[i].translation;values[i].translation=[rest+(p[0]-rest)*Math.min(1,Math.abs(model.evadeDir)),p[1],p[2]];}
+ if(sourceClip.hurdle){const i=model.j.nodes.findIndex(n=>n.name==='pelvis'),rest=model.j.nodes[i].translation[0],p=values[i].translation,high=model.j.nodes[i].translation[1],up=p[1]-high;values[i].translation=[rest+(p[0]-rest)*Math.min(1,Math.abs(model.evadeDir)),high+(up>0?up*(model.hurdleRise??1):up),p[2]];}
  const name=sourceClip.procedural||Object.keys(model.clips).find(n=>model.clips[n]===sourceClip);
  return !canonical&&mirrorClip(model,name)?window.JAYOSportMotion.mirrorPose(model.j.nodes,values):values;
 }
@@ -906,7 +947,20 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
  }pendingCosmetic=null;captureCue=false;cueMix=0;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const hit=/^(Head_Clutch|Arm_Grab|Limp|Body_Recoil|Deflect_|Failed_Rally_|Glancing_Deflect|Knockdown)/.test(name);
  const fresh=name==='Capture_Control'||name==='Capture_Ready'||active.clips[name].sportSpec?.phase==='control'||active.clips[name].sportSpec?.phase==='ready';
- blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if((name==="Rally_Return"||active.clips[name].sportSpec?.phase==="return")&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;return true;}
+ blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if((name==="Rally_Return"||active.clips[name].sportSpec?.phase==="return")&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;if(active.clips[name].hurdle)active.hurdleRise=hurdleRoom();return true;}
+ // How much of the hurdle's height fits under the health bars: 1 is all of it, 0 keeps his hips at standing height with his legs still off the floor.
+ function hurdleRoom(){
+  const stage=document.getElementById('stage'),top=stage.getBoundingClientRect().top,bars=[...stage.querySelectorAll('.hud')].map(h=>h.getBoundingClientRect()).filter(b=>b.width);
+  const left=stage.getBoundingClientRect().left,home=Math.max(0,parseFloat(host.style.getPropertyValue('--evade-y'))||0);// he drifts back to his mark in the air
+  // A bar he can't get under even at his lowest, as on a laptop, doesn't hold him down.
+  let room=1;
+  for(const at of [.48,.70]){
+   active.hurdleRise=0;const low=anchor('head',at);active.hurdleRise=.2;const some=anchor('head',at);if(!low||!some)return 0; // already off the top
+   const lift=(low.y-some.y)*5,crown=lift*.6,floor=Math.max(0,...bars.filter(b=>b.left-left<low.x+crown&&b.right-left>low.x-crown&&b.bottom-top<low.y-home+crown).map(b=>b.bottom-top))+4;
+   if(lift>1)room=Math.min(room,(low.y-home-crown-floor)/lift);
+  }
+  return Math.max(0,room);
+ }
  // Laptops draw every action frame at up to 60 a second and breathing at 30; phones keep the lighter pace.
  const laptop=!!window.JAYOKeys?.on;
  let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<65)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
@@ -930,6 +984,8 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
   vp=q;eye=e3;
  }
  for(let k=0;k<4;k++){vp[k*4]*=ow/w;vp[k*4+1]=vp[k*4+1]*oh/h+vp[k*4+3]*(pad.b-pad.t)/h;}
+ // The camera and his place both move while he is in the air, so keep measuring.
+ if(c.hurdle&&testTime===null){lastVP=vp;const was=active.hurdleRise??1,room=hurdleRoom();active.hurdleRise=was+(room-was)*(room<was?.6:.15);}
  shownAz=az;let next=pose(active,c,t),blendFactor=1,fatigueMix=0,fatigueTime=0,fatigueName='Limp';
  // Only the idle pose is affected. Attacks, defense, dodges, KO and clip QA stay unchanged.
  if(injurySample){const f=fatiguePose(active,next,injurySample.region,20,injurySample.phase,false);next=blendPose(next,f.values,smoothBlend(injurySample.blend));fatigueMix=f.mix*smoothBlend(injurySample.blend);fatigueTime=f.time;fatigueName=f.name;}
@@ -959,7 +1015,7 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
   // delaying the actionable green window. Delta refers only to renderer time.
   cueMix=allowCue?cueMix+(wantCue-cueMix)*Math.min(1,delta*1.7):0;
   if(cueMix>.005){const readyName=active.keeper?'Capture_Ready':window.JAYOSportMotion?.rally(active.hasBat?'cricket':'soccer','ready')||'Capture_Ready';const ready=pose(active,active.clips[readyName]||active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70*cueMix);}
- }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);gl.uniformMatrix4fv(locBone,false,lastBones);for(let p of active.primitives){
+ }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);setBones(active,lastBones);for(let p of active.primitives){
  const hasCorrection=!!active.corrections?.clips?.[c.base||(c.procedural?'Idle':clip)];
  if(hasCorrection||fatigueMix>0||p.dirty||previousDelta){
   sampleCorrectives(active,clip,t,p.delta);if(['Arm_Grab','Limp'].includes(c.base||clip))for(let i=0;i<p.delta.length;i++)p.delta[i]*=.25;
@@ -1026,6 +1082,8 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
  // item: {id, x, y, unit, az, time, dim}. x,y is where the fighter stands in CSS pixels; unit is pixels per model unit.
  const lineupModels=new Map();
  function lineupLoad(id){if(!lineupModels.has(id))lineupModels.set(id,getModel(manifest[id],ROSTER.find(a=>a.id===id)).catch(e=>{lineupModels.delete(id);throw e;}));return lineupModels.get(id);}
+ // Someone far down the row gives their memory back. The browser still has their files if they come around again.
+ function lineupDrop(id,keepFiles){const m=lineupModels.get(id);if(!m)return;lineupModels.delete(id);if(!keepFiles)filesOf(manifest[id]).forEach(u=>downloads.delete(u));m.then(x=>x.free(),()=>{});}
  function lineupView(item,w,h){
   const d=15,el=.085,eye=[d*Math.sin(item.az)*Math.cos(el),d*Math.sin(el),d*Math.cos(item.az)*Math.cos(el)],s=item.unit*d,n=5,far=30;
   const p=new Float32Array([2*s/w,0,0,0,0,2*s/h,0,0,1-2*item.x/w,2*item.y/h-1,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]);
@@ -1038,7 +1096,7 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
    const model=item.model,{eye,vp}=lineupView(item,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);before?.(gl,item,lineupView({...item,az:0},w,h).vp);if(!model)continue;
    gl.useProgram(pg);gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,model.painted?0:model.hasBat?2:1);gl.uniform1f(gl.getUniformLocation(pg,'dim'),item.dim||0);
    const c=item.center||[0,0,0],shift=I();shift[12]=-c[0];shift[13]=-c[1];shift[14]=-c[2];const m=mul(vp,shift);
-   gl.uniformMatrix4fv(locVP,false,m);gl.uniform3fv(locEye,[eye[0]+c[0],eye[1]+c[1],eye[2]+c[2]]);gl.uniformMatrix4fv(locBone,false,skeleton(model,item.pose(model)));
+   gl.uniformMatrix4fv(locVP,false,m);gl.uniform3fv(locEye,[eye[0]+c[0],eye[1]+c[1],eye[2]+c[2]]);setBones(model,skeleton(model,item.pose(model)));
    for(const p of model.primitives){
     if(item.clip&&model.corrections){sampleCorrectives(model,item.clip,item.clipTime||0,p.delta);
      if(item.mix?.w>0){const d=p.fatigueDelta?.length===p.delta.length?p.fatigueDelta:p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(model,item.mix.clip,item.mix.time,d);for(let i=0;i<d.length;i++)p.delta[i]+=(d[i]-p.delta[i])*item.mix.w;}
@@ -1046,7 +1104,7 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
     gl.bindVertexArray(p.vao);gl.uniform4fv(locColor,p.color);gl.uniform1i(locBase,0);gl.uniform1i(locRough,1);gl.uniform1i(locHasBase,!!p.base);gl.uniform1i(locHasRough,!!p.rough);gl.uniform1f(locRoughness,p.roughness);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.base);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,p.rough);gl.drawElements(gl.TRIANGLES,p.count,p.type,0);}
   }
  }
- const lineup={gl,canvas,load:lineupLoad,draw:lineupDraw,pose,blendPose,skeleton,choreoPose,free(){canvas.remove();gl.getExtension('WEBGL_lose_context')?.loseContext();}};
+ const lineup={gl,canvas,load:lineupLoad,drop:lineupDrop,draw:lineupDraw,pose,blendPose,skeleton,choreoPose,free(){canvas.remove();gl.getExtension('WEBGL_lose_context')?.loseContext();}};
  if(side==='lineup')return lineup;
  requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,clearMotion,cue,contact};
 }

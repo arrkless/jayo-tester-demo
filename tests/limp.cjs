@@ -12,7 +12,7 @@ const ctx=vm.createContext({window:win,document,performance:{now:()=>0},requestA
 vm.runInContext(read('data.js'),ctx);vm.runInContext(src,ctx);
 const mul=(a,b)=>Array.from({length:16},(_,i)=>[0,1,2,3].reduce((s,l)=>s+a[l*4+i%4]*b[(i>>2)*4+l],0));
 const trs=({translation:t,rotation:[x,y,z,w],scale:[a,b,c]})=>[(1-2*y*y-2*z*z)*a,(2*x*y+2*w*z)*a,(2*x*z-2*w*y)*a,0,(2*x*y-2*w*z)*b,(1-2*x*x-2*z*z)*b,(2*y*z+2*w*x)*b,0,(2*x*z+2*w*y)*c,(2*y*z-2*w*x)*c,(1-2*x*x-2*y*y)*c,0,...t,1];
-const cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]),PLAYABLE=['men-soccer-erling-haaland',...cards];
+const cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]),PLAYABLE=cards;
 (async()=>{
  assert(cards.length>=3,'fighters found');
  for(const id of PLAYABLE){

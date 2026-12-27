@@ -21,8 +21,8 @@ function game({still=false,ready=true}={}){
 {const g=game({ready:false});g.api.finish('VICTORY!');assert.equal(g.stage.dataset.win,undefined);assert(g.result.innerHTML.includes('<XP>'),'a fighter that has not loaded never hides the result');}
 {const g=game();g.api.finish('DRAW');assert.deepEqual(g.calls,[]);assert.equal(g.stage.dataset.win,undefined);}
 assert(/function newBattle\(preview=false\)\{endCelebration\(\);/.test(app));
-const c=require('node:vm').createContext({window:{}});require('node:vm').runInContext(read('sport-motion.js'),c);const M=c.window.JAYOSportMotion,ids=['men-soccer-erling-haaland','men-cricket-virat-kohli','men-soccer-gianluigi-donnarumma','men-soccer-virgil-van-dijk','men-tennis-carlos-alcaraz'];
-assert.equal(new Set(ids.map(id=>M.win({id}).name)).size,5,'each fighter has their own');
+const c=require('node:vm').createContext({window:{}});require('node:vm').runInContext(read('sport-motion.js'),c);const M=c.window.JAYOSportMotion,ids=['men-soccer-erling-haaland','men-cricket-virat-kohli','men-soccer-gianluigi-donnarumma','men-soccer-virgil-van-dijk','men-tennis-carlos-alcaraz','men-tennis-rafael-nadal','men-soccer-cristiano-ronaldo','women-tennis-coco-gauff','men-basketball-lebron-james','men-gridiron-saquon-barkley'];
+assert.equal(new Set(ids.map(id=>M.win({id}).name)).size,ids.length,'each fighter has their own');
 for(const id of ids){const w=M.win({id});assert(w.loop===1&&w.duration===3);assert(!M.isIntro(w.name));}
 assert(/const PUSH=\[\{zoom:1\.12,y:\.30\},\{zoom:\.64,y:1\.22\}\],PUSH_MS=1700/.test(rigs)&&/pushAt=phase==='victory'\?performance\.now\(\):0/.test(rigs),'the camera pushes in from the full body, and stops for anything else');
 assert(rigs.includes('protective&&!c.win&&'),'a hurt winner still celebrates');assert(rigs.includes('if(c.loop)t=c.loop+(t-c.loop)%(dur-c.loop)'));

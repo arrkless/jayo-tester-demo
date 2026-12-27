@@ -5,10 +5,12 @@ const TurnEngine=(()=>{
  // Project the previous passive aptitude stats into a third, tunable attribute.
  // This is a provisional stat prior, not a passive probability roll.
  const volleyPrior=a=>clamp(.2*a.agility+.8*a.block,0,100);
- const sportPrototypes=Object.freeze({tennis:Object.freeze({agility:82,block:80,volley:80.4,attack:80}),soccer:Object.freeze({agility:82,block:72,volley:74,attack:80}),cricket:Object.freeze({agility:76,block:85,volley:83.2,attack:80})});
+ const sportPrototypes=Object.freeze({tennis:Object.freeze({agility:82,block:80,volley:80.4,attack:80}),basketball:Object.freeze({agility:80,block:80,volley:80,attack:80}),nfl:Object.freeze({agility:80,block:80,volley:80,attack:80}),soccer:Object.freeze({agility:82,block:72,volley:74,attack:80}),cricket:Object.freeze({agility:76,block:85,volley:83.2,attack:80})});
  const positionOffsets=Object.freeze({
   Baseliner:{agility:0,block:0,attack:3},
   Forward:{agility:6,block:-7,attack:3},Midfielder:{agility:1,block:3,attack:1},Defender:{agility:-10,block:14,attack:-3},Goalkeeper:{agility:-8,block:23,attack:-2},
+  Guard:{agility:8,block:-8,attack:3},Wing:{agility:0,block:0,attack:3},Big:{agility:-10,block:8,attack:3},
+  'Offensive Line':{agility:-9,block:16,attack:3},'Wide Receiver':{agility:8,block:-15,attack:3},'Tight End':{agility:3,block:2,attack:3},Quarterback:{agility:-1,block:-10,attack:3},'Running Back':{agility:4,block:2,attack:3},'Defensive Line':{agility:-6,block:12,attack:3},Linebacker:{agility:1,block:7,attack:3},'Defensive Back':{agility:7,block:-4,attack:3},Kicker:{agility:-2,block:-14,attack:3},
   Batter:{agility:-1,block:7,attack:3},Bowler:{agility:-1,block:-1,attack:1},'All-rounder':{agility:1,block:-2,attack:2},Wicketkeeper:{agility:2,block:9,attack:-2}
  });
  function athleteArchetype(a){
@@ -67,14 +69,14 @@ const TurnEngine=(()=>{
  };
  const signatureFor=a=>signatures[a?.id]||null;
  const activeSignature=(f,opp)=>f?.athlete?.id==='men-soccer-erling-haaland'?opp?.hp<=30:f?.athlete?.id==='men-cricket-virat-kohli'?f.hp<opp?.hp:false;
- // V45: individual, provisional accuracy prior; independent of match-day rating.
  // Which rows of the move list a sport uses. A sport not named here plays cricket's.
- const moveSport={soccer:'Football',tennis:'Tennis'};
+ const moveSport={soccer:'Football',tennis:'Tennis',basketball:'Basketball',nfl:'Gridiron'};
  // Athletes balanced by the stats pipeline (python -m jayo.athletes) carry strike, how hard they hit against the other sports,
  // and accuracy, points added to every attack. signatureShot names and shapes their ultimate.
  const strikeOf=a=>a?.strike??1;
  // Tennis: a ball hit back comes off the strings faster than off a boot or a bat, and three-a-side has a tighter green window.
  const tennisTuning={returnFlight:.842,teamGreenScale:.68},isTennis=a=>a?.sport==='tennis';
+ // V45: individual, provisional accuracy prior; independent of match-day rating.
  const athleteAccuracy=a=>a?.id==='men-soccer-erling-haaland'?1:a?.accuracy||0;
  const momentum=f=>f?.momentum||0;
  const startingMomentum=teamSize=>teamSize===1?75:0;
@@ -104,7 +106,10 @@ const TurnEngine=(()=>{
   Batter:{power:[.94,1,.89],accuracy:[1,0,-8]},
   Bowler:{power:[.90,1,.94],accuracy:[-6,0,-5]},
   'All-rounder':{power:[.97,1,.88],accuracy:[1,0,-9]},
-  Wicketkeeper:{power:[1.02,1,.87],accuracy:[4,0,-11]}
+  Wicketkeeper:{power:[1.02,1,.87],accuracy:[4,0,-11]},
+  'Offensive Line':{power:[1.12,1,.60],accuracy:[6,0,-20]},'Defensive Line':{power:[1.12,1,.60],accuracy:[6,0,-20]},Linebacker:{power:[1.10,1,.68],accuracy:[5,0,-16]},
+  'Running Back':{power:[1.08,1,.74],accuracy:[5,0,-15]},'Wide Receiver':{power:[1,1,.92],accuracy:[2,0,-7]},'Tight End':{power:[1.06,1,.80],accuracy:[4,0,-12]},'Defensive Back':{power:[1.02,1,.86],accuracy:[3,0,-9]},
+  Quarterback:{power:[.94,1,.98],accuracy:[-1,0,-4]},Kicker:{power:[.90,1,1],accuracy:[-5,0,-4]}
  };
  const shotRange={
   'Cannon Shot':{power:[1.04,1,.90],accuracy:[5,0,-7]},
@@ -124,7 +129,10 @@ const TurnEngine=(()=>{
   'Quick Flick':{power:[1.08,1,.65],accuracy:[4,0,-18]},
   'Forehand Drive':{power:[1.01,1,.88],accuracy:[2,0,-9]},
   'Topspin Lob':{power:[1.01,1,.88],accuracy:[2,0,-9]},
-  'Overhead Smash':{power:[1.01,1,.88],accuracy:[2,0,-9]}
+  'Overhead Smash':{power:[1.01,1,.88],accuracy:[2,0,-9]},
+  'Power Dunk':{power:[1.12,1,.70],accuracy:[6,0,-18]},
+  'Step-Back Three':{power:[.94,1,1],accuracy:[-2,0,-4]},
+  'Bullet Pass':{power:[1.04,1,.86],accuracy:[4,0,-8]}
  };
  const athleteRange={
   'men-soccer-erling-haaland':{farPower:1.025,farAccuracy:3},
@@ -326,15 +334,15 @@ const TurnEngine=(()=>{
  // leaves him on the ground, so the hit does more damage. High balls hang, so he gets away from them faster instead, except bomb punts.
  const slideTuning={role:'Defender',reach:.10,greenScale:1.15,missRisk:.4,highSpeed:1.2};
  const canSlide=(athlete,move)=>athlete?.role===slideTuning.role&&!!move&&move.tag!=='aerial'&&!move.bomb;
- // Haaland heads a volley when the ball reaches him at head height. Nothing is rolled: it is where the ball arrives
- // against where he stands. `height` is ball centre above his chest, in arena units (.10 is his shoulders, .56
+ // Haaland and Ronaldo head a volley when the ball reaches him at head height. Nothing is rolled: it is where the ball arrives
+ // against where they stand. `height` is ball centre above his chest, in arena units (.10 is his shoulders, .56
  // his forehead); `side` is how far to either side his head can still meet it. `rise` is the shape of the shot: lobs and punts
  // drop in from above, skimming shots stay down. The return is driven flat at the opponent's feet: it arrives sooner
  // (`flight`) for the same damage. A burst is headed only when a single ball is left.
- const headerTuning={athlete:'men-soccer-erling-haaland',height:.10,side:.34,rise:{aerial:.10,bomb:.12,ground:-.20},flight:.70};
+ const headerTuning={athlete:'men-soccer-erling-haaland',athletes:['men-soccer-erling-haaland','men-soccer-cristiano-ronaldo'],height:.10,side:.34,rise:{aerial:.10,bomb:.12,ground:-.20},flight:.70};
  function headerArrival(shot){
   const t=headerTuning,m=shot.move,balls=sixVolley(m)?shot.contact?.hitBalls??6:m.balls||1;
-  if(shot.receiver.athlete.id!==t.athlete||balls>1)return false;
+  if(!t.athletes.includes(shot.receiver.athlete.id)||balls>1)return false;
   const rise=m.bomb?t.rise.bomb:t.rise[m.tag]||0;
   return (shot.y-shot.aimY)*.75+rise>=t.height&&Math.abs(shot.aimX-shot.x)<=t.side;
  }

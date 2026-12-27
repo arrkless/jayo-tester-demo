@@ -7,6 +7,7 @@ window.JAYOBall=(()=>{
  const profiles=Object.freeze({
   'STRAIGHT':{axis:[.14,.18,1],turns:3.1},
   'CURVE':{axis:[.15,1,.10],turns:2.2},
+  'TOPSPIN':{axis:[.10,.12,1],turns:6},
   'HIGH ARC':{axis:[.22,.08,-1],turns:1.25},
   BOMB:{axis:[.12,.05,-1],turns:4.5},
   METEOR:{axis:[.12,.05,-1],turns:6.5},

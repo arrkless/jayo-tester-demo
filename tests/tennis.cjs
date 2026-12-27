@@ -27,4 +27,11 @@ assert.equal(slice.name,'Slice, Nice');const free=p=>p.contactMs-p.lockMs;for(co
 // Haaland can get out of its way.
 let out=0,n=2000;for(let i=0;i<n;i++){const s=T.trackingExchangeShot(T.trackingExchangeStart(me,him,slice),me,him,random),p=s.profile,a=random()*Math.PI*2;let k=1;for(let t=0;t<p.contactMs;t+=25){if(t>=p.lockMs)k=-1;const on=t>=p.windupMs+300?k:0;T.trackingStep(s,{x:Math.cos(a)*on,y:Math.sin(a)*on},Math.min(p.contactMs,t+25));}if(s.contact.zone==='miss')out++;}
 assert(out/n>.5,'cutting back at the lock gets clear '+out/n);
+// Coco Gauff: the same three shots, plus a backhand that arrives sooner than any other shot of hers.
+{const id='women-tennis-coco-gauff',coco=make(id),g=zlib.gunzipSync(fs.readFileSync(path.join(dist,'assets/rigs/Coco_Gauff.glb.pack'))),has=new Set(JSON.parse(g.subarray(20,20+g.readUInt32LE(12))).animations.map(a=>a.name.replace('JAYO_','')));
+ const own=coco.moves.filter(m=>m.type==='Attack'||m.ultimate),tableC=Object.fromEntries(own.map(m=>[m.name,groups.moveClip(R.find(x=>x.id===id),m.name)])),blast=own.find(m=>m.ultimate),land=m=>{const p=profile2(m);return p.contactMs-p.windupMs;},profile2=m=>T.trackingExchangeShot(T.trackingExchangeStart(coco,him,m),coco,him,random).profile;
+ assert.equal(blast.name,'Backhand Blast');assert.equal(new Set(own.map(m=>tableC[m.name])).size,4);
+ for(const m of own){assert(has.has(tableC[m.name]),tableC[m.name]+' is not in her model');assert(app.includes("'"+m.name+"':{intro:"),m.name+' has no timing');if(m!==blast)assert(land(blast)<land(m)-100,'the Blast arrives before '+m.name);}
+ for(const n of ['Forehand_Return','Backhand_Return','High_Volley','Defensive_Slice','Reflex_Volley','Swing_Miss','Racket_Spin','Arena_Entrance','Victory'])assert(has.has(n),n);
+ assert(read('guide.js').includes('Her Backhand Blast gets to you fastest.'));}
 console.log('Tennis: four swings, returns on the ball side, slice locks '+Math.round(free(sp))+' ms before the hit, cut back clears '+Math.round(out/n*100)+'%');

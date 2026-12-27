@@ -16,6 +16,8 @@ const JAYOTrajectory=(()=>{
   if(path==='HIGH ARC')y-=wave*Math.min(100,stageHeight*.18);
   if(path==='CURVE')y-=wave*42;
   if(path==='LOW SKIM')y+=wave*30;
+  // Heavy topspin: climbs early, hangs, then dives at the opponent's feet.
+  if(path==='TOPSPIN')y-=Math.sin(Math.PI*Math.pow(t,.72))*(1-t*t*t)*Math.min(120,stageHeight*.23);
   // 'DRIVEN', a headed volley, keeps the straight line: from the forehead flat down to the feet.
   return {x,y};
  }

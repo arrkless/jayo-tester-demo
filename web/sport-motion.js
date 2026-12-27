@@ -25,7 +25,9 @@ const JAYOSportMotion=(()=>{
  const sportIntros={
   soccer:{name:'Soccer_Intro',label:'Waves to the crowd',duration:1.6},
   cricket:{name:'Cricket_Intro',label:'Points the bat down the pitch',duration:1.6},
-  tennis:{name:'Tennis_Intro',label:'Swings the racket loose, then points it',duration:1.6}
+  tennis:{name:'Tennis_Intro',label:'Swings the racket loose, then points it',duration:1.6},
+  basketball:{name:'Basketball_Intro',label:'Pounds the chest, then points up',duration:1.6},
+  nfl:{name:'Gridiron_Intro',label:'Signals first down',duration:1.6}
  };
  // authored: the clip that ships inside the player's own model. Everything else is posed in rigs.js (introPose).
  const playerIntros={
@@ -33,12 +35,18 @@ const JAYOSportMotion=(()=>{
   'men-cricket-virat-kohli':{name:'Kohli_Bat_Raise',label:'Raises his bat overhead',duration:1.8},
   'men-soccer-gianluigi-donnarumma':{name:'Donnarumma_Glove_Clap',label:'Claps his gloves',duration:1.85,authored:'Arena_Entrance'},
   'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Arms_Folded',label:'Folds his arms and nods',duration:1.8},
-  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Ear',label:'Cups his ear, then pumps his fist',duration:1.85,authored:'Arena_Entrance'}
+  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Ear',label:'Cups his ear, then pumps his fist',duration:1.85,authored:'Arena_Entrance'},
+  'men-soccer-cristiano-ronaldo':{name:'Ronaldo_Siu',label:'Jumps, spins and lands wide',duration:1.85,authored:'Siu'},
+  'men-basketball-lebron-james':{name:'James_Powder_Toss',label:'Tosses powder above his head',duration:1.85,authored:'Powder_Toss'},
+  'women-tennis-coco-gauff':{name:'Coco_Dig',label:'Digs with her racket, then pumps her fist',duration:1.9,authored:'Arena_Entrance'},
+  'men-gridiron-saquon-barkley':{name:'Barkley_Chest_Pound',label:'Pounds his chest, then a stiff arm',duration:1.85,authored:'Arena_Entrance'},
+  'men-tennis-rafael-nadal':{name:'Nadal_Ritual',label:'Tucks his hair, touches his nose, hops, then pumps his fist',duration:1.85,authored:'Arena_Entrance'}
  };
  // Played just before a signature attack winds up. It ends before the engine's clock starts, so it never changes the dodge timing.
  const signatureIntros={
   'men-cricket-virat-kohli':{name:'Kohli_Bat_Twirl',label:'Twirls the bat, then points it',duration:.75},
-  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Racket_Twirl',label:'Twirls the racket, then points it',duration:.75,authored:'Racket_Spin'}
+  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Racket_Twirl',label:'Twirls the racket, then points it',duration:.75,authored:'Racket_Spin'},
+  'women-tennis-coco-gauff':{name:'Coco_Bounce',label:'One hard bounce, both hands on the racket',duration:.75,authored:'Racket_Spin'}
  };
  // The winner's celebration, up close after the last hit. It keeps going from `loop` seconds until the next battle.
  const wins={
@@ -46,7 +54,12 @@ const JAYOSportMotion=(()=>{
   'men-cricket-virat-kohli':{name:'Kohli_Win',label:'Bat high, punching the air',duration:3,loop:1},
   'men-soccer-gianluigi-donnarumma':{name:'Donnarumma_Win',label:'Both gloves up to the crowd',duration:3,loop:1},
   'men-soccer-virgil-van-dijk':{name:'Van_Dijk_Win',label:'Arms wide open, chin up',duration:3,loop:1},
-  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Win',label:'Racket up, a hand to his ear',duration:3,loop:1}
+  'men-tennis-carlos-alcaraz':{name:'Alcaraz_Win',label:'Racket up, a hand to his ear',duration:3,loop:1},
+  'men-soccer-cristiano-ronaldo':{name:'Ronaldo_Win',label:'Cups a hand to his ear',duration:3,loop:1},
+  'men-basketball-lebron-james':{name:'James_Win',label:'Crowns himself',duration:3,loop:1},
+  'women-tennis-coco-gauff':{name:'Coco_Win',label:'Racket high, fist pumping by her face',duration:3,loop:1,authored:'Victory'},
+  'men-gridiron-saquon-barkley':{name:'Barkley_Win',label:'Finger to the sky, fist on his chest',duration:3,loop:1},
+  'men-tennis-rafael-nadal':{name:'Nadal_Win',label:'Leans back and roars, both fists by his head',duration:3,loop:1}
  };
  const win=a=>wins[a?.id]||null;
  const playerIntro=a=>playerIntros[a?.id]||null,sportIntro=a=>sportIntros[a?.sport]||null,signatureIntro=a=>signatureIntros[a?.id]||null;
@@ -66,7 +79,7 @@ const JAYOSportMotion=(()=>{
  // Handedness is descriptive metadata, not an ability modifier.
  function preferredSide(athlete,action='stroke'){
   if(!athlete)return null;
-  const value=athlete.sport==='soccer'?athlete.dominantFoot:athlete.sport==='cricket'?(action==='bowl'?athlete.bowlingArm:athlete.battingHand):athlete.sport==='tennis'?athlete.playingHand:null;
+  const value=athlete.sport==='soccer'?athlete.dominantFoot:athlete.sport==='cricket'?(action==='bowl'?athlete.bowlingArm:athlete.battingHand):athlete.sport==='tennis'?athlete.playingHand:athlete.sport==='basketball'?athlete.shootingHand:athlete.sport==='nfl'?athlete.strongHand:null;
   return value==='left'||value==='right'?value:null;
  }
  function footMotion(name){return /^(Cannon_Shot|Curve_Shot|Power_Kick|Rally_Return|Ultimate_Attack|Soccer_(Power_Windup|Curve_Windup|Ultimate_Windup|Rally_(Ready|Control|Return)))$/.test(name);}
@@ -83,6 +96,8 @@ const JAYOSportMotion=(()=>{
  function label(a){
   const cap=s=>s==='left'?'Left':s==='right'?'Right':s==='both'?'Both':'Unknown';
   if(a.sport==='tennis')return 'Hand: '+cap(a.playingHand)+(a.backhand?' · '+a.backhand[0].toUpperCase()+a.backhand.slice(1)+' backhand':'');
+  if(a.sport==='basketball')return 'Shoots: '+cap(a.shootingHand);
+  if(a.sport==='nfl')return 'Hand: '+cap(a.strongHand);
   return a.sport==='soccer'?'Foot: '+cap(a.dominantFoot):'Bat: '+cap(a.battingHand)+' · Bowl: '+cap(a.bowlingArm);
  }
  return {intro,win,sportIntro,playerIntro,signatureIntro,introClips,isIntro,library,rally,attack,preferredSide,footMotion,mirrorSoccer,mirrorPose,label};

@@ -12,7 +12,7 @@ assert.equal(leanSide({x:0,aimX:0},aim,fromRight),1);assert.equal(leanSide({x:0,
  const c=require('vm').createContext({});require('vm').runInContext(['data.js','turn.js'].map(f=>fs.readFileSync(path.join(dist,f),'utf8')).join('')+';this.T=TurnEngine;this.R=ROSTER;this.M=MOVES',c);const T=c.T;
  let seed=11;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const make=(id,rating)=>{const a=T.profileAthlete({...c.R.find(x=>x.id===id),rating,battleSize:1,depth:'mid',battleRules:'rotation'});return {athlete:a,hp:100,energy:6,momentum:75,moves:T.buildMoves(a,c.M)};};
- const h=make('men-soccer-erling-haaland',8),foes=['men-cricket-virat-kohli','men-soccer-gianluigi-donnarumma','men-soccer-virgil-van-dijk','men-tennis-carlos-alcaraz'].map(id=>make(id,8));
+ const h=make('men-soccer-erling-haaland',8),foes=['men-cricket-virat-kohli','men-soccer-gianluigi-donnarumma','men-soccer-virgil-van-dijk','men-tennis-carlos-alcaraz','men-tennis-rafael-nadal','women-tennis-coco-gauff','men-gridiron-saquon-barkley','men-soccer-cristiano-ronaldo','men-basketball-lebron-james'].map(id=>make(id,8));
  for(const [foe,me,from] of foes.flatMap(k=>[[k,h,fromRight],[h,k,fromLeft]])){
   let n=0,right=0,against=0;
   while(n<1500){

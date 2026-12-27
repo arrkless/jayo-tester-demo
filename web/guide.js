@@ -10,7 +10,12 @@ const JAYOGuide=(()=>{
   'men-cricket-virat-kohli':['Virat Kohli','His shots aim ahead of you. Run, then cut back as the red ring stands up.'],
   'men-soccer-gianluigi-donnarumma':['Donnarumma','His bomb punt hangs. Wait a beat after the kick, then run.'],
   'men-soccer-virgil-van-dijk':['Van Dijk','He slides at low, straight shots. Mix in high ones.'],
-  'men-tennis-carlos-alcaraz':['Alcaraz','His slice follows you the longest. Run, then cut back as the red ring stands up.']
+  'men-tennis-carlos-alcaraz':['Alcaraz','His slice follows you the longest. Run, then cut back as the red ring stands up.'],
+  'men-soccer-cristiano-ronaldo':['Ronaldo','He heads high balls down at your feet. Keep your shots low.'],
+  'men-basketball-lebron-james':['LeBron James','His dunk is fast, his step-back three hangs. Read the jump, then run.'],
+  'women-tennis-coco-gauff':['Coco Gauff','Her Backhand Blast gets to you fastest. Run, then cut back as the red ring stands up.'],
+  'men-gridiron-saquon-barkley':['Saquon Barkley','Spin Typhoon hides the ball. Wait for the spin to stop, then run.'],
+  'men-tennis-rafael-nadal':['Nadal','Lasso Whip is his quickest shot. Run, then cut back the moment the red ring stands up.']
  };
  const store={
   get(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},

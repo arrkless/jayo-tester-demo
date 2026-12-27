@@ -8,10 +8,15 @@ window.JAYOSelect=(()=>{
  // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
  // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
  const STAND={
+  'women-tennis-coco-gauff':{az:-.34,feet:[.033,0,.096],reach:[.8,1.35,3.18]},
   'men-tennis-carlos-alcaraz':{az:-.34,feet:[.037,0,.098],reach:[.9,.8,3.18]},
+  'men-basketball-lebron-james':{az:-.12,feet:[.016,0,.071],reach:[1.05,1.1,4.2]},
   'men-soccer-virgil-van-dijk':{az:-.30,feet:[.034,0,.093],reach:[.8,.7,3.13]},
   [VIRAT]:{az:.12,feet:[.229,0,.001],reach:[1.8,1.13,4.06]},
-  'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078],reach:[1.68,1.75,3.2]}
+  'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078],reach:[1.68,1.75,3.2]},
+  'men-soccer-cristiano-ronaldo':{az:.24,feet:[-.029,0,.086],reach:[1.1,1,3.72]},
+  'men-gridiron-saquon-barkley':{az:-.30,feet:[.034,0,.093],reach:[.78,1.22,3.16]},
+  'men-tennis-rafael-nadal':{az:.34,feet:[-.037,0,.098],reach:[.9,.9,3.4]}
  };
  let picked=VIRAT,arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 

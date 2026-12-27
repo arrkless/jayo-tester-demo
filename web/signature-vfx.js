@@ -1,7 +1,7 @@
 /* JAYO original signature VFX. Presentation only; no combat RNG or scores. */
 (() => {
   const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
-  const colors={thunder:{glow:'#7658ff',mid:'#53dfff',core:'#e8ffff'},king:{glow:'#ff743d',mid:'#ffcf52',core:'#fff5cf'},punt:{glow:'#ff4a1c',mid:'#ff9a2e',core:'#fff2c4'},slice:{glow:'#2fae3c',mid:'#c9ff2e',core:'#fbffe2'}};
+  const colors={thunder:{glow:'#7658ff',mid:'#53dfff',core:'#e8ffff'},king:{glow:'#ff743d',mid:'#ffcf52',core:'#fff5cf'},punt:{glow:'#ff4a1c',mid:'#ff9a2e',core:'#fff2c4'},blast:{glow:'#ff4d1a',mid:'#ff9a3d',core:'#fff6e4'},slice:{glow:'#2fae3c',mid:'#c9ff2e',core:'#fbffe2'},lasso:{glow:'#e0501c',mid:'#ff9a3c',core:'#fff1d6'},hurdle:{glow:'#0a8f4c',mid:'#5dffa0',core:'#f1fff7'}};
   let current=null;
   const noise=n=>{const v=Math.sin(n*12.9898+78.233)*43758.5453;return v-Math.floor(v);};
   function begin(stage,kind,side){
@@ -9,7 +9,7 @@
     const canvas=document.createElement('canvas');canvas.className='signature-energy-canvas';canvas.setAttribute('aria-hidden','true');
     const ctx=canvas.getContext('2d');if(!ctx)return null;
     const fx=stage.querySelector('#fx');if(!fx)return null;fx.appendChild(canvas);
-    const c=colors[kind],blade=kind==='slice',gold=kind!=='thunder'&&!blade,punt=kind==='punt';stage.dataset.signature=kind;
+    const c=colors[kind],blade=kind==='slice',lasso=kind==='lasso',gold=kind!=='thunder'&&kind!=='blast'&&!blade,punt=kind==='punt';stage.dataset.signature=kind;
     let phase='intro',start=performance.now(),duration=1000,point=null,body=null,positions=[],tails=[],strength=1,guarded=false,width=0,height=0,last=0,live=true;
     const tau=Math.PI*2;
     function stroke(points,color,line,alpha=1){if(points.length<2)return;ctx.globalAlpha=clamp(alpha);ctx.strokeStyle=color;ctx.lineWidth=line;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);}ctx.stroke();ctx.globalAlpha=1;}
@@ -65,6 +65,12 @@
           const R=(p.r||12)*1.9;glow(p,R*1.25,.5);
           for(let k=0;k<2;k++){const a=-now*.012+k*Math.PI;cut({x:p.x+Math.cos(a)*R,y:p.y+Math.sin(a)*R*.8},{x:p.x+Math.cos(a+2.1)*R,y:p.y+Math.sin(a+2.1)*R*.8},-.36,R*.20,.95);}
           continue;
+        }
+        // Lasso Whip: loops of rope spin forward along the ball's path, tightest at the ball.
+        if(lasso){
+          const r=p.r||12,rope=[];for(let j=0;j<trail.length;j++){const age=(j+1)/trail.length,a=now*.022-(trail.length-j)*1.15;rope.push({x:trail[j].x+Math.cos(a)*r*(2.5-1.1*age),y:trail[j].y+Math.sin(a)*r*(2.5-1.1*age)});}
+          for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,r*1.2*age,.30*age);stroke([rope[j-1],rope[j]],c.mid,4.5*age,.75*age);stroke([rope[j-1],rope[j]],c.core,1.6*age,.95*age);}
+          glow(p,r*2.4,.6);ring(p,r*1.75,.42,now*.012,.95,.8);ring(p,r*1.75,.42,now*.012+tau/4,.7,.8);continue;
         }
         // King's Six: every ball still coming is its own small fireball. A dodged one goes out and leaves a green streak, like its piece of the feet ring.
         if(gold){

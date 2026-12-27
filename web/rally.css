@@ -208,3 +208,14 @@
 .stage .rally-callout[data-header="true"]{top:11%;left:54%}.rally-callout[data-header="true"] .rally-callout-text{font-size:42px}
 /* Phones: between the health panels and the ball, clear of both. */
 @media(max-width:760px){.stage .rally-callout[data-header="true"]{top:calc(var(--mobile-hud-clearance,100px) + 13px);left:50%}.rally-callout[data-header="true"] .rally-callout-text{font-size:27px}}
+
+/* Spin Typhoon: a whirlwind round the runner that hides the ball until he lets it go. */
+.typhoon{position:absolute;z-index:6;width:0;height:var(--tall,200px);pointer-events:none;transition:opacity .2s}
+.typhoon.out{opacity:0!important}
+.typhoon i{position:absolute;left:0;top:calc(var(--n)*20%);width:calc(var(--tall)*(.30 + .085*(4 - var(--n))));aspect-ratio:3.1;margin-left:calc(var(--tall)*(-.15 - .0425*(4 - var(--n))));border-radius:50%;border:calc(var(--tall)*.020) solid;border-color:#eafff4 #5dffa0a0 #5dffa000 #0a8f4c90;filter:drop-shadow(0 0 5px #5dffa0);opacity:.86;transform:rotate(-7deg);background:radial-gradient(closest-side,#5dffa000 55%,#c9ffe238)}
+.typhoon i::after{content:"";position:absolute;inset:-6%;border-radius:50%;background:conic-gradient(from var(--turn,0deg),#fff0 0 58%,#d8ffeacc 78%,#fff 86%,#fff0 88%);-webkit-mask:radial-gradient(closest-side,#0000 78%,#000 82%);mask:radial-gradient(closest-side,#0000 78%,#000 82%);animation:typhoon .22s linear infinite;animation-delay:calc(var(--n)*-.05s)}
+.typhoon i:nth-child(1){--n:0}.typhoon i:nth-child(2){--n:1}.typhoon i:nth-child(3){--n:2}.typhoon i:nth-child(4){--n:3}.typhoon i:nth-child(5){--n:4}
+@property --turn{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes typhoon{to{--turn:360deg}}
+.typhoon::before{content:"";position:absolute;left:calc(var(--tall)*-.32);top:0;width:calc(var(--tall)*.64);height:100%;clip-path:polygon(0 4%,100% 4%,76% 100%,24% 100%);background:repeating-linear-gradient(172deg,#eafff4d0 0 5%,#5dffa090 9%,#0a8f4c80 14%,#eafff4d0 19%);background-size:100% 200%;filter:blur(3px);opacity:.72;animation:typhoon-rise .3s linear infinite}
+@keyframes typhoon-rise{to{background-position:0 -38%}}

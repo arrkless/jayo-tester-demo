@@ -28,10 +28,12 @@ const JAYOAnimationGroups=(()=>{
   // Tennis has no positions.
   tennis:{label:'Tennis',clips:['Capture_Ready','Capture_Control','Forehand_Drive','Topspin_Lob','Overhead_Smash','Forehand_Return','Backhand_Return','High_Volley','Reflex_Volley','Defensive_Slice','Swing_Miss'],
    moves:{'Forehand Drive':'Forehand_Drive','Topspin Lob':'Topspin_Lob','Overhead Smash':'Overhead_Smash'},positions:{}},
-  basketball:{label:'Basketball',clips:[],positions:{
-   guard:position('Guard (PG/SG)',['Guard','PG','SG']),wing:position('Wing',['Wing','SF']),big:position('Big man',['Big Man','Big man','Big','PF','C'])}},
+  basketball:{label:'Basketball',clips:['Capture_Ready','Capture_Control','Power_Dunk','Step_Back_Three','Bullet_Pass','Swat_Aside','Swat_Aside_L'],positions:{
+   guard:position('Guard (PG/SG)',['Guard','PG','SG']),wing:position('Wing',['Wing','SF'],[],{'Power Dunk':'Power_Dunk','Step-Back Three':'Step_Back_Three','Bullet Pass':'Bullet_Pass'}),big:position('Big man',['Big Man','Big man','Big','PF','C'])}},
   football:{label:'NFL',clips:[],positions:{
-   quarterback:position('Quarterback',['Quarterback','QB']),runningBack:position('Running back',['Running Back','Running back','RB']),receiver:position('Wide receiver',['Wide Receiver','Wide receiver','WR']),
+   quarterback:position('Quarterback',['Quarterback','QB']),runningBack:position('Running back',['Running Back','Running back','RB'],
+    ['Spin_Typhoon','Halfback_Pass','Shoulder_Truck','Goal_Line_Smash','Goal_Line_Smash_L','Stiff_Arm','Stiff_Arm_L'],
+    {'Spin Typhoon':'Spin_Typhoon','Halfback Pass':'Halfback_Pass','Shoulder Truck':'Shoulder_Truck'}),receiver:position('Wide receiver',['Wide Receiver','Wide receiver','WR']),
    // Bigger than the other receivers and better at blocking.
    tightEnd:position('Tight end',['Tight End','Tight end','TE'],[],{},'receiver'),
    offensiveLine:position('Offensive line',['Offensive Line','Offensive line','OL']),
@@ -44,10 +46,15 @@ const JAYOAnimationGroups=(()=>{
  // own: the clip for each slot (intro, win and lead come from sport-motion.js). clips: anything else only they have.
  const athletes={
   'men-soccer-erling-haaland':{top:true,own:{volley:'Header_Volley'}},
+  'men-soccer-cristiano-ronaldo':{top:true,own:{signature:'Sky_Bicycle',volley:'Header_Volley'},clips:['Arena_Entrance','Victory','Siu'],moves:{'Sky Bicycle':'Sky_Bicycle'}},
   'men-soccer-gianluigi-donnarumma':{own:{},clips:['Arena_Entrance','Victory','Golden_Glove','Wingspan'],moves:{'Golden Glove':'Golden_Glove','Meteor Punt':'Power_Punt'}},
   'men-soccer-virgil-van-dijk':{own:{signature:'Super_Slide'},clips:['Arena_Entrance','Victory','Tower_Header'],moves:{'Super Slide':'Super_Slide','Tower Header':'Tower_Header'}},
   'men-cricket-virat-kohli':{top:true,own:{}},
-  'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Slice, Nice':'Nice_Slice'}}
+  'men-basketball-lebron-james':{top:true,own:{signature:'Royal_Tomahawk',volley:'Chasedown_Block'},clips:['Powder_Toss','Victory'],moves:{'Royal Tomahawk':'Royal_Tomahawk'}},
+  'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Slice, Nice':'Nice_Slice'}},
+  'women-tennis-coco-gauff':{own:{signature:'Backhand_Blast'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Backhand Blast':'Backhand_Blast'}},
+  'men-gridiron-saquon-barkley':{own:{signature:'Reverse_Hurdle'},clips:['Arena_Entrance','Victory','Hurdle_Dodge','Hurdle_Dodge_R'],moves:{'Reverse Hurdle':'Reverse_Hurdle'}},
+  'men-tennis-rafael-nadal':{top:true,own:{signature:'Lasso_Whip'},clips:['Arena_Entrance','Victory'],moves:{'Lasso Whip':'Lasso_Whip'}}
  };
  const motion=()=>typeof window!=='undefined'&&window.JAYOSportMotion||(typeof module==='object'&&typeof require==='function'?require('./sport-motion.js'):null);
  const sportOf=a=>sports[aliases[a?.sport]||a?.sport]||null;

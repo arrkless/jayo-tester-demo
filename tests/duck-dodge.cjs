@@ -13,7 +13,7 @@ const ctx=vm.createContext({window:win,document,performance:{now:()=>0},requestA
 vm.runInContext(read('data.js'),ctx);vm.runInContext(src,ctx);
 const mul=(a,b)=>Array.from({length:16},(_,i)=>[0,1,2,3].reduce((s,l)=>s+a[l*4+i%4]*b[(i>>2)*4+l],0));
 const trs=({translation:t,rotation:[x,y,z,w],scale:[a,b,c]})=>[(1-2*y*y-2*z*z)*a,(2*x*y+2*w*z)*a,(2*x*z-2*w*y)*a,0,(2*x*y-2*w*z)*b,(1-2*x*x-2*z*z)*b,(2*y*z+2*w*x)*b,0,(2*x*z+2*w*y)*c,(2*y*z-2*w*x)*c,(1-2*x*x-2*y*y)*c,0,...t,1];
-const names=['foot.L','foot.R','pelvis','head','hand.R'],FIGHTERS=['men-soccer-erling-haaland','men-cricket-virat-kohli','men-soccer-virgil-van-dijk','men-soccer-gianluigi-donnarumma','men-tennis-carlos-alcaraz'];
+const names=['foot.L','foot.R','pelvis','head','hand.R'],FIGHTERS=['men-soccer-erling-haaland','men-cricket-virat-kohli','men-soccer-virgil-van-dijk','men-soccer-gianluigi-donnarumma','men-tennis-carlos-alcaraz','men-tennis-rafael-nadal','men-soccer-cristiano-ronaldo','women-tennis-coco-gauff','men-basketball-lebron-james'];
 (async()=>{let n=0;
  for(const id of FIGHTERS)for(const side of ['p','e']){
   await win.JAYORigs.set(side,id);const rig=win.__rig[side],m=rig.model();assert(m,'loaded '+id);

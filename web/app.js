@@ -7,7 +7,7 @@ const editionRatings=[8,8],depth='mid';let mode=1, rules='elimination', selected
 const formatDamage=n=>mode===1?Number(n.toFixed(1)):Math.round(n);
 function buildMoves(a){return TurnEngine.buildMoves(a,MOVES);}
 // The ultimate keeps its engine numbers; only the name changes for these two.
-const KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',ultimateNames={[KEEPER]:'Meteor Punt',[DEFENDER]:'Super Slide'},keeperNames=a=>m=>m.ultimate&&ultimateNames[a.id]?{...m,name:ultimateNames[a.id]}:m;
+const KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',LEBRON='men-basketball-lebron-james',BACK='men-gridiron-saquon-barkley',ultimateNames={[KEEPER]:'Meteor Punt',[DEFENDER]:'Super Slide'},keeperNames=a=>m=>m.ultimate&&ultimateNames[a.id]?{...m,name:ultimateNames[a.id]}:m;
 const fighter=(id,rating,teamSize)=>{const a=TurnEngine.profileAthlete({...find(id),rating,battleSize:teamSize,depth,battleRules:teamSize===3?rules:'rotation'});return {athlete:a,hp:100,energy:6,momentum:TurnEngine.startingMomentum(teamSize),withdrawn:false,guard:null,injury:null,moves:buildMoves(a).map(keeperNames(a))};};
 const p=()=>state.p[state.pi], e=()=>state.e[state.ei];
 // Calibrated floor points in each 1672 × 941 arena artwork, not the decorative platform fascia.
@@ -59,7 +59,7 @@ if(typeof ResizeObserver==='function'){
  const measure=()=>{const bottom=Math.max(...panels.map(h=>h.offsetTop+h.offsetHeight));if(bottom>0)stage.style.setProperty('--mobile-hud-clearance',Math.ceil(bottom+6)+'px');};
  const observer=new ResizeObserver(()=>{measure();groundArena();});panels.forEach(h=>observer.observe(h));observer.observe(stage);
 }
-const rivalNames={'men-cricket-virat-kohli':'Kohli',[KEEPER]:'Donnarumma',[DEFENDER]:'Van Dijk','men-tennis-carlos-alcaraz':'Alcaraz'},rivalName=()=>rivalNames[rivals[0]];
+const rivalNames={'men-cricket-virat-kohli':'Kohli',[KEEPER]:'Donnarumma',[DEFENDER]:'Van Dijk','men-tennis-carlos-alcaraz':'Alcaraz',[RONALDO]:'Ronaldo',[LEBRON]:'LeBron','women-tennis-coco-gauff':'Gauff',[BACK]:'Barkley','men-tennis-rafael-nadal':'Nadal'},rivalName=()=>rivalNames[rivals[0]];
 function labelRival(){const r=x=>editionRatings[x].toFixed(1);document.title='JAYO! Haaland vs '+rivalName();$('#pairing').textContent='Haaland '+r(0)+' vs '+rivalName()+' '+r(1);}
 function setRival(id){if(!rivalNames[id])throw Error('Unknown opponent '+id);rivals[0]=id;labelRival();}
 // Back to the opponent screen. The battle on screen is only replaced once a new one is started.
@@ -70,6 +70,7 @@ const baseMoveClip=(m,a)=>m.type==='Defense'?guardClip(a):window.JAYOAnimationGr
 const keeperClips={'Power Punt':'Power_Punt','Drop Kick':'Drop_Kick','Quick Throw':'Quick_Throw','Golden Glove':'Golden_Glove','Meteor Punt':'Power_Punt'};
 const defenderClips={'Tackle Strike':'Slide_Tackle','Clearance Blast':'Clearance_Blast','Shoulder Charge':'Shoulder_Charge','Super Slide':'Super_Slide','Tower Header':'Tower_Header'};
 const isTennis=a=>a.sport==='tennis';
+const isGridiron=a=>a.sport==='nfl';
 const moveClip=(m,a)=>{const own=(a.id===KEEPER?keeperClips:a.id===DEFENDER?defenderClips:{})[m.name];if(own)return own;const base=baseMoveClip(m,a);return m.type==='Defense'?base:window.JAYOSportMotion?.attack(a.sport,m,base)||base;};
 const regionalChoreo=(prefix,region)=>prefix+'_'+({head:'Head',arm:'Arm',leg:'Leg',body:'Body'}[region]||'Body');
 const rallyClip=(athlete,phase)=>window.JAYOSportMotion?.rally(athlete?.sport,phase)||({ready:'Capture_Ready',control:'Capture_Control',return:'Rally_Return'})[phase];
@@ -106,6 +107,10 @@ const combatProfiles={
  'Quick Throw':{intro:490,windup:405,release:645,flight:480,color:'#f4fbff',power:.8,anchor:'glove'},
  'Golden Glove':{intro:950,windup:780,release:1110,flight:520,color:'#ffd36b',power:2.0,anchor:'glove'},
  'Meteor Punt':{intro:950,windup:780,release:1110,flight:900,color:'#ff9a2e',power:2.4,anchor:'foot'},
+ 'Power Dunk':{intro:640,windup:440,release:655,flight:470,color:'#ffb35c',power:1.2,anchor:'glove'},
+ 'Step-Back Three':{intro:490,windup:510,release:745,flight:880,color:'#7db8ff',power:.85,anchor:'glove'},
+ 'Bullet Pass':{intro:490,windup:430,release:650,flight:440,color:'#ff6b7f',power:.8,anchor:'mitts'},
+ 'Royal Tomahawk':{intro:950,windup:780,release:1110,flight:520,color:'#ffd36b',power:2.0,anchor:'glove'},
  'Tackle Strike':{intro:520,windup:430,release:650,flight:470,color:'#ff8a5c',power:1.0,anchor:'foot'},
  'Shoulder Charge':{intro:520,windup:430,release:650,flight:480,color:'#ff5a4a',power:1.1,anchor:'arm'},
  'Clearance Blast':{intro:640,windup:440,release:655,flight:700,color:'#ffd07a',power:1.2,anchor:'foot'},
@@ -114,7 +119,14 @@ const combatProfiles={
  'Forehand Drive':{intro:490,windup:405,release:645,flight:480,color:'#d6ff3d',power:.9,anchor:'racket'},
  'Topspin Lob':{intro:520,windup:455,release:710,flight:920,color:'#8dffb0',power:.9,anchor:'racket'},
  'Overhead Smash':{intro:640,windup:440,release:655,flight:460,color:'#fff27a',power:1.2,anchor:'racket'},
+ 'Lasso Whip':{intro:950,windup:780,release:1110,flight:760,color:'#ff9a3c',power:2.0,anchor:'racket'},
  'Slice, Nice':{intro:950,windup:780,release:1110,flight:900,color:'#c9ff2e',power:2.0,anchor:'racket'},
+ 'Sky Bicycle':{intro:950,windup:780,release:1110,flight:520,color:'#ffc93c',power:2.0,anchor:'foot'},
+ 'Backhand Blast':{intro:950,windup:780,release:1110,flight:440,color:'#ff9a3d',power:2.1,anchor:'racket'},
+ 'Spin Typhoon':{intro:640,windup:440,release:655,flight:500,color:'#9dffd0',power:1.25,anchor:'glove'},
+ 'Halfback Pass':{intro:520,windup:455,release:710,flight:900,color:'#d9ffe9',power:.9,anchor:'glove'},
+ 'Shoulder Truck':{intro:520,windup:430,release:650,flight:480,color:'#5dffa0',power:1.0,anchor:'glove'},
+ 'Reverse Hurdle':{intro:950,windup:780,release:1110,flight:520,color:'#5dffa0',power:2.0,anchor:'glove'},
  'Cannon Shot':{intro:640,windup:440,release:655,flight:460,color:'#93f8ff',power:1.2,anchor:'foot'},
  'Curve Shot':{intro:490,windup:510,release:745,flight:860,color:'#73b9ff',power:.8,anchor:'foot'},
  'Rocket Header':{intro:520,windup:455,release:710,flight:920,color:'#d0aaff',power:1.0,anchor:'head'},
@@ -245,7 +257,7 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
   react(other,region,0,false,false,arrival);
  }
 }
-function trajectory(m){return m.header?'DRIVEN':m.bomb?(m.ultimate?'METEOR':'BOMB'):m.tag==='aerial'?'HIGH ARC':m.tag==='ground'?'LOW SKIM':m.tag==='precision'||m.tag==='deceptive'?'CURVE':'STRAIGHT';}
+function trajectory(m){return m.header?'DRIVEN':m.ultimate&&m.path?m.path:m.bomb?(m.ultimate?'METEOR':'BOMB'):m.tag==='aerial'?'HIGH ARC':m.tag==='ground'?'LOW SKIM':m.tag==='precision'||m.tag==='deceptive'?'CURVE':'STRAIGHT';}
 function pos(side,region){const tracked=window.JAYORigs.anchor?.(side,region);if(tracked)return tracked;let f=$(side==='p'?'#pFighter':'#eFighter'),s=$('#stage').getBoundingClientRect(),r=f.getBoundingClientRect();return {x:r.left-s.left+r.width*.5,y:r.top-s.top+r.height*(region==='head'?.22:region==='leg'?.78:.48)};}
 function fxElement(cls,x,y,txt){let d=document.createElement('div');d.className=cls;d.style.left=x+'px';d.style.top=y+'px';if(txt)d.textContent=txt;$('#fx').append(d);return d;}
 function pulse(el,cls,ms=700){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),ms);}
@@ -451,16 +463,29 @@ function blockFor(side,shot,contact){
 }
 // Tennis: every volley is a real stroke, on the side the ball comes to. High balls are taken on the jump.
 function strokeFor(side,shot,contact){
- const right=(shot.aimX-shot.x)*(side==='e'?1:-1)<0,high=shot.move.tag==='aerial'&&!shot.profile.depth;
+ // `right` is his forehand side: a left-hander's is the other one.
+ const right=(shot.aimX-shot.x)*(side==='e'?1:-1)*(shot.receiver?.athlete.playingHand==='left'?-1:1)<0,high=shot.move.tag==='aerial'&&!shot.profile.depth;
  if(contact.returned)return high?{clip:'High_Volley',label:'HIGH VOLLEY',anchor:'racket',from:.20,at:CONTACT}:right?{clip:'Forehand_Return',label:'FOREHAND RETURN',anchor:'racket',from:.30,at:CONTACT}:{clip:'Backhand_Return',label:'BACKHAND RETURN',anchor:'racket',from:.30,at:CONTACT};
  if(contact.deflected)return right||high?{clip:'Reflex_Volley',label:'REFLEX VOLLEY',anchor:'racket',from:.10}:{clip:'Defensive_Slice',label:'DEFENSIVE SLICE',anchor:'racket',from:.30,at:CONTACT};
  return contact.attempted&&contact.zone==='miss'?{clip:'Swing_Miss',label:'SWING AND A MISS',anchor:null,from:.08,at:.40,down:.02}:null;
 }
-const isDefender=a=>a.id===DEFENDER;
+// A running back spikes the ball back over the goal line, or shoves it away with a stiff arm, on the side it comes to.
+function runFor(side,shot,contact){
+ const right=(shot.aimX-shot.x)*(side==='e'?1:-1)<0,L=right?'':'_L',anchor=right?'glove':'gloveL';
+ if(contact.returned)return {clip:'Goal_Line_Smash'+L,label:'GOAL-LINE SMASH',anchor,from:.16,at:CONTACT};
+ return contact.deflected?{clip:'Stiff_Arm'+L,label:'STIFF ARM',anchor,from:.12}:null;
+}
 // These fighters answer the ball with clips of their own, not only when they catch or block it.
-const ownVolley=a=>isDefender(a)||isTennis(a);
+const ownVolley=a=>isDefender(a)||isTennis(a)||isGridiron(a);
+// Basketball: high balls are swatted straight back at the top of a jump, and near misses are knocked aside. Low ones are caught and passed back.
+function swatFor(side,shot,contact){
+ const dx=(shot.aimX-shot.x)*(side==='e'?1:-1),low=shot.move.header||shot.aimY-shot.y>.20,right=dx<0;
+ if(contact.returned)return low||shot.receiver.athlete.id!==LEBRON?null:{clip:'Chasedown_Block',label:'CHASEDOWN BLOCK',anchor:'glove',from:.20,at:CONTACT};
+ return contact.deflected?{clip:right?'Swat_Aside':'Swat_Aside_L',label:'SWATTED',anchor:right?'glove':'gloveL',from:.16}:null;
+}
+const isDefender=a=>a.id===DEFENDER,isHooper=a=>a.sport==='basketball';
 function playSave(side,shot,contact,leadMs){
- const plan=(isTennis(shot.receiver.athlete)?strokeFor:isDefender(shot.receiver.athlete)?blockFor:saveFor)(side,shot,contact),lead=Math.max(.05,leadMs/1000);
+ const plan=(isTennis(shot.receiver.athlete)?strokeFor:isGridiron(shot.receiver.athlete)?runFor:isDefender(shot.receiver.athlete)?blockFor:isHooper(shot.receiver.athlete)?swatFor:saveFor)(side,shot,contact),lead=Math.max(.05,leadMs/1000);
  if(!plan)return null;
  const hit=plan.at||SAVE_CONTACT,down=plan.down||0,at=lead<.1?hit-.06:plan.from;
  if(!window.JAYORigs.play(side,plan.clip))return null;
@@ -479,12 +504,12 @@ function stayDown(side,plan){
 }
 // He fights up close: the slide tackle and shoulder charge carry him toward Haaland and he jogs back.
 function bodyCharge(side,move,athlete,windupMs){
- if(!isDefender(athlete)||!['Tackle Strike','Shoulder Charge'].includes(move.name))return;
+ if(!isDefender(athlete)&&!isGridiron(athlete)||!['Tackle Strike','Shoulder Charge','Shoulder Truck'].includes(move.name))return;
  const el=$(side==='p'?'#pFighter':'#eFighter'),a=pos(side,'body'),b=pos(side==='p'?'e':'p','body');
  el.classList.remove('keeper-settle');el.style.setProperty('--charge-x',(b.x-a.x)*.24+'px');el.style.setProperty('--charge-y',(b.y-a.y)*.24+'px');el.style.setProperty('--charge-ms',windupMs+'ms');
  el.classList.add('body-charge');setTimeout(()=>el.classList.remove('body-charge'),windupMs+620);
 }
-// Haaland heads it: he arches back with the ball on his forehead, and the next shot of the rally is the snap through it.
+// Haaland or Ronaldo heads it: he arches back with the ball on his forehead, and the next shot of the rally is the snap through it.
 const HEADER={clip:'Header_Volley',label:'HEADER VOLLEY',anchor:'head',hold:.50};
 function loadHeader(side,color){
  if(!playCosmetic(side,HEADER.clip,false,[[0,.20],[.09,HEADER.hold],[3.1,HEADER.hold+.02]]))return null;
@@ -521,7 +546,10 @@ function carryBall(side,move,athlete,windupMs){
   const s=window.JAYORigs.status(side),t=s.time;
   if(!ball.isConnected||s.clip!==clip||now-start>=windupMs){window.JAYOBall?.detach(ball);ball.remove();return;}
   let pt=window.JAYORigs.anchor(side,'mitts');
-  if(t>hands){
+  if(isHooper(athlete)){
+   // Two hands gather it, then the shooting hand takes it up. A pass stays in both.
+   const one=window.JAYORigs.anchor(side,'glove'),k=clamp((t-.30)/.14,0,1);if(pt&&one&&move.name!=='Bullet Pass')pt={x:pt.x+(one.x-pt.x)*k,y:pt.y+(one.y-pt.y)*k};
+  }else if(t>hands){
    const k=(t-hands)/(CONTACT-hands);from=from||pt;
    const to=move.name==='Quick Throw'?window.JAYORigs.anchor(side,'glove'):launchOrigin(side,move,athlete,true);
    if(from&&to){const f=move.name==='Quick Throw'?Math.min(1,k*4):k;pt={x:from.x+(to.x-from.x)*f,y:from.y+(to.y-from.y)*f-(move.ultimate&&!move.bomb?Math.sin(k*Math.PI)*46:0)};}
@@ -532,6 +560,26 @@ function carryBall(side,move,athlete,windupMs){
  })(start);
 }
 // The bomb punt always hits the ground hard, whether or not Haaland got clear.
+// A runner carries the ball in his right hand until it leaves. In Spin Typhoon it is buried in his chest and a whirlwind
+// covers him, so the first you see of it is the throw. The whirlwind stops at the release, never after it.
+function runBall(side,move,athlete,windupMs){
+ if(reduced())return;
+ const ball=fxElement('projectile keeper-carry',0,0),start=performance.now(),clip=moveClip(move,athlete),spin=clip==='Spin_Typhoon',wind=spin?fxElement('typhoon',0,0):null;
+ ball.style.color=combatProfile(move,athlete).color;ball.style.visibility='hidden';if(wind)wind.innerHTML='<i></i><i></i><i></i><i></i><i></i>';
+ (function follow(now){
+  const s=window.JAYORigs.status(side),t=s.time;
+  if(!ball.isConnected||s.clip!==clip||now-start>=windupMs){window.JAYOBall?.detach(ball);ball.remove();if(wind){wind.classList.add('out');setTimeout(()=>wind.remove(),220);}return;}
+  const pt=window.JAYORigs.anchor(side,'glove'),show=!spin||t<.14;
+  ball.style.visibility=pt&&show?'visible':'hidden';
+  if(pt&&show){ball.style.left=pt.x+'px';ball.style.top=pt.y+'px';window.JAYOBall?.draw(ball,'STRAIGHT',t*.3,side);}
+  if(wind){
+   const head=window.JAYORigs.anchor(side,'head'),leg=window.JAYORigs.anchor(side,'leg');
+   if(head&&leg){const mid=window.JAYORigs.anchor(side,'body')||head,tall=Math.max(40,leg.y-head.y)*1.42,feet=['foot','footL'].map(k=>window.JAYORigs.anchor(side,k)?.x??mid.x);wind.style.left=mid.x*.5+(feet[0]+feet[1])*.25+'px';wind.style.top=head.y-tall*.12+'px';wind.style.setProperty('--tall',tall+'px');}
+   wind.style.opacity=String(clamp((t-.10)/.12,0,1));
+  }
+  requestAnimationFrame(follow);
+ })(start);
+}
 function bombLanding(x,y,r,mega=false){
  const blast=effect('bomb-blast'+(mega?' mega':''),{x,y},reduced()?500:mega?1300:900);blast.style.setProperty('--blast',2*r+'px');
  if(!reduced())pulse($('#stage'),'shake',mega?700:350);
@@ -574,7 +622,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  const hostRect=$(receiver==='p'?'#pFighter':'#eFighter').getBoundingClientRect(),stageRect=$('#stage').getBoundingClientRect();
  const shadowRect=$(receiver==='p'?'#pFighter .floor-shadow':'#eFighter .floor-shadow')?.getBoundingClientRect();
  const floorY=above?above.floorY:shadowRect?shadowRect.top-stageRect.top+shadowRect.height*.5:hostRect.bottom-stageRect.top-hostRect.height*.06;
- const keeper=TurnEngine.isKeeper(shot.receiver.athlete)||ownVolley(shot.receiver.athlete),saves=c=>c.caught||c.deflected||ownVolley(shot.receiver.athlete)&&(c.returned||c.attempted);let save=null;$(receiver==='p'?'#pFighter':'#eFighter').classList.remove('keeper-settle');
+ const keeper=TurnEngine.isKeeper(shot.receiver.athlete)||ownVolley(shot.receiver.athlete)||isHooper(shot.receiver.athlete),saves=c=>c.caught||c.deflected||ownVolley(shot.receiver.athlete)&&(c.returned||c.attempted)||isHooper(shot.receiver.athlete)&&c.returned;let save=null;$(receiver==='p'?'#pFighter':'#eFighter').classList.remove('keeper-settle');
  const manual=receiver==='p',radius=trackingRadius(),path=trajectory(shot.move);
  // A headed volley is aimed at the feet, so the ball, its path and the body ring all sit at boot height.
  if(shot.move.header)base.y+=(floorY-base.y)*.8;
@@ -591,10 +639,10 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  if(manual&&shot.receiver.energy>0)window.JAYOEvade.trackingBegin();
  if(manual)window.JAYOTimingHUD?.incoming(start,tp,start,shot.receiver.energy>0);
  const slash=!reduced()&&window.JAYOSuperSlide?.is(shot.move)?window.JAYOSuperSlide.current()||window.JAYOSuperSlide.begin(stageEl,sender):null;
- const signature=slash||(!reduced()&&shot.move.ultimate)?slash||window.JAYOSignature?.begin(stageEl,a.sport==='cricket'?'king':bomb?'punt':isTennis(a)?'slice':'thunder',sender):null;
+ const signature=slash||(!reduced()&&shot.move.ultimate)?slash||window.JAYOSignature?.begin(stageEl,a.sport==='cricket'||a.id===RONALDO?'king':bomb?'punt':shot.move.path==='TOPSPIN'?'lasso':isTennis(a)?a.signatureShot?.tag==='speed'?'blast':'slice':isGridiron(a)?'hurdle':'thunder',sender):null;
  const volley=tp.windupMs?null:volleyFrom[sender];if(!volley)volleyFrom[sender]=null;volleyFrom[receiver]=null;
  if(tp.windupMs&&!slash&&!reduced())bodyCharge(sender,shot.move,a,tp.windupMs);
- if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,slash?window.JAYOSuperSlide.timing(tp.windupMs):!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.attackTiming(tp.windupMs):[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);if(!slash)charge(sender,shot.move,a,cp);if(TurnEngine.isKeeper(a))carryBall(sender,shot.move,a,tp.windupMs);
+ if(tp.windupMs){camera(sender,'windup');window.JAYORigs.play(sender,moveClip(shot.move,a),false,slash?window.JAYOSuperSlide.timing(tp.windupMs):!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.attackTiming(tp.windupMs):[[0,0],[tp.windupMs/1000,CONTACT],[(tp.windupMs+200)/1000,.9],[(tp.windupMs+550)/1000,CLIP_END]]);if(!slash)charge(sender,shot.move,a,cp);if(TurnEngine.isKeeper(a)||isHooper(a))carryBall(sender,shot.move,a,tp.windupMs);if(isGridiron(a))runBall(sender,shot.move,a,tp.windupMs);
   if(signature){signature.charge(()=>launchOrigin(sender,shot.move,a),()=>pos(sender,'body'),tp.windupMs);if(!slash&&!above){const title=effect('ultimate-title-v108',{x:stageEl.clientWidth/2,y:stageEl.clientHeight*.27},tp.windupMs+250,shot.move.name.toUpperCase());title.style.setProperty('--ult-color',cp.color);}}
  }else if(tp.depth){window.JAYORigs.play(sender,volley?.clip||rallyClip(a,'return'),false,!reduced()&&window.JAYOAnimeCues?window.JAYOAnimeCues.returnTiming():[[0,CONTACT],[.20,.98],[.48,CLIP_END]]);}
  return new Promise(resolve=>{
@@ -622,7 +670,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    }
    else {camera(receiver,'impact');if(!window.JAYOAnimeCues)burst(hitPoint,a.sport==='cricket',false,cp);react(receiver,contact.injuryRegion||'body',contact.damage,false,true,hitPoint,false,contact.attempted?regionalChoreo('Failed_Rally',contact.injuryRegion||'body'):null,!!window.JAYOAnimeCues);if(save?.missed)stayDown(receiver,save);if(contact.damage>0)showInjury(receiver,contact.injuryRegion||'body',contact.damage,hitPoint,false);
     if(contact.attempted){effect('missed-rally-v108',hitPoint,600,'MISSED RETURN');}
-    if(said){banner(said.banner);effect('float-damage evade-text',{x:hitPoint.x,y:hitPoint.y+34},950,said.label);}else if(contact.zone==='glancing')banner('GLANCING HIT');else if(shot.move.name==='Slice, Nice')banner('NICE SLICE, BRO!');}
+    if(said){banner(said.banner);effect('float-damage evade-text',{x:hitPoint.x,y:hitPoint.y+34},950,said.label);}else if(contact.zone==='glancing')banner('GLANCING HIT');else if(shot.move.name==='Slice, Nice')banner('NICE SLICE, BRO!');else if(shot.move.name==='Lasso Whip')banner('¡VAMOS!');}
    resolve(contact);
   }
   function offerVolley(late){
@@ -911,7 +959,9 @@ function drawMaps(){$('#mapGrid').innerHTML=ARENAS.map(a=>'<button class="map-ca
 labelRival();$('#rivalBtn').onclick=switchRival;$('#mapBtn').onclick=()=>{clearPlacement();drawMaps();$('#mapsDialog').showModal()};$$('[data-close]').forEach(b=>b.onclick=()=>$('#'+b.dataset.close).close());$$('[data-tab]').forEach(b=>b.onclick=()=>{if(!['Attack','Switch'].includes(b.dataset.tab))return;clearPlacement();activeTab=b.dataset.tab;render()});$('#restart').onclick=newBattle;
 // Opponent-specific previews; the rest of the list is shared.
 const TENNIS_PILOT=[['e','Slice, Nice','Nice_Slice','Ultimate'],['e','Forehand Drive','Forehand_Drive','Attack'],['e','Topspin Lob','Topspin_Lob','Attack'],['e','Overhead Smash','Overhead_Smash','Attack'],['e','Backhand return','Backhand_Return','Saves'],['e','Forehand return','Forehand_Return','Saves'],['e','High volley','High_Volley','Saves'],['e','Reflex volley','Reflex_Volley','Saves'],['e','Defensive slice','Defensive_Slice','Saves'],['e','Walk-out','Arena_Entrance','Saves'],['e','Celebration','Victory','Saves']];
-const rivalPilots={'men-tennis-carlos-alcaraz':TENNIS_PILOT,[KEEPER]:[['e','Golden Glove','Golden_Glove','Ultimate'],['e','Power Punt','Power_Punt','Attack'],['e','Drop Kick','Drop_Kick','Attack'],['e','Quick Throw','Quick_Throw','Attack'],['e','Big Mitt','Capture_Control','Saves'],['e','Derby Stretch · right hand','Derby_Stretch','Saves'],['e','Derby Stretch · left hand','Derby_Stretch_L','Saves'],['e','Wembley Save · left','Wembley_Save','Saves'],['e','Wembley Save · right','Wembley_Save_R','Saves'],['e','Wingspan walk-out','Arena_Entrance','Saves'],['e','Ice cold celebration','Victory','Saves']],
+const BACK_PILOT=[['e','Reverse Hurdle','Reverse_Hurdle','Ultimate'],['e','Spin Typhoon','Spin_Typhoon','Attack'],['e','Halfback Pass','Halfback_Pass','Attack'],['e','Shoulder Truck','Shoulder_Truck','Attack'],['e','Goal-line smash · right','Goal_Line_Smash','Saves'],['e','Goal-line smash · left','Goal_Line_Smash_L','Saves'],['e','Stiff arm · right','Stiff_Arm','Saves'],['e','Stiff arm · left','Stiff_Arm_L','Saves'],['e','Backward hurdle dodge · one way','Hurdle_Dodge','Saves'],['e','Backward hurdle dodge · other way','Hurdle_Dodge_R','Saves'],['e','Walk-out','Arena_Entrance','Saves'],['e','Celebration','Victory','Saves']];
+const rivalPilots={'men-tennis-carlos-alcaraz':TENNIS_PILOT,'men-tennis-rafael-nadal':[['e','Lasso Whip','Lasso_Whip','Ultimate'],...TENNIS_PILOT.slice(1)],'women-tennis-coco-gauff':[['e','Backhand Blast','Backhand_Blast','Ultimate'],...TENNIS_PILOT.slice(1)],[BACK]:BACK_PILOT,[RONALDO]:[['e','Sky Bicycle','Sky_Bicycle','Ultimate'],['e','Cannon Shot','Cannon_Shot','Attack'],['e','Curve Shot','Curve_Shot','Attack'],['e','Rocket Header','Rocket_Header','Attack'],['e','Header volley','Header_Volley','Saves']],
+ [KEEPER]:[['e','Golden Glove','Golden_Glove','Ultimate'],['e','Power Punt','Power_Punt','Attack'],['e','Drop Kick','Drop_Kick','Attack'],['e','Quick Throw','Quick_Throw','Attack'],['e','Big Mitt','Capture_Control','Saves'],['e','Derby Stretch · right hand','Derby_Stretch','Saves'],['e','Derby Stretch · left hand','Derby_Stretch_L','Saves'],['e','Wembley Save · left','Wembley_Save','Saves'],['e','Wembley Save · right','Wembley_Save_R','Saves'],['e','Wingspan walk-out','Arena_Entrance','Saves'],['e','Ice cold celebration','Victory','Saves']],
  [DEFENDER]:[['e','Super Slide','Super_Slide','Ultimate'],['e','Tower Header','Tower_Header','Saves'],['e','Tackle Strike','Slide_Tackle','Attack'],['e','Clearance Blast','Clearance_Blast','Attack'],['e','Shoulder Charge','Shoulder_Charge','Attack'],['e','Slide block · right','Slide_Block','Saves'],['e','Slide block · left','Slide_Block_L','Saves'],['e','Slide volley · right','Slide_Volley','Saves'],['e','Slide volley · left','Slide_Volley_L','Saves'],['e','Iron Wall','Iron_Wall','Saves'],['e','Headed clearance','Header_Clear','Saves'],['e','Walk-out','Arena_Entrance','Saves'],['e','Celebration','Victory','Saves']]};
 const pilotList=[['p','Perfect foot counter','Cannon_Shot','Counter'],['p','Thunder Volley','Cannon_Shot','Ultimate'],['p','Cannon Shot','Cannon_Shot','Attack'],['p','Curve Shot','Curve_Shot','Attack'],['p','Rocket Header','Rocket_Header','Attack'],['p','Body Shield','Body_Shield','Defense'],['p','Sidestep dodge','Sidestep_Dodge','Dodge'],['p','Duck dodge','Duck_Dodge','Dodge'],['p','Jump dodge','Jump_Dodge','Dodge'],['e','Body Shield','Body_Shield','Defense'],['p','Head clutch','Head_Clutch','Reaction'],['e','Head recoil','Head_Clutch','Reaction'],['e','Arm grab','Arm_Grab','Reaction'],['p','Limp','Limp','Reaction'],['e','Body recoil','Body_Recoil','Reaction'],['p','Critical one-leg hop','Limp','Fatigue'],['e','Critical one-leg hop','Limp','Fatigue'],['p','Critical arm hold','Arm_Grab','Fatigue'],['e','Critical arm hold','Arm_Grab','Fatigue'],['p','Critical head clutch','Head_Clutch','Fatigue'],['e','Critical head clutch','Head_Clutch','Fatigue'],['p','Critical body fatigue','Body_Recoil','Fatigue'],['e','Critical body fatigue','Body_Recoil','Fatigue']];
 // The animation pilot exposes each sport as a separate production family.

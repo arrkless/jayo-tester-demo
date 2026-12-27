@@ -16,7 +16,7 @@ const shot=(a,y=0)=>({aimX:.3,x:0,aimY:y,y:0,move:{},receiver:{athlete:a}});
 assert.deepEqual([swat('e',shot(wilson),{returned:true}).clip,swat('e',shot(wilson),{returned:true}).anchor],['Rim_Swat','gloveL']);
 assert.equal(swat('e',shot(james),{returned:true}).clip,'Chasedown_Block');
 assert.equal(swat('e',shot(curry),{returned:true}).clip,'Touch_Pass');assert.equal(hand(curry),'glove');
-assert(T.buildMoves(T.profileAthlete({...curry,rating:8,battleSize:1,depth:'mid',battleRules:'rotation'}),M).find(m=>m.ultimate).sixBalls,'Splash Barrage is six balls');
+assert(T.buildMoves(T.profileAthlete({...curry,rating:8,battleSize:1,depth:'mid',battleRules:'rotation'}),M).find(m=>m.ultimate).sixBalls,'Chef Special is six balls');
 assert.equal(swat('e',shot(shaq),{returned:true}).clip,'Paint_Wall');assert.equal(hand(shaq),'glove');
 assert.equal(swat('e',shot(wilson,.4),{returned:true}),null,'a low ball is caught and passed back');
 assert.equal(swat('e',shot({...wilson,id:'new'}),{returned:true}),null);

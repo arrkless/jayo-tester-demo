@@ -54,7 +54,7 @@ const JAYOAnimationGroups=(()=>{
  const athletes={
   'men-soccer-erling-haaland':{top:true,own:{volley:'Header_Volley'}},
   'men-soccer-cristiano-ronaldo':{top:true,own:{signature:'Sky_Bicycle',volley:'Header_Volley'},clips:['Arena_Entrance','Victory','Siu'],moves:{'Sky Bicycle':'Sky_Bicycle'}},
-  'men-soccer-lionel-messi':{top:true,own:{signature:'Maestro_Strike',attack:'Dribble_Shot'},clips:['Arms_Wide','Sky_Point','Shirt_Held','Free_Kick_Walk','Boot_Tie'],moves:{'Maestro Strike':'Maestro_Strike','Dribble Shot':'Dribble_Shot'}},
+  'men-soccer-lionel-messi':{top:true,own:{signature:'Maestro_Strike',attack:'Dribble_Shot'},clips:['Arms_Wide','Sky_Point','Shirt_Held','Free_Kick_Walk','Boot_Tie'],moves:{'Dios Messi':'Maestro_Strike','Dribble Shot':'Dribble_Shot'}},
   'men-soccer-gianluigi-donnarumma':{own:{},clips:['Arena_Entrance','Victory','Golden_Glove','Wingspan'],moves:{'Golden Glove':'Golden_Glove','Meteor Punt':'Power_Punt'}},
   'men-soccer-virgil-van-dijk':{own:{signature:'Super_Slide'},clips:['Arena_Entrance','Victory','Tower_Header'],moves:{'Super Slide':'Super_Slide','Tower Header':'Tower_Header'}},
   'men-cricket-virat-kohli':{top:true,own:{}},
@@ -62,9 +62,9 @@ const JAYOAnimationGroups=(()=>{
   'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Slice, Nice':'Nice_Slice'}},
   'women-tennis-coco-gauff':{own:{signature:'Backhand_Blast'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Backhand Blast':'Backhand_Blast'}},
   'men-gridiron-saquon-barkley':{own:{signature:'Reverse_Hurdle'},clips:['Arena_Entrance','Victory','Hurdle_Dodge','Hurdle_Dodge_R'],moves:{'Reverse Hurdle':'Reverse_Hurdle'}},
-  'men-gridiron-tom-brady':{own:{signature:'Perfect_Spiral',attack:'Quarterback_Sneak'},clips:['Arena_Entrance','Victory','Fist_Pump','Triple_Headbutt'],moves:{'Perfect Spiral':'Perfect_Spiral','QB Sneak':'Quarterback_Sneak'}},
+  'men-gridiron-tom-brady':{own:{signature:'Perfect_Spiral',attack:'Quarterback_Sneak'},clips:['Arena_Entrance','Victory','Fist_Pump','Triple_Headbutt'],moves:{'Piss Missile':'Perfect_Spiral','QB Sneak':'Quarterback_Sneak'}},
   'men-tennis-rafael-nadal':{top:true,own:{signature:'Lasso_Whip'},clips:['Arena_Entrance','Victory'],moves:{'Lasso Whip':'Lasso_Whip'}},
-  'men-basketball-stephen-curry':{top:true,own:{signature:'Splash_Barrage',volley:'Touch_Pass'},clips:['Two_Ball_Dribble','Victory','Shimmy','Look_Away'],moves:{'Splash Barrage':'Splash_Barrage'}},
+  'men-basketball-stephen-curry':{top:true,own:{signature:'Splash_Barrage',volley:'Touch_Pass'},clips:['Two_Ball_Dribble','Victory','Shimmy','Look_Away'],moves:{'Chef Special':'Splash_Barrage'}},
   'women-basketball-aja-wilson':{top:true,own:{signature:'Ace_High',volley:'Rim_Swat'},clips:['Sleeve_Pull','Tambourine','Victory'],moves:{'Ace High':'Ace_High'}},
   'men-basketball-shaquille-oneal':{top:true,own:{signature:'Earthshaker_Dunk',volley:'Paint_Wall',attack:'Black_Tornado'},clips:['Giant_Stomp','Crowd_Wave','Victory'],moves:{'Earthshaker Dunk':'Earthshaker_Dunk','Drop Step':'Black_Tornado'}},
   'men-baseball-shohei-ohtani':{top:true,own:{signature:'Two_Way_Blast'},clips:['Arena_Entrance','Victory','Called_Shot','Bat_Toss','Tea_Whisk'],moves:{'Two-Way Blast':'Two_Way_Blast'}}

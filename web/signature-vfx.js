@@ -81,12 +81,12 @@
           for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,r*1.2*age,.30*age);stroke([rope[j-1],rope[j]],c.mid,4.5*age,.75*age);stroke([rope[j-1],rope[j]],c.core,1.6*age,.95*age);}
           glow(p,r*2.4,.6);ring(p,r*1.75,.42,now*.012,.95,.8);ring(p,r*1.75,.42,now*.012+tau/4,.7,.8);continue;
         }
-        // Splash Barrage: every ball still coming is wrapped in water, with drops thrown off behind it. A dodged one dries out and turns green.
+        // Chef Special: every ball still coming is wrapped in water, with drops thrown off behind it. A dodged one dries out and turns green.
         if(wet){
           if(p.dodged){for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],'#7dff3c',5*age,.5*age);}continue;}
           splash(p,trail,now,i);continue;
         }
-        // Perfect Spiral: two thin grooves wind tightly round one dead straight line.
+        // Piss Missile: two thin grooves wind tightly round one dead straight line.
         if(spiral){
           const r=p.r||12,q=trail[Math.max(0,trail.length-4)]||p,L=Math.hypot(p.x-q.x,p.y-q.y)||1,nx=-(p.y-q.y)/L,ny=(p.x-q.x)/L;
           for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,r*1.5*age,.32*age);stroke([trail[j-1],trail[j]],c.mid,r*.5*age,.6*age);}

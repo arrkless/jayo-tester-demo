@@ -5,8 +5,8 @@ const dist=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.jo
 const c=vm.createContext({});vm.runInContext(read('data.js')+read('turn.js')+';this.T=TurnEngine;this.R=ROSTER;this.M=MOVES',c);
 const row=c.R.find(x=>x.id===ID),a=c.T.profileAthlete({...row,rating:8,battleSize:1,depth:'mid',battleRules:'rotation'}),moves=c.T.buildMoves(a,c.M),G=require(require('node:path').resolve(process.argv[2]||'site','animation-groups.js'));
 const glb=zlib.gunzipSync(fs.readFileSync(path.join(dist,'assets/rigs/Tom_Brady.glb.pack'))),clips=new Set(JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12))).animations.map(x=>x.name.replace(/^JAYO_/,'')));
-for(const n of ['Deep Bomb','Precision Pass','Quick Pass','Perfect Spiral']){const m=moves.find(m=>m.name===n);assert(m,n);assert(clips.has(G.moveClip(row,n)),n+' has its own clip');assert(app.includes("'"+n+"':{intro:"),n+' has its timing');assert(m.acc<=99,n+' accuracy '+m.acc);}
-const best=moves.find(m=>m.ultimate);assert.equal(best.name,'Perfect Spiral');assert.equal(best.path,'SPIRAL');assert(read('ball.js').includes('SPIRAL:{axis:'),'the ball spins in a spiral');
+for(const n of ['Deep Bomb','Precision Pass','Quick Pass','Piss Missile']){const m=moves.find(m=>m.name===n);assert(m,n);assert(clips.has(G.moveClip(row,n)),n+' has its own clip');assert(app.includes("'"+n+"':{intro:"),n+' has its timing');assert(m.acc<=99,n+' accuracy '+m.acc);}
+const best=moves.find(m=>m.ultimate);assert.equal(best.name,'Piss Missile');assert.equal(best.path,'SPIRAL');assert(read('ball.js').includes('SPIRAL:{axis:'),'the ball spins in a spiral');
 assert.equal(row.strongHand,'right');assert.deepEqual(Array.from(G.missing(row)),[],'intro, win and signature');
 const pass=Function('CONTACT',app.match(/function passFor[\s\S]*?\n}/)[0]+'return passFor')(.6);
 for(const side of ['p','e'])for(const s of [-1,1]){const shot={x:0,aimX:s*.1},r=pass(side,shot,{returned:true}),d=pass(side,shot,{deflected:true});

@@ -2,7 +2,8 @@
 // Test the released joystick handlers against the real movement/energy engine,
 // with a deliberately minimal DOM so this can run in the existing Pages CI.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),vm=require('node:vm');
-const root=path.resolve(process.argv[2]||'site/distance');
+const candidate=path.resolve(process.argv[2]||'site');
+const root=fs.existsSync(path.join(candidate,'distance','ranges.js'))?path.join(candidate,'distance'):candidate;
 const {T,R,M}=Function(['data.js','turn.js'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n')+';return {T:TurnEngine,R:ROSTER,M:MOVES}')();
 class El {
  constructor(){this.dataset={};this.style={setProperty(){}};this.attrs={};this.handlers={};this.children=[];this.classList={toggle(){}};this.clientWidth=100;this.clientHeight=400;}

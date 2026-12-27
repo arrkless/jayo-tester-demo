@@ -89,7 +89,8 @@ function entrance(token){
 const reactionClip=(region,damage)=>window.JAYOInjury.clipForRegion(region);
 const reactionTiming=region=>region==='head'?[[0,0],[.078,.28],[.145,.29],[.35,.47],[.77,.69],[1.12,1]]:region==='leg'?[[0,0],[.09,.22],[.16,.23],[.42,.49],[.82,.76],[1.12,1]]:[[0,0],[.075,.28],[.14,.29],[.34,.50],[.73,.73],[1.05,1]];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-function camera(side,phase){$('#stage').dataset.cine=phase==='idle'?'':phase;$('#stage').dataset.focus=side;window.JAYORigs.camera(side,phase);}
+function camera(side,phase){if($('#stage').dataset.win&&!phase.startsWith('victory'))return; // the last turn can end after the win has begun
+ $('#stage').dataset.cine=phase==='idle'?'':phase;$('#stage').dataset.focus=side;window.JAYORigs.camera(side,phase);}
 async function cinematicIntro(side,move,athlete,profile){
  if(reduced()||!window.JAYORigs.status(side).ready)return;
  const cut=$('#cineTitle');cut.querySelector('small').textContent=athlete.name;cut.querySelector('strong').textContent=move.name;

@@ -25,6 +25,8 @@ const c=require('node:vm').createContext({window:{}});require('node:vm').runInCo
 assert.equal(new Set(ids.map(id=>M.win({id}).name)).size,ids.length,'each fighter has their own');
 for(const id of ids){const w=M.win({id});assert(w.loop===1&&w.duration===3);assert(!M.isIntro(w.name));}
 assert(/const PUSH=\[\{zoom:1\.12,y:\.30\},\{zoom:\.64,y:1\.22\}\],PUSH_MS=1700/.test(rigs)&&/pushAt=phase==='victory'\?performance\.now\(\):0/.test(rigs),'the camera pushes in from the full body, and stops for anything else');
+{const shots=M.win({id:'women-tennis-coco-gauff'}).camera;assert(shots.length===3&&shots.every(c=>c.zoom>0&&1.65+c.y+2*c.zoom>4.35),'the racket Coco holds straight up stays in the picture');}
+assert(/function camera\(side,phase\)\{if\(\$\('#stage'\)\.dataset\.win&&!phase\.startsWith\('victory'\)\)return;/.test(app),'nothing pulls the camera off the winner');
 assert(rigs.includes('protective&&!c.win&&'),'a hurt winner still celebrates');assert(rigs.includes('if(c.loop)t=c.loop+(t-c.loop)%(dur-c.loop)'));
 const phone=css.slice(css.indexOf('/* Upright phones: slim'));assert(phone.length>500);
 for(const m of phone.matchAll(/font-size:(?:clamp\()?([\d.]+)px/g))assert(+m[1]>=11,'text under 11px: '+m[0]);

@@ -58,7 +58,7 @@ const JAYOSportMotion=(()=>{
   'men-tennis-carlos-alcaraz':{name:'Alcaraz_Win',label:'Racket up, a hand to his ear',duration:3,loop:1},
   'men-soccer-cristiano-ronaldo':{name:'Ronaldo_Win',label:'Cups a hand to his ear',duration:3,loop:1},
   'men-basketball-lebron-james':{name:'James_Win',label:'Crowns himself',duration:3,loop:1},
-  'women-tennis-coco-gauff':{name:'Coco_Win',label:'Racket high, fist pumping by her face',duration:3,loop:1,authored:'Victory'},
+  'women-tennis-coco-gauff':{name:'Coco_Win',label:'Racket arm straight up, the other flexing a bicep',duration:3,loop:1,authored:'Victory',camera:[{zoom:1.3,y:.55},{zoom:.72,y:1.42},{zoom:.92,y:1.1}]},
   'men-gridiron-saquon-barkley':{name:'Barkley_Win',label:'Raises his fist, then his end zone dance',duration:3,loop:1},
   'men-tennis-rafael-nadal':{name:'Nadal_Win',label:'Leans back and roars, both fists by his head',duration:3,loop:1},
   'women-basketball-aja-wilson':{name:'Wilson_Tambourine',label:'Shakes a pink tambourine overhead',duration:3,loop:1,authored:'Tambourine'}

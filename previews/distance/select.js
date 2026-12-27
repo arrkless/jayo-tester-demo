@@ -1,0 +1,221 @@
+'use strict';
+// Choose screen (your warrior and the opponent), then arena screen, shown before a battle.
+// JAYOSelect.open() resolves with {me,foe}, two different fighter ids, or null when it was closed without starting.
+window.JAYOSelect=(()=>{
+ // Tabs in order, and the ROSTER sports each one holds. A tab with nobody in it says so and can't be picked.
+ const SPORTS=[['Football',['soccer']],['Cricket',['cricket']],['Tennis',['tennis']],['NFL',['nfl','football']],['NBA',['basketball','nba']],['MLB',['baseball']]];
+ const HAALAND='men-soccer-erling-haaland',athlete=id=>ROSTER.find(a=>a.id===id);
+ // Left to right by sport, and within a sport in the order of index.html.
+ function bySport(list){const k=c=>{const i=SPORTS.findIndex(s=>s[1].includes(athlete(c.dataset.id)?.sport));return i<0?SPORTS.length:i;};const all=list.map((c,i)=>[k(c),i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);all.forEach(c=>c.parentElement.append(c));return all;}
+ const root=document.getElementById('opponentSelect'),cards=bySport([...root.querySelectorAll('.sel-card')]),start=document.getElementById('selStart'),back=document.getElementById('selBack'),title=document.getElementById('selTitle');
+const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: reduce)');
+ // How each fighter stands: turn toward the camera, and the middle of their boots, which goes on the middle of the pedestal.
+ // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
+ // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
+ const STAND={
+  [HAALAND]:{az:-.30,feet:[.034,0,.079],reach:[1.02,1.15,3.27]},
+  'women-tennis-coco-gauff':{az:-.34,feet:[.033,0,.096],reach:[.92,1.35,3.18]},
+  'men-tennis-carlos-alcaraz':{az:-.34,feet:[.037,0,.098],reach:[.9,.8,3.18]},
+  'men-basketball-lebron-james':{az:-.12,feet:[.016,0,.071],reach:[1.05,1.1,4.2]},
+  'men-soccer-virgil-van-dijk':{az:-.30,feet:[.034,0,.093],reach:[.8,.7,3.13]},
+  [VIRAT]:{az:.12,feet:[.229,0,.001],reach:[1.8,1.13,4.06]},
+  'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078],reach:[1.68,1.75,3.2]},
+  'men-soccer-cristiano-ronaldo':{az:.24,feet:[-.029,0,.086],reach:[1.1,1,3.72]},
+  'men-soccer-lionel-messi':{az:-.30,feet:[.034,0,.093],reach:[1.21,1.27,3.12]},
+  'men-gridiron-saquon-barkley':{az:-.30,feet:[.034,0,.093],reach:[.78,1.22,3.16]},
+  'men-gridiron-tom-brady':{az:-.30,feet:[.034,0,.093],reach:[.82,.92,3.2]},
+  'men-tennis-rafael-nadal':{az:.34,feet:[-.037,0,.098],reach:[.9,.9,3.4]},
+  'men-basketball-stephen-curry':{az:-.16,feet:[.021,0,.074],reach:[.86,.90,3.68]},
+  'women-basketball-aja-wilson':{az:-.16,feet:[.020,0,.074],reach:[.8,.9,3.25]},
+  'men-basketball-shaquille-oneal':{az:-.16,feet:[.021,0,.074],reach:[1.1,1.1,3.1]},
+  'men-baseball-shohei-ohtani':{az:.32,feet:[-.035,0,.096],reach:[.8,.8,3.55]}
+ };
+ let arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
+
+ // Selecting a fighter plays their intro once on the pedestal, over the idle stance. w eases it in and out, so picking someone
+ // else half way through settles the last one back to idle. It is only drawn: nothing ever waits for it.
+ const EASE=140,intro={};
+ function greet(id){greeted=id;if(!calm.matches)intro[id]={...intro[id],due:true};}
+ function introNow(id,model,now){
+  const s=intro[id],name=model&&window.JAYOSportMotion?.intro(model.athlete)?.name,clip=name&&model.clips[name];if(!s||!clip||calm.matches){if(s)s.w=0;return null;}
+  const step=Math.min(100,now-(s.seen??now));s.seen=now;s.w??=0;
+  if(s.due&&id!==picked)s.due=false;
+  if(s.due&&s.w===0){s.due=false;s.from=now;}
+  const time=(now-(s.from??-1e9))/1000,on=id===picked&&!s.due&&time<clip.duration-EASE/1000;
+  s.w=Math.max(0,Math.min(1,s.w+(on?step:-step)/EASE));
+  return s.w>0?{clip:name,time:Math.min(time,clip.duration),w:s.w*s.w*(3-2*s.w)}:null;
+ }
+ function standing(model,id,t,mix){const idle=view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));return mix?view.blendPose(idle,view.pose(model,model.clips[mix.clip],mix.time),mix.w):idle;}
+
+ function paint(now){
+  if(!view)return;raf=requestAnimationFrame(paint);if(document.hidden||step!=='opponent'||now-last<(window.JAYOKeys?.on?14:31))return;last=now;
+  const box=root.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2,2200/Math.max(box.width,box.height));
+  const top=tabs.getBoundingClientRect().bottom-box.top+4;
+  const items=cards.map(card=>{
+   const id=card.dataset.id,on=id===picked,fig=card.querySelector('.sel-fig'),r=fig.getBoundingClientRect();lift[id]=near(r);
+   if(r.right<box.left-r.width||r.left>box.right+r.width)return null;
+   let {unit,ped}=size(r,lift[id]);const model=models[id],t=calm.matches?0:now/1000,mix=introNow(id,model,now);let cx=r.left-box.left+r.width/2;
+   pull[id]=(pull[id]??0)+((mix?1:0)-(pull[id]??0))*.2;
+   if(pull[id]>.002){const [lhs,rhs,up]=STAND[id].reach,edge=box.width-4;
+    // Near the edge of a phone the fighter and pedestal also slide inward a little, so they need not shrink as much.
+    const fit=Math.min(unit,(cx+SLIDE-4)/lhs,(edge+SLIDE-cx)/rhs,(r.bottom-box.top-top)/(up+ped*DECK)),to=Math.max(4+fit*lhs,Math.min(edge-fit*rhs,cx));
+    unit+=(fit-unit)*pull[id];cx+=(to-cx)*pull[id];}
+   fig.style.setProperty('--dx',cx-(r.left-box.left+r.width/2)+'px');
+   fig.style.setProperty('--u',unit+'px');fig.style.setProperty('--ped',unit*ped+'px');
+   return {id,model,ped,on,x:cx,y:r.bottom-box.top-unit*(ped*DECK+(1-lift[id])*.3),unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.55*(1-lift[id]),
+    clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?STAND[id].feet:null,mix,pose:m=>standing(m,id,t,mix)};
+  }).filter(Boolean).sort((p,q)=>lift[p.id]-lift[q.id]);
+  view.draw(items,box.width,box.height,dpr,window.JAYOPedestal?.draw);
+ }
+ // Sizes in model units: a fighter is 3.16 tall. The ones to the sides stand a little further back.
+ const DECK=.215,SLIDE=26;
+ function size(r,up){
+  const phone=innerWidth<=760,ped=phone?2.1:2.6;
+  return {ped,unit:Math.min(r.width/(ped*(phone?.86:1.04)),r.height/(3.3+ped*.26))*(.8+.2*up)};
+ }
+
+ // ---- The slider ----
+ // One card per slot of the row, with the picked one in the middle. Size and light follow the slide itself.
+ const row=root.querySelector('.sel-row'),narrow=()=>innerWidth<=760,index=()=>cards.findIndex(c=>c.dataset.id===picked);
+ const near=r=>{const w=row.getBoundingClientRect();return Math.max(0,1-Math.abs(r.left+r.width/2-w.left-w.width/2)/r.width);};
+ // Exact, not offsetWidth: that is rounded, and ten cards along the row would be a few pixels out.
+ const wide=()=>cards[0].getBoundingClientRect().width,at=i=>i*wide();
+ let going=null,timer=0,held=false,was=0; // going: where the row is being taken, null when a finger or wheel moves it. held: a finger is on it. was: card width when last centered.
+ function center(smooth,tries=0){const to=at(index());going=to;was=wide();row.scrollTo({left:to,behavior:smooth&&!calm.matches?'smooth':'instant'});settle(tries);}
+ const under=()=>cards[Math.max(0,Math.min(cards.length-1,Math.round(row.scrollLeft/wide())))].dataset.id;
+ for(const t of ['pointerdown','touchstart','wheel'])row.addEventListener(t,()=>{going=null;if(t==='touchstart')held=true;},{passive:true});
+ for(const t of ['touchend','touchcancel'])row.addEventListener(t,e=>{held=e.touches?.length>0;if(!held)settle();},{passive:true});
+ // A swipe picks the fighter it stops on. A tap is the other way round: the pick stands, and the row must get there. On a page that
+ // stutters, a row that has not moved yet looks just like one that has stopped, so send it again, and the last time without the slide.
+ function settle(tries=0){
+  clearTimeout(timer);const before=row.scrollLeft;
+  timer=setTimeout(()=>{
+   if(!resolve||step!=='opponent'||held)return;const off=Math.abs(row.scrollLeft-at(index()))>1;
+   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5)settle();else if(tries<3)center(tries<2,tries+1);return;}
+   if(off){choose(under());if(Math.abs(row.scrollLeft-at(index()))>1){center(true);return;}}
+   going=null;if(greeted!==picked)greet(picked);loadNear();
+  },going===null?140:260);
+ }
+ row.addEventListener('scroll',()=>{
+  if(!resolve||step!=='opponent')return;
+  if(Math.abs(wide()-was)>.5){center(false);return;} // the screen was turned or resized
+  if(going===null&&under()!==picked)choose(under()); // names follow the finger
+  settle();
+ },{passive:true});
+ row.style.setProperty('--n',cards.length);
+ if(typeof ResizeObserver==='function')new ResizeObserver(()=>center(false)).observe(row);
+ for(const [d,name] of [[-1,'Previous fighter'],[1,'Next fighter']]){
+  const b=document.createElement('button');b.type='button';b.className='sel-arrow '+(d<0?'prev':'next');b.setAttribute('aria-label',name);b.innerHTML='<svg viewBox="0 0 20 32" aria-hidden="true"><path d="'+(d<0?'M17 3 4 16l13 13':'M3 3l13 13L3 29')+'" fill="none" stroke="currentColor" stroke-width="4"/></svg>';
+  b.onclick=()=>pick(cards[(index()+d+cards.length)%cards.length].dataset.id);row.parentElement.append(b);
+ }
+
+ // ---- Who is in each box ----
+ // Two different fighters always. Landing on the one in the other box swaps them; sliding on past gives the other box its fighter back.
+ const boxes=[...root.querySelectorAll('.vs-box')],who=root.querySelector('.sel-who'),dots=root.querySelector('.sel-dots'),tabs=root.querySelector('.sel-tabs');
+ const want={me:HAALAND,foe:VIRAT};let active='foe',spare=VIRAT,picked=VIRAT,greeted=null;
+ const holds=slot=>slot!==active&&want[slot]===want[active]?spare:want[slot];
+ const cardOf=id=>cards.find(c=>c.dataset.id===id),sportOf=id=>SPORTS.findIndex(s=>s[1].includes(athlete(id)?.sport));
+ for(const [i,[name]] of SPORTS.entries()){
+  const b=document.createElement('button'),empty=!cards.some(c=>sportOf(c.dataset.id)===i);b.type='button';b.textContent=name;b.disabled=empty;if(empty)b.insertAdjacentHTML('beforeend','<small>Soon</small>');
+  b.onclick=()=>{if(sportOf(picked)===i)return;const all=cards.map(c=>c.dataset.id).filter(id=>sportOf(id)===i);pick(all.find(id=>id!==holds(active==='me'?'foe':'me'))||all[0]);};tabs.append(b);
+ }
+ dots.innerHTML='<i></i>'.repeat(cards.length);
+ // Show a fighter as picked, everywhere but the slider itself.
+ function choose(id){
+  picked=want[active]=id;const a=athlete(id);
+  for(const c of cards){const on=c.dataset.id===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;}
+  for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='../assets/faces/'+has+'.webp';b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
+  who.firstElementChild.textContent=a.name;who.lastElementChild.textContent=a.role;
+  [...dots.children].forEach((d,i)=>d.classList.toggle('on',i===index()));
+  [...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===sportOf(id));b.setAttribute('aria-pressed',i===sportOf(id));});
+ }
+ function pick(id,focus){
+  const again=id===picked&&intro[id]?.w>0;choose(id);if(!again)greet(id);
+  if(focus)cardOf(id).focus({preventScroll:true});center(true);loadNear();
+ }
+ function edit(slot){
+  if(slot===active)return;const now={me:holds('me'),foe:holds('foe')};Object.assign(want,now);active=slot;spare=now[slot];pick(now[slot]);
+ }
+ for(const b of boxes)b.onclick=()=>edit(b.dataset.slot);
+ cards.forEach((c,i)=>{
+  c.onclick=()=>pick(c.dataset.id);
+  c.onkeydown=e=>{const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;e.preventDefault();pick(cards[(i+d+cards.length)%cards.length].dataset.id,true);};
+ });
+
+ // ---- Arena step ----
+ const grid=root.querySelector('.arena-row'),stagePic=root.querySelector('.arena-big'),arenaName=root.querySelector('.arena-name');
+ function drawArenas(){
+  if(grid.childElementCount)return;
+  for(const a of ARENAS){
+   const b=document.createElement('button');b.type='button';b.className='arena-card';b.dataset.id=a.id;b.setAttribute('role','radio');
+   const i=new Image();i.src='../assets/arenas/'+a.id+'.webp?v=5';i.alt='';b.append(i);
+   const n=document.createElement('b');n.textContent=a.name;b.append(n);b.onclick=()=>pickArena(a.id);
+   b.onkeydown=e=>{const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;e.preventDefault();const all=[...grid.children],n=all[(all.indexOf(b)+d+all.length)%all.length];pickArena(n.dataset.id);n.focus({preventScroll:true});};
+   grid.append(b);
+  }
+ }
+ function pickArena(id){
+  arena=id;for(const b of grid.children){const on=b.dataset.id===id;b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1;}
+  const a=ARENAS.find(x=>x.id===id);arenaName.textContent=a.name;window.JAYOArena3D?.preview(stagePic,id,{shape:941/1672,focus:.08});
+ }
+ function show(next){
+  step=next;root.dataset.step=next;const arenas=next==='arena';
+  title.textContent=arenas?'Choose your arena':'Choose your battle';start.firstElementChild.textContent=arenas?'Confirm arena':'Start battle';
+  back.hidden=!arenas&&!cancelable;back.setAttribute('aria-label',arenas?'Back to fighters':'Back to battle');root.scrollTop=0;
+  if(arenas){drawArenas();pickArena(arena);}else window.JAYOArena3D?.stopPreview();
+ }
+ let cancelable=false;
+ function done(id){
+  cancelAnimationFrame(raf);window.JAYOPedestal?.reset?.();view?.free();view=null;models={};root.hidden=true;document.documentElement.classList.remove('sel-open');document.getElementById('battle-root').inert=false;
+  const r=resolve;resolve=null;r?.(id);
+ }
+ start.onclick=()=>{
+  if(step==='opponent'){show('arena');window.JAYORigs.set('p',holds('me'));window.JAYORigs.set('e',holds('foe'));grid.querySelector('[aria-checked="true"]')?.focus({preventScroll:true});return;}
+  window.JAYOArena3D?.stopPreview();setMap(ARENAS.find(a=>a.id===arena));{const both={me:holds('me'),foe:holds('foe')};window.JAYORigs.keepOnly(Object.values(both));done(both);}
+ };
+ back.onclick=()=>step==='arena'?show('opponent'):(setMap(map),done(null));
+
+ // Build the 3D line-up. Called early, while the box is being opened, so the fighters are standing there on arrival.
+ function ready(){
+  if(view)return;
+  cards.forEach(c=>{c.classList.remove('is-3d','no-3d');});
+  view=window.JAYORigs.lineup(root.querySelector('.sel-stage'));
+  if(!view){cards.forEach(c=>c.classList.add('no-3d'));return;}
+   loading=new Set();loadNear();
+   window.JAYOPedestal?.load(view.gl).catch(e=>console.warn('Pedestal unavailable',e));
+ }
+ // The fighters in view first, then one more each side, so a phone on a slow line is ready soon and never fetches the whole row.
+ // Far from the middle they are let go again. A picture is used only if a model can't load after several tries.
+ const FAR=()=>narrow()?[1,2,3]:[2,3,4];
+ async function load(card){
+  const id=card.dataset.id,mine=view;if(loading.has(id))return;loading.add(id);
+  try{const m=await mine.load(id);if(view!==mine||!loading.has(id))return;models[id]=m;card.classList.add('is-3d');letGo();}
+  catch(e){if(view===mine)card.classList.add('no-3d');console.warn('Opponent model unavailable, using picture',e);}
+ }
+ function letGo(){
+  const here=index(),keep=FAR()[2];
+  cards.forEach((c,i)=>{const id=c.dataset.id;if(Math.abs(i-here)>keep&&models[id]){delete models[id];loading.delete(id);c.classList.remove('is-3d');view.drop(id,id===holds('me')||id===holds('foe'));}});
+ }
+ async function loadNear(){
+  if(!view)return;const mine=view,here=index(),[seen,next]=FAR(),within=d=>cards.filter((c,i)=>Math.abs(i-here)<=d);
+  letGo();
+  await Promise.all(within(seen).map(load));
+  if(view===mine&&index()===here)within(next).forEach(load);
+ }
+ // Who to fetch while the box is still being opened: everyone in view when the screen first shows.
+ const first=()=>{const here=index();return cards.filter((c,i)=>Math.abs(i-here)<=1).map(c=>c.dataset.id);};
+
+ function open(first=false){
+  if(resolve)return Promise.resolve(null);
+  cancelable=!first;root.hidden=false;active='foe';document.documentElement.classList.add('sel-open');document.getElementById('battle-root').inert=true;
+  if(!first){want.me=defaultIds[0];want.foe=rivals[0];arena=map.id;}
+  spare=want.foe;show('opponent');pick(want.foe);center(false);lift={};pull={};
+  if(!view)ready();
+  if(view){
+   raf=requestAnimationFrame(paint);
+   window.JAYOArena3D?.prepare(arena);
+  }
+  return new Promise(r=>{resolve=r;});
+ }
+ return {open,ready,first,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models)};},_view:()=>view};
+})();

@@ -8,6 +8,8 @@ destination="${1:-$tmp/site}"
 (cd web && shasum -a 256 --check --quiet ../SHA256SUMS)
 mkdir -p "$destination"
 cp -R web/. "$destination/"
+# Test builds, each on its own path beside the main demo (scripts/import-preview.sh).
+if [ -d previews ]; then cp -R previews/. "$destination/"; fi
 for f in index.html app.js turn.js; do test -f "$destination/$f"; done
 # GitHub refuses files over 100 MB.
 test -z "$(find "$destination" -type f -size +95M)"

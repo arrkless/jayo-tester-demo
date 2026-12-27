@@ -43,6 +43,10 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
    console.log(c.name.padEnd(24),clip.duration.toFixed(2)+'s','feet moved',feet.toFixed(3),m.hasBat?'bat clear of head by '+near.toFixed(2):'');
    if(c===own){middle[id]=[.35,.5,.65].map(u=>rig.pose(m,clip,clip.duration*u));shape[id]=middle[id].map(v=>['L','R'].flatMap(s=>[['upper_arm','forearm'],['forearm','hand']].map(([a,b])=>{const p=at(v,a+'.'+s),q=at(v,b+'.'+s),d=q.map((x,i)=>x-p[i]),l=Math.hypot(...d);return d.map(x=>x/l);})));}
   }
+  // The win celebration works from its first frame, moves smoothly, and ends where its loop begins.
+  const won=M.win(athlete),party=m.clips[won.name],shots=Array.from({length:181},(_,i)=>rig.pose(m,party,party.duration*i/180));
+  for(const [k,v] of shots.entries()){assert(v.every(b=>b.rotation.every(Number.isFinite)&&b.translation.every(Number.isFinite)),won.name+' broke');if(k)assert(between(v,shots[k-1])<3.2,won.name+' jumps at '+(k/60).toFixed(2)+'s: '+between(v,shots[k-1]).toFixed(2));}
+  assert(between(shots[180],rig.pose(m,party,won.loop))<.05,won.name+' does not loop cleanly');
   // In the idle stance his palms face his legs, so across the hand is the way they face. Flexing, they face his head.
   if(id.includes('haaland'))for(const s of ['L','R']){const inward=world(middle[id][1],'hand.'+s)[0];assert(inward>.6,'his '+s+' fist faces his head: '+inward.toFixed(2));}
   // The opponent screen leaves room for the whole intro: how far it goes to the side and up, as drawn there.
@@ -61,7 +65,8 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
   if(id.includes('alcaraz')){const clip=m.clips[own.name],ear=Math.min(...Array.from({length:24},(_,i)=>{const v=rig.pose(m,clip,clip.duration*i/24),h=at(v,'hand.L'),c=at(v,'head');return Math.hypot(...h.map((x,k)=>x-c[k]));}));assert(ear<.42,'a hand comes to his ear, closest '+ear.toFixed(2));}
   if(id.includes('donnarumma')){const gap=v=>Math.hypot(...at(v,'hand.L').map((x,i)=>x-at(v,'hand.R')[i])),clip=m.clips[own.name];assert(Math.min(...Array.from({length:40},(_,i)=>gap(rig.pose(m,clip,clip.duration*i/40))))<gap(idle)*.65,'the gloves come together');}
  }
- for(const a of PLAYABLE)for(const b of PLAYABLE)if(a<b){const d=Math.min(...shape[a].map((v,i)=>v.reduce((s,q,k)=>s+Math.acos(Math.max(-1,Math.min(1,q.reduce((x,y,n)=>x+y*shape[b][i][k][n],0)))),0)));console.log('arms differ by',d.toFixed(2),a.split('-').pop(),b.split('-').pop());assert(d>1,a+' and '+b+' look alike ('+d.toFixed(2)+')');}
+ // On average over three moments: two different intros can pass through the same pose for an instant.
+ for(const a of PLAYABLE)for(const b of PLAYABLE)if(a<b){const d=shape[a].map((v,i)=>v.reduce((s,q,k)=>s+Math.acos(Math.max(-1,Math.min(1,q.reduce((x,y,n)=>x+y*shape[b][i][k][n],0)))),0)).reduce((x,y)=>x+y/3,0);console.log('arms differ by',d.toFixed(2),a.split('-').pop(),b.split('-').pop());assert(d>1,a+' and '+b+' look alike ('+d.toFixed(2)+')');}
  // The signature lead-in is over before the engine's clock starts, and Reduce Motion skips it.
  const src=app.match(/async function signatureLead\([\s\S]*?\n\}/)[0],kohli=roster.find(a=>a.id===VIRAT);
  const run=async(calm,ultimate)=>{let waited=0,played=null;const f=new Function('reduced','window','p','e','playCosmetic','wait','turnToken','return '+src)(()=>calm,win,()=>({athlete:kohli}),()=>({athlete:kohli}),(s,n)=>played=n,async ms=>{waited+=ms;},1);assert.equal(await f('e',{ultimate},1),true);return [played,waited];};

@@ -16,7 +16,8 @@ window.JAYOSelect=(()=>{
   'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078],reach:[1.68,1.75,3.2]},
   'men-soccer-cristiano-ronaldo':{az:.24,feet:[-.029,0,.086],reach:[1.1,1,3.72]},
   'men-gridiron-saquon-barkley':{az:-.30,feet:[.034,0,.093],reach:[.78,1.22,3.16]},
-  'men-tennis-rafael-nadal':{az:.34,feet:[-.037,0,.098],reach:[.9,.9,3.4]}
+  'men-tennis-rafael-nadal':{az:.34,feet:[-.037,0,.098],reach:[.9,.9,3.4]},
+  'women-basketball-aja-wilson':{az:-.16,feet:[.020,0,.074],reach:[.8,.9,3.25]}
  };
  let picked=VIRAT,arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 

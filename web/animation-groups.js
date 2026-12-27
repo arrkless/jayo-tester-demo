@@ -28,8 +28,8 @@ const JAYOAnimationGroups=(()=>{
   // Tennis has no positions.
   tennis:{label:'Tennis',clips:['Capture_Ready','Capture_Control','Forehand_Drive','Topspin_Lob','Overhead_Smash','Forehand_Return','Backhand_Return','High_Volley','Reflex_Volley','Defensive_Slice','Swing_Miss'],
    moves:{'Forehand Drive':'Forehand_Drive','Topspin Lob':'Topspin_Lob','Overhead Smash':'Overhead_Smash'},positions:{}},
-  basketball:{label:'Basketball',clips:['Capture_Ready','Capture_Control','Power_Dunk','Step_Back_Three','Bullet_Pass','Swat_Aside','Swat_Aside_L'],positions:{
-   guard:position('Guard (PG/SG)',['Guard','PG','SG']),wing:position('Wing',['Wing','SF'],[],{'Power Dunk':'Power_Dunk','Step-Back Three':'Step_Back_Three','Bullet Pass':'Bullet_Pass'}),big:position('Big man',['Big Man','Big man','Big','PF','C'])}},
+  basketball:{label:'Basketball',clips:['Capture_Ready','Capture_Control','Swat_Aside','Swat_Aside_L'],positions:{
+   guard:position('Guard (PG/SG)',['Guard','PG','SG']),wing:position('Wing',['Wing','SF'],['Power_Dunk','Step_Back_Three','Bullet_Pass'],{'Power Dunk':'Power_Dunk','Step-Back Three':'Step_Back_Three','Bullet Pass':'Bullet_Pass'}),big:position('Big man',['Big Man','Big man','Big','PF','C'],['Drop_Step','Turnaround_Jumper','Outlet_Pass'],{'Drop Step':'Drop_Step','Turnaround':'Turnaround_Jumper','Outlet Pass':'Outlet_Pass'})}},
   football:{label:'NFL',clips:[],positions:{
    quarterback:position('Quarterback',['Quarterback','QB']),runningBack:position('Running back',['Running Back','Running back','RB'],
     ['Spin_Typhoon','Halfback_Pass','Shoulder_Truck','Goal_Line_Smash','Goal_Line_Smash_L','Stiff_Arm','Stiff_Arm_L'],
@@ -54,7 +54,8 @@ const JAYOAnimationGroups=(()=>{
   'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Slice, Nice':'Nice_Slice'}},
   'women-tennis-coco-gauff':{own:{signature:'Backhand_Blast'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Backhand Blast':'Backhand_Blast'}},
   'men-gridiron-saquon-barkley':{own:{signature:'Reverse_Hurdle'},clips:['Arena_Entrance','Victory','Hurdle_Dodge','Hurdle_Dodge_R'],moves:{'Reverse Hurdle':'Reverse_Hurdle'}},
-  'men-tennis-rafael-nadal':{top:true,own:{signature:'Lasso_Whip'},clips:['Arena_Entrance','Victory'],moves:{'Lasso Whip':'Lasso_Whip'}}
+  'men-tennis-rafael-nadal':{top:true,own:{signature:'Lasso_Whip'},clips:['Arena_Entrance','Victory'],moves:{'Lasso Whip':'Lasso_Whip'}},
+  'women-basketball-aja-wilson':{top:true,own:{signature:'Ace_High',volley:'Rim_Swat'},clips:['Sleeve_Pull','Tambourine','Victory'],moves:{'Ace High':'Ace_High'}}
  };
  const motion=()=>typeof window!=='undefined'&&window.JAYOSportMotion||(typeof module==='object'&&typeof require==='function'?require('./sport-motion.js'):null);
  const sportOf=a=>sports[aliases[a?.sport]||a?.sport]||null;

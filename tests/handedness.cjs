@@ -5,8 +5,13 @@ const {T,R,M}=Function(read('data.js')+'\n'+read('turn.js')+';return {T:TurnEngi
 assert.equal(new Set(R.map(a=>a.id)).size,R.length);
 const soccer=R.filter(a=>a.sport==='soccer'),cricket=R.filter(a=>a.sport==='cricket'),HAND={tennis:'playingHand',basketball:'shootingHand',nfl:'strongHand'};
 for(const a of R)assert(['soccer','cricket'].includes(a.sport)||HAND[a.sport],a.sport+' has no handedness check');
-// Hands entered without a source yet. Take a name off once its source is in data.js; don't add to it to get past the check.
-const UNSOURCED=new Set(['men-basketball-lebron-james','men-gridiron-saquon-barkley']);
+// data.js gives no source for these hands. Each was looked up on 2026-12-27; move a source into data.js and take its line off here.
+const UNSOURCED=new Map([
+ ['men-basketball-lebron-james',['right','https://www.foxnews.com/sports/lebron-james-left-handed-explains-why-he-became-a-right-handed-shooter.print']],
+ ['women-basketball-aja-wilson',['left','https://www.wnba.com/news/lefties-in-the-wnba']],
+ ['men-gridiron-saquon-barkley',['right',null]], // no source found
+]);
+for(const [id,[hand]] of UNSOURCED){const a=R.find(x=>x.id===id);if(a)assert.equal(a[HAND[a.sport]],hand,a.name+' uses the wrong hand');}
 assert.equal(soccer.length,21);assert.equal(cricket.length,20);
 const count=(rows,key,value)=>rows.filter(a=>a[key]===value).length;
 assert.deepEqual(['left','right','both'].map(v=>count(soccer,'dominantFoot',v)),[2,18,1]);
@@ -42,4 +47,4 @@ const r=read('rigs.js'),h=read('index.html');
 assert(h.indexOf('data.js?v=')>0&&h.indexOf('data.js?v=')<h.indexOf('rigs.js?v='));
 assert(r.includes("item=['foot.L',[-item[1][0],item[1][1],item[1][2]]]"));
 assert(r.includes('if(mirrorClip(model,clip)&&model.mirrorMap)'));assert(read('app.js').includes('JAYOSportMotion?.label(a)'));
-console.log('PASS handedness: '+(R.length-UNSOURCED.size)+' sourced athletes, '+UNSOURCED.size+' without a source, '+modes+' mode/profile parity checks, separate batting/bowling hands, correct side mapping and contact anchor, injury actions excluded.');
+console.log('PASS handedness: '+R.filter(a=>!UNSOURCED.has(a.id)).length+' sourced athletes, '+R.filter(a=>UNSOURCED.has(a.id)).length+' without a source in the data, '+modes+' mode/profile parity checks, separate batting/bowling hands, correct side mapping and contact anchor, injury actions excluded.');

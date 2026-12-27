@@ -12,11 +12,12 @@ const manifest={
  'men-basketball-lebron-james':'assets/rigs/LeBron_James.glb.pack?v=1',
  'women-tennis-coco-gauff':'assets/rigs/Coco_Gauff.glb.pack?v=3',
  'men-gridiron-saquon-barkley':'assets/rigs/Saquon_Barkley.glb.pack?v=3',
- 'men-tennis-rafael-nadal':'assets/rigs/Rafael_Nadal.glb.pack?v=2'
+ 'men-tennis-rafael-nadal':'assets/rigs/Rafael_Nadal.glb.pack?v=2',
+ 'women-basketball-aja-wilson':'assets/rigs/Aja_Wilson.glb.pack?v=1'
 };
-const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',LEBRON='men-basketball-lebron-james',BACK='men-gridiron-saquon-barkley';
-// Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis player is one.
-const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===LEBRON||id===BACK||/-tennis-/.test(id);
+const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',BACK='men-gridiron-saquon-barkley';
+// Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis and basketball player is one.
+const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===BACK||/-(tennis|basketball)-/.test(id);
 // Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares.
 const BAT_TIP=[-.38159606,.19295758,.53507179],RACKET_TIP=[-.5607,1.3963,1.2513],RACKET_HEAD=[-.5753,1.4255,.9601];
 // One download per file, shared by the opponent screen and the battle. A dropped connection is tried again.
@@ -251,7 +252,7 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
    bases['Deflect_'+region]=base;bases['Failed_Rally_'+region]=base;
  }
  if(racket){clips.Rally_Return=clips.Backhand_Return;clips.Ultimate_Attack=clips.Nice_Slice||clips.Lasso_Whip||clips.Backhand_Blast||clips.Backhand_Return;clips.Glancing_Deflect=clips.Defensive_Slice;}
- else if(hoops){clips.Ultimate_Attack=clips.Royal_Tomahawk||clips.Power_Dunk;clips.Glancing_Deflect=clips.Swat_Aside;}
+ else if(hoops){clips.Ultimate_Attack=clips.Royal_Tomahawk||clips.Ace_High||clips.Power_Dunk||clips.Drop_Step;clips.Glancing_Deflect=clips.Swat_Aside;}
  else if(back){
   clips.Rally_Return=clips.Goal_Line_Smash;clips.Ultimate_Attack=clips.Reverse_Hurdle;clips.Glancing_Deflect=clips.Stiff_Arm;
   // His hurdle is his dodge, whatever the ball does. It leans as far as the other dodges, so it scales the same way near a screen edge.
@@ -422,8 +423,17 @@ function introPose(model,name,u){
    // Lowers a crown onto his own head, then holds it there. The hands stay beside the face, never in front of it.
    const set=ease((u-.12)/.20);rot('head',-.10*k,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*(.86+.06*set),.62-.34*set+.08*pump,.02],[-x*(.10+.42*set),1,.06],k);
   }else if(name==='Barkley_Win'){
-   // One finger to the sky, the other fist beating his chest.
-   rot('head',-.16*k,0,0);arm('R',[-.72,.70+.06*pump,.10],[-.10,1,.10],k);arm('L',[.80,-.52,.36],[-.88,.34,.46-.34*pump],k);
+   // Right fist up, arm bent. Then his end zone dance from the snow game: bent low, knees high, arms swinging wide, a step every quarter second.
+   // Three swings per loop, and back to the raised fist.
+   const s=u*3,d=ease((s-1)/.16)*(1-ease((s-2.52)/.18)),f=((s-1)/.52+2)%1,step=Math.sin(2*Math.PI*f),up=k*(1-d);
+   const swing=keys=>{const i=Math.floor(f*3)%3,q=ease(f*3-Math.floor(f*3)),a=keys[i],b=keys[(i+1)%3];return a.map((x,j)=>x.map((y,n)=>y+(b[j][n]-y)*q));};
+   const mix=(a,b)=>a.map((x,i)=>x+(b[i]-x)*d);
+   hip.translation=[hip.translation[0],hip.translation[1]+d*(.07*Math.abs(step)-.02),hip.translation[2]];
+   for(const [n,l] of [['L',Math.max(0,step)],['R',Math.max(0,-step)]]){rot('thigh.'+n,-1.05*l*d,0,0);rot('shin.'+n,1.35*l*d,0,0);rot('foot.'+n,.25*l*d,0,0);}
+   rot('spine',.30*d,.16*step*d,-.06*d);rot('chest',.28*d,.22*step*d,-.08*d-.05*step*d);rot('head',-.16*up-.34*d,-.18*step*d,.06*d);
+   // Each swing: both arms wide, then right elbow back and left hand in front, then right arm down and left arm flung out.
+   const R=swing([[[-.74,-.60,.05],[-.26,-.55,.70]],[[-.72,-.22,-.55],[-.20,.12,.95]],[[-.42,-.85,.20],[-.05,-.92,.38]]]),L=swing([[[.74,-.55,.30],[.22,-.62,.70]],[[.66,-.28,.66],[-.62,.16,.70]],[[.72,.18,.62],[.34,.66,.60]]]);
+   arm('R',mix([-.72,.70+.06*pump,.10],R[0]),mix([-.10,1,.10],R[1]),k);arm('L',mix([.80,-.52,.36],L[0]),mix([-.88,.34,.46-.34*pump],L[1]),k);
   }else if(name==='Nadal_Win'){
    // Leans back and roars, racket hand and free fist both pumping beside his head. Written right-handed, like every pose here.
    rot('spine',-.10*k,0,0);rot('head',-.10*k,0,-.06*pump*k);arm('R',[-.66,.24+.12*pump,.20],[.02,1,.18],k);bat([.80,.62,.10],k);arm('L',[.76,.08+.34*pump,.34],[-.16,1,.20],k);

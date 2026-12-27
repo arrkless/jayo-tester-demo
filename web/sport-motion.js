@@ -40,7 +40,8 @@ const JAYOSportMotion=(()=>{
   'men-basketball-lebron-james':{name:'James_Powder_Toss',label:'Tosses powder above his head',duration:1.85,authored:'Powder_Toss'},
   'women-tennis-coco-gauff':{name:'Coco_Dig',label:'Digs with her racket, then pumps her fist',duration:1.9,authored:'Arena_Entrance'},
   'men-gridiron-saquon-barkley':{name:'Barkley_Chest_Pound',label:'Pounds his chest, then a stiff arm',duration:1.85,authored:'Arena_Entrance'},
-  'men-tennis-rafael-nadal':{name:'Nadal_Ritual',label:'Tucks his hair, touches his nose, hops, then pumps his fist',duration:1.85,authored:'Arena_Entrance'}
+  'men-tennis-rafael-nadal':{name:'Nadal_Ritual',label:'Tucks his hair, touches his nose, hops, then pumps his fist',duration:1.85,authored:'Arena_Entrance'},
+  'women-basketball-aja-wilson':{name:'Wilson_Sleeve_Pull',label:'Pulls up the sleeve, then stands tall',duration:1.85,authored:'Sleeve_Pull'}
  };
  // Played just before a signature attack winds up. It ends before the engine's clock starts, so it never changes the dodge timing.
  const signatureIntros={
@@ -58,8 +59,9 @@ const JAYOSportMotion=(()=>{
   'men-soccer-cristiano-ronaldo':{name:'Ronaldo_Win',label:'Cups a hand to his ear',duration:3,loop:1},
   'men-basketball-lebron-james':{name:'James_Win',label:'Crowns himself',duration:3,loop:1},
   'women-tennis-coco-gauff':{name:'Coco_Win',label:'Racket high, fist pumping by her face',duration:3,loop:1,authored:'Victory'},
-  'men-gridiron-saquon-barkley':{name:'Barkley_Win',label:'Finger to the sky, fist on his chest',duration:3,loop:1},
-  'men-tennis-rafael-nadal':{name:'Nadal_Win',label:'Leans back and roars, both fists by his head',duration:3,loop:1}
+  'men-gridiron-saquon-barkley':{name:'Barkley_Win',label:'Raises his fist, then his end zone dance',duration:3,loop:1},
+  'men-tennis-rafael-nadal':{name:'Nadal_Win',label:'Leans back and roars, both fists by his head',duration:3,loop:1},
+  'women-basketball-aja-wilson':{name:'Wilson_Tambourine',label:'Shakes a pink tambourine overhead',duration:3,loop:1,authored:'Tambourine'}
  };
  const win=a=>wins[a?.id]||null;
  const playerIntro=a=>playerIntros[a?.id]||null,sportIntro=a=>sportIntros[a?.sport]||null,signatureIntro=a=>signatureIntros[a?.id]||null;

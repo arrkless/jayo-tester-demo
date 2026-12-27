@@ -132,7 +132,10 @@ const TurnEngine=(()=>{
   'Overhead Smash':{power:[1.01,1,.88],accuracy:[2,0,-9]},
   'Power Dunk':{power:[1.12,1,.70],accuracy:[6,0,-18]},
   'Step-Back Three':{power:[.94,1,1],accuracy:[-2,0,-4]},
-  'Bullet Pass':{power:[1.04,1,.86],accuracy:[4,0,-8]}
+  'Bullet Pass':{power:[1.04,1,.86],accuracy:[4,0,-8]},
+  'Drop Step':{power:[1.12,1,.70],accuracy:[6,0,-18]},
+  'Turnaround':{power:[1.02,1,.94],accuracy:[3,0,-6]},
+  'Outlet Pass':{power:[1,1,.92],accuracy:[2,0,-5]}
  };
  const athleteRange={
   'men-soccer-erling-haaland':{farPower:1.025,farAccuracy:3},

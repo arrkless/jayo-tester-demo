@@ -15,7 +15,8 @@ const JAYOGuide=(()=>{
   'men-basketball-lebron-james':['LeBron James','His dunk is fast, his step-back three hangs. Read the jump, then run.'],
   'women-tennis-coco-gauff':['Coco Gauff','Her Backhand Blast gets to you fastest. Run, then cut back as the red ring stands up.'],
   'men-gridiron-saquon-barkley':['Saquon Barkley','Spin Typhoon hides the ball. Wait for the spin to stop, then run.'],
-  'men-tennis-rafael-nadal':['Nadal','Lasso Whip is his quickest shot. Run, then cut back the moment the red ring stands up.']
+  'men-tennis-rafael-nadal':['Nadal','Lasso Whip is his quickest shot. Run, then cut back the moment the red ring stands up.'],
+  'women-basketball-aja-wilson':['A’ja Wilson','High balls get swatted straight back. Mix in low ones.']
  };
  const store={
   get(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},

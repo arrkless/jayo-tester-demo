@@ -45,7 +45,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
   assert.equal(on(),1);const last=g.tabs.length-1;
   for(const [k,b] of [...g.tabs].entries())if(!b.disabled){b.onclick();assert.equal(on(),k,'tab '+k);assert.notEqual(...both(g));}
   assert.equal(g.S.state.warrior,H,'a tab does not take your warrior when there is someone else');
-  assert([...g.tabs].some(b=>b.disabled)||last===4);}
+  assert([...g.tabs].some(b=>b.disabled)||last===5);}
  // A page that stutters: the row has not moved when it is checked. The pick stands, and the row is sent there again.
  for(const w of [390,1440])for(const stuck of [1,2,9]){const g=game(w);g.open(true);while(g.tick());g.row.stuck=stuck;
   for(const c of [...g.cards]){g.row.stuck=stuck;const id=c.dataset.id;c.onclick();for(let k=0;k<12&&g.tick();k++)assert.equal(g.S.state.picked,id,'the pick holds while the page stutters');
@@ -54,7 +54,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  // A finger resting on the row is never fought, and what it lets go of is picked.
  {const g=game(390);g.open(true);while(g.tick());const x=3*g.w;g.row.on.touchstart({touches:[1]});g.row.scrollLeft=x+40;g.row.on.scroll();g.tick();assert.equal(g.row.scrollLeft,x+40,'the row stays under the finger');g.row.on.touchend({touches:[]});while(g.tick());assert.equal(g.row.scrollLeft,x);assert.equal(g.S.state.picked,g.cards[3].dataset.id);}
  for(const n of [4,9,20])for(const w of [390,1440]){const ids=[H,V,...Array.from({length:n-2},(_,i)=>'x'+i)],g=game(w,ids);g.open(true);
-  assert([...g.tabs].at(-1).disabled===false,'a tab opens once it has a fighter');
+  assert([...g.tabs][4].disabled===false,'the NBA tab opens once it has a fighter');
   assert(g.got.length<n||n<=4,'far fighters are not downloaded yet');
   [...g.cards].forEach((c,i)=>{c.onclick();assert.equal(g.S.state.picked,c.dataset.id);assert(Math.abs(g.row.scrollLeft-i*g.w)<.01,'in the middle');assert.notEqual(...both(g));});
   await new Promise(r=>setImmediate(r));assert.equal(new Set(g.got).size,g.got.length,'nobody is held twice');assert(g.got.includes(ids.at(-1))||n<5,'the one in the middle is loaded');assert(g.got.length<=(w<761?7:9),'far fighters are let go');}

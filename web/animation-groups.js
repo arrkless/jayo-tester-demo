@@ -29,9 +29,16 @@ const JAYOAnimationGroups=(()=>{
   tennis:{label:'Tennis',clips:['Capture_Ready','Capture_Control','Forehand_Drive','Topspin_Lob','Overhead_Smash','Forehand_Return','Backhand_Return','High_Volley','Reflex_Volley','Defensive_Slice','Swing_Miss'],
    moves:{'Forehand Drive':'Forehand_Drive','Topspin Lob':'Topspin_Lob','Overhead Smash':'Overhead_Smash'},positions:{}},
   basketball:{label:'Basketball',clips:['Capture_Ready','Capture_Control','Swat_Aside','Swat_Aside_L'],positions:{
-   guard:position('Guard (PG/SG)',['Guard','PG','SG']),wing:position('Wing',['Wing','SF'],['Power_Dunk','Step_Back_Three','Bullet_Pass'],{'Power Dunk':'Power_Dunk','Step-Back Three':'Step_Back_Three','Bullet Pass':'Bullet_Pass'}),big:position('Big man',['Big Man','Big man','Big','PF','C'],['Drop_Step','Turnaround_Jumper','Outlet_Pass'],{'Drop Step':'Drop_Step','Turnaround':'Turnaround_Jumper','Outlet Pass':'Outlet_Pass'})}},
+   guard:position('Guard (PG/SG)',['Guard','PG','SG'],['Deep_Three','Three_Point_Shot','Quick_Release'],{'Deep Three':'Deep_Three','Three-Point Shot':'Three_Point_Shot','Quick Release':'Quick_Release'}),wing:position('Wing',['Wing','SF'],['Power_Dunk','Step_Back_Three','Bullet_Pass'],{'Power Dunk':'Power_Dunk','Step-Back Three':'Step_Back_Three','Bullet Pass':'Bullet_Pass'}),big:position('Big man',['Big Man','Big man','Big','PF','C'],['Drop_Step','Turnaround_Jumper','Outlet_Pass'],{'Drop Step':'Drop_Step','Turnaround':'Turnaround_Jumper','Outlet Pass':'Outlet_Pass'})}},
+  // Everyone in baseball holds a bat, so the swings that send a ball back are shared. Pitches belong to those who pitch.
+  baseball:{label:'Baseball',clips:['Capture_Ready','Capture_Control','Line_Drive','Pull_Shot','High_Heat','Bunt','Swing_Miss'],positions:{
+   pitcher:position('Pitcher',['Pitcher','P'],['Fastball','Sweeper'],{'Fastball':'Fastball','Sweeper':'Sweeper'}),
+   hitter:position('Hitter',['Hitter','Batter','DH'],['Home_Run'],{'Home Run':'Home_Run'}),
+   twoWay:position('Two-way player',['Two-way'],['Fastball','Sweeper','Home_Run'],{'Fastball':'Fastball','Sweeper':'Sweeper','Home Run':'Home_Run'})}},
   football:{label:'NFL',clips:[],positions:{
-   quarterback:position('Quarterback',['Quarterback','QB']),runningBack:position('Running back',['Running Back','Running back','RB'],
+   quarterback:position('Quarterback',['Quarterback','QB'],
+    ['Capture_Ready','Deep_Bomb','Precision_Pass','Quick_Pass','Quick_Release','Shovel_Pass','Bat_Down','Bat_Down_L'],
+    {'Deep Bomb':'Deep_Bomb','Precision Pass':'Precision_Pass','Quick Pass':'Quick_Pass'}),runningBack:position('Running back',['Running Back','Running back','RB'],
     ['Spin_Typhoon','Halfback_Pass','Shoulder_Truck','Goal_Line_Smash','Goal_Line_Smash_L','Stiff_Arm','Stiff_Arm_L'],
     {'Spin Typhoon':'Spin_Typhoon','Halfback Pass':'Halfback_Pass','Shoulder Truck':'Shoulder_Truck'}),receiver:position('Wide receiver',['Wide Receiver','Wide receiver','WR']),
    // Bigger than the other receivers and better at blocking.
@@ -39,14 +46,15 @@ const JAYOAnimationGroups=(()=>{
    offensiveLine:position('Offensive line',['Offensive Line','Offensive line','OL']),
    defensiveLine:position('Defensive line',['Defensive Line','Defensive line','DL']),linebacker:position('Linebacker',['Linebacker','LB']),defensiveBack:position('Defensive back',['Defensive Back','Defensive back','DB']),kicker:position('Kicker',['Kicker','K'])}}
  };
- const aliases={nfl:'football','american-football':'football',american_football:'football',nba:'basketball',wnba:'basketball'};
+ const aliases={nfl:'football','american-football':'football',american_football:'football',nba:'basketball',wnba:'basketball',mlb:'baseball'};
  // What a fighter should have that nobody else does. Top athletes get all eight, everyone else the first three.
- const slots={intro:'Intro',win:'Win celebration',signature:'Signature attack',lead:'Lead-in to the signature attack',volley:'Own volley or block',attack:'Own regular attack',secondWin:'Second win celebration',loss:'Own reaction to losing'};
+ const slots={intro:'Intro',win:'Win celebration',signature:'Signature attack',lead:'Second celebration around the signature attack',volley:'Own volley or block',attack:'Own regular attack',secondWin:'Second win celebration',loss:'Own reaction to losing'};
  const basic=['intro','win','signature'],full=Object.keys(slots);
- // own: the clip for each slot (intro, win and lead come from sport-motion.js). clips: anything else only they have.
+ // own: the clip for each slot (intro, win, lead and secondWin come from sport-motion.js). clips: anything else only they have.
  const athletes={
   'men-soccer-erling-haaland':{top:true,own:{volley:'Header_Volley'}},
   'men-soccer-cristiano-ronaldo':{top:true,own:{signature:'Sky_Bicycle',volley:'Header_Volley'},clips:['Arena_Entrance','Victory','Siu'],moves:{'Sky Bicycle':'Sky_Bicycle'}},
+  'men-soccer-lionel-messi':{top:true,own:{signature:'Maestro_Strike',attack:'Dribble_Shot'},clips:['Arms_Wide','Sky_Point','Shirt_Held','Free_Kick_Walk','Boot_Tie'],moves:{'Maestro Strike':'Maestro_Strike','Dribble Shot':'Dribble_Shot'}},
   'men-soccer-gianluigi-donnarumma':{own:{},clips:['Arena_Entrance','Victory','Golden_Glove','Wingspan'],moves:{'Golden Glove':'Golden_Glove','Meteor Punt':'Power_Punt'}},
   'men-soccer-virgil-van-dijk':{own:{signature:'Super_Slide'},clips:['Arena_Entrance','Victory','Tower_Header'],moves:{'Super Slide':'Super_Slide','Tower Header':'Tower_Header'}},
   'men-cricket-virat-kohli':{top:true,own:{}},
@@ -54,8 +62,12 @@ const JAYOAnimationGroups=(()=>{
   'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Slice, Nice':'Nice_Slice'}},
   'women-tennis-coco-gauff':{own:{signature:'Backhand_Blast'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Backhand Blast':'Backhand_Blast'}},
   'men-gridiron-saquon-barkley':{own:{signature:'Reverse_Hurdle'},clips:['Arena_Entrance','Victory','Hurdle_Dodge','Hurdle_Dodge_R'],moves:{'Reverse Hurdle':'Reverse_Hurdle'}},
+  'men-gridiron-tom-brady':{own:{signature:'Perfect_Spiral',attack:'Quarterback_Sneak'},clips:['Arena_Entrance','Victory','Fist_Pump','Triple_Headbutt'],moves:{'Perfect Spiral':'Perfect_Spiral','QB Sneak':'Quarterback_Sneak'}},
   'men-tennis-rafael-nadal':{top:true,own:{signature:'Lasso_Whip'},clips:['Arena_Entrance','Victory'],moves:{'Lasso Whip':'Lasso_Whip'}},
-  'women-basketball-aja-wilson':{top:true,own:{signature:'Ace_High',volley:'Rim_Swat'},clips:['Sleeve_Pull','Tambourine','Victory'],moves:{'Ace High':'Ace_High'}}
+  'men-basketball-stephen-curry':{top:true,own:{signature:'Splash_Barrage',volley:'Touch_Pass'},clips:['Two_Ball_Dribble','Victory','Shimmy','Look_Away'],moves:{'Splash Barrage':'Splash_Barrage'}},
+  'women-basketball-aja-wilson':{top:true,own:{signature:'Ace_High',volley:'Rim_Swat'},clips:['Sleeve_Pull','Tambourine','Victory'],moves:{'Ace High':'Ace_High'}},
+  'men-basketball-shaquille-oneal':{top:true,own:{signature:'Earthshaker_Dunk',volley:'Paint_Wall',attack:'Black_Tornado'},clips:['Giant_Stomp','Crowd_Wave','Victory'],moves:{'Earthshaker Dunk':'Earthshaker_Dunk','Drop Step':'Black_Tornado'}},
+  'men-baseball-shohei-ohtani':{top:true,own:{signature:'Two_Way_Blast'},clips:['Arena_Entrance','Victory','Called_Shot','Bat_Toss','Tea_Whisk'],moves:{'Two-Way Blast':'Two_Way_Blast'}}
  };
  const motion=()=>typeof window!=='undefined'&&window.JAYOSportMotion||(typeof module==='object'&&typeof require==='function'?require('./sport-motion.js'):null);
  const sportOf=a=>sports[aliases[a?.sport]||a?.sport]||null;
@@ -63,13 +75,13 @@ const JAYOAnimationGroups=(()=>{
  // Broadest first: a tight end is a wide receiver, then a tight end.
  function positionsOf(a){const all=sportOf(a)?.positions||{},chain=[];for(let p=positionOf(a);p;p=all[p.of])chain.unshift(p);return chain;}
  const names=list=>[...new Set(list.filter(Boolean))];
- function own(a){const m=motion();return {...athletes[a?.id]?.own,intro:m?.playerIntro(a)?.name,win:m?.win(a)?.name,lead:m?.signatureIntro(a)?.name};}
+ function own(a){const m=motion(),more=(m?.allCelebrations(a)||[]).slice(1);return {...athletes[a?.id]?.own,intro:m?.playerIntro(a)?.name,win:m?.win(a)?.name,lead:more.find(c=>!m.celebrationsFor(a,'win').includes(c))?.name,secondWin:more.find(c=>m.celebrationsFor(a,'win').includes(c))?.name};}
  // The fighter's groups, from shared to personal: everyone, sport, position (none in tennis, two for a tight end), athlete.
  function layers(a){
   const sport=sportOf(a),mine=athletes[a?.id],m=motion(),out=[{level:'everyone',label:'Everyone',clips:everyone}];
   if(sport)out.push({level:'sport',label:sport.label,moves:sport.moves,clips:names([...sport.clips,...(m?.library(a.sport)||[]).map(c=>c.name),m?.sportIntro(a)?.name])});
   for(const pos of positionsOf(a))out.push({level:'position',label:pos.label,moves:pos.moves,clips:pos.clips});
-  out.push({level:'athlete',label:a?.name||'Athlete',moves:mine?.moves,clips:names([...Object.values(own(a)),...(mine?.clips||[])])});
+  out.push({level:'athlete',label:a?.name||'Athlete',moves:mine?.moves,clips:names([...Object.values(own(a)),...(m?.allCelebrations(a)||[]).flatMap(c=>[c.name,m.shortOf(c).name]),...(mine?.clips||[])])});
   return out;
  }
  const groupOf=(a,clip)=>layers(a).reverse().find(l=>l.clips.includes(clip))||null;

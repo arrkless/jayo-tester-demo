@@ -22,7 +22,8 @@ const cards=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+
   // Left over means another sport's; anything else has been forgotten.
   const elsewhere=new Set(Object.values(G.sports).filter(s=>s!==G.sportOf(a)).flatMap(s=>s.clips)),lost=other.filter(c=>!elsewhere.has(c));
   assert.equal(lost.length,0,a.name+': not in any group: '+lost.join(', ')+'. Add them to animation-groups.js.');
-  for(const l of G.layers(a)){for(const c of l.clips)assert(clips.includes(c),a.name+' has no '+c+', listed under '+l.label);for(const [move,c] of Object.entries(l.moves||{})){assert(l.clips.includes(c)||G.groupOf(a,c),move+' plays '+c+', which is in no group');for(const ultimate of [false,true])assert.equal(battleClip({name:move,type:'Attack',ultimate},a),c,a.name+': '+move+' in battle');}}
+  for(const l of G.layers(a)){for(const c of l.clips)assert(clips.includes(c),a.name+' has no '+c+', listed under '+l.label);for(const [move,mine] of Object.entries(l.moves||{})){const c=G.moveClip(a,move)||mine; // a fighter's own version of a shared move wins
+   assert(l.clips.includes(c)||G.groupOf(a,c),move+' plays '+c+', which is in no group');for(const ultimate of [false,true])assert.equal(battleClip({name:move,type:'Attack',ultimate},a),c,a.name+': '+move+' in battle');}}
   assert.equal(groups.reduce((n,g)=>n+g.clips.length,other.length),clips.length);
   console.log(a.name+(G.isTop(a)?' (top)':''),clips.length+':',groups.map(g=>g.label+' '+g.clips.length).join(', ')+', left over '+other.length);
   const need=G.missing(a);if(need.length)console.log('   still to make: '+need.map(s=>G.slots[s]).join(', '));

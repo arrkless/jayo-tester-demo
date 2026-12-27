@@ -30,8 +30,7 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
   const tip=v=>{const h=world(v,'hand.R');return [0,1,2].map(i=>h[i]*tipIn[0]+h[4+i]*tipIn[1]+h[8+i]*tipIn[2]+h[12+i]);};
   // How close the bat, from the grip to its tip, comes to the middle of the head.
   const clear=v=>{const a=at(v,'hand.R'),b=tip(v),c=at(v,'head').map((x,i)=>x+(i===1?.22:0));let d=9;for(let i=0;i<=20;i++)d=Math.min(d,Math.hypot(...c.map((x,k)=>x-a[k]-(b[k]-a[k])*i/20)));return d;};
-  const lead=M.signatureIntro(athlete);
-  for(const c of [own,M.sportIntro(athlete),lead].filter(Boolean)){
+  for(const c of [own,M.sportIntro(athlete)].filter(Boolean)){
    const clip=m.clips[c.name];assert(clip,c.name+' is missing');assert(c.duration>=.6&&c.duration<=1.9,c.name+' lasts '+c.duration);assert(Math.abs(clip.duration-c.duration)<.02,c.name+' length');
    assert(!clip.channels.length===!c.authored,c.name+(c.authored?' should come from the model':' is posed'));
    const frames=Array.from({length:49},(_,i)=>rig.pose(m,clip,clip.duration*i/48));let feet=0,near=9,jump=0;
@@ -43,10 +42,17 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
    console.log(c.name.padEnd(24),clip.duration.toFixed(2)+'s','feet moved',feet.toFixed(3),m.hasBat?'bat clear of head by '+near.toFixed(2):'');
    if(c===own){middle[id]=[.35,.5,.65].map(u=>rig.pose(m,clip,clip.duration*u));shape[id]=middle[id].map(v=>['L','R'].flatMap(s=>[['upper_arm','forearm'],['forearm','hand']].map(([a,b])=>{const p=at(v,a+'.'+s),q=at(v,b+'.'+s),d=q.map((x,i)=>x-p[i]),l=Math.hypot(...d);return d.map(x=>x/l);})));}
   }
-  // The win celebration works from its first frame, moves smoothly, and ends where its loop begins.
-  const won=M.win(athlete),party=m.clips[won.name],shots=Array.from({length:181},(_,i)=>rig.pose(m,party,party.duration*i/180));
+  // Around a signature attack each celebration is short, moves smoothly, ends in the idle stance and keeps the bat off his face.
+  for(const c of M.allCelebrations(athlete)){
+   const part=M.shortOf(c),clip=m.clips[part.name];assert(clip&&clip.duration===part.seconds&&part.seconds>=.6&&part.seconds<=1.3,part.name+' lasts '+part.seconds);assert(!clip.win&&!clip.loop,part.name+' ends by itself');assert(!c.authored||m.clips[c.authored],c.name+': '+c.authored+' is not in the model');
+   const n=Math.round(part.seconds*60),frames=Array.from({length:n+1},(_,i)=>rig.pose(m,clip,part.seconds*i/n));let near=9;
+   for(const [k,v] of frames.entries()){assert(v.every(b=>b.rotation.every(Number.isFinite)&&b.translation.every(Number.isFinite)),part.name+' broke');if(k)assert(between(v,frames[k-1])<3.2,part.name+' jumps at '+(k/60).toFixed(2)+'s: '+between(v,frames[k-1]).toFixed(2));if(m.hasBat)near=Math.min(near,clear(v));}
+   assert(between(frames[n],idle)<.02,part.name+' does not end in the idle stance');assert(Math.max(...frames.map(v=>between(v,idle)))>1.5,part.name+' hardly moves');if(m.hasBat)assert(near>.2,part.name+': the bat comes within '+near.toFixed(2)+' of the head');
+  }
+  // Win celebrations work from the first frame, move smoothly, and end where the loop begins.
+  for(const won of M.celebrationsFor(athlete,'win')){const party=m.clips[won.name],shots=Array.from({length:181},(_,i)=>rig.pose(m,party,party.duration*i/180));
   for(const [k,v] of shots.entries()){assert(v.every(b=>b.rotation.every(Number.isFinite)&&b.translation.every(Number.isFinite)),won.name+' broke');if(k)assert(between(v,shots[k-1])<3.2,won.name+' jumps at '+(k/60).toFixed(2)+'s: '+between(v,shots[k-1]).toFixed(2));}
-  assert(between(shots[180],rig.pose(m,party,won.loop))<.05,won.name+' does not loop cleanly');
+  assert(between(shots[180],rig.pose(m,party,won.loop))<.05,won.name+' does not loop cleanly');}
   // In the idle stance his palms face his legs, so across the hand is the way they face. Flexing, they face his head.
   if(id.includes('haaland'))for(const s of ['L','R']){const inward=world(middle[id][1],'hand.'+s)[0];assert(inward>.6,'his '+s+' fist faces his head: '+inward.toFixed(2));}
   // The opponent screen leaves room for the whole intro: how far it goes to the side and up, as drawn there.
@@ -67,11 +73,6 @@ const between=(a,b)=>a.reduce((s,q,i)=>s+Math.acos(Math.min(1,Math.abs(q.rotatio
  }
  // On average over three moments: two different intros can pass through the same pose for an instant.
  for(const a of PLAYABLE)for(const b of PLAYABLE)if(a<b){const d=shape[a].map((v,i)=>v.reduce((s,q,k)=>s+Math.acos(Math.max(-1,Math.min(1,q.reduce((x,y,n)=>x+y*shape[b][i][k][n],0)))),0)).reduce((x,y)=>x+y/3,0);console.log('arms differ by',d.toFixed(2),a.split('-').pop(),b.split('-').pop());assert(d>1,a+' and '+b+' look alike ('+d.toFixed(2)+')');}
- // The signature lead-in is over before the engine's clock starts, and Reduce Motion skips it.
- const src=app.match(/async function signatureLead\([\s\S]*?\n\}/)[0],kohli=roster.find(a=>a.id===VIRAT);
- const run=async(calm,ultimate)=>{let waited=0,played=null;const f=new Function('reduced','window','p','e','playCosmetic','wait','turnToken','return '+src)(()=>calm,win,()=>({athlete:kohli}),()=>({athlete:kohli}),(s,n)=>played=n,async ms=>{waited+=ms;},1);assert.equal(await f('e',{ultimate},1),true);return [played,waited];};
- assert.deepEqual(await run(false,true),['Kohli_Bat_Twirl',750]);assert.deepEqual(await run(true,true),[null,0]);assert.deepEqual(await run(false,false),[null,0]);
- assert(app.indexOf('await signatureLead(')>0&&app.indexOf('await signatureLead(')<app.indexOf('await animateTrackingContact(shot,sender'),'it plays before the shot');
  // Picking a fighter on the pedestals, with the screen's own code and a stand-in clock.
  {const sel=read('select.js'),body=sel.slice(sel.indexOf(' const EASE='),sel.indexOf(' function standing(')),pickSrc=sel.match(/ function pick\(id,focus\)\{[\s\S]*?\n \}/)[0];
   const desk=calm=>new Function('calm','window','performance','cards','root','VIRAT','let picked=VIRAT,pickedAt=0;const choose=id=>{picked=id;},cardOf=()=>null,center=()=>{},loadNear=()=>{};'+body+pickSrc+'return {pick,introNow};')({matches:calm},win,{now:()=>0},[],null,VIRAT);

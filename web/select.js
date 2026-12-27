@@ -3,7 +3,7 @@
 // JAYOSelect.open() resolves with {me,foe}, two different fighter ids, or null when it was closed without starting.
 window.JAYOSelect=(()=>{
  // Tabs in order, and the ROSTER sports each one holds. A tab with nobody in it says so and can't be picked.
- const SPORTS=[['Football',['soccer']],['Cricket',['cricket']],['Tennis',['tennis']],['NFL',['nfl','football']],['NBA',['basketball','nba']]];
+ const SPORTS=[['Football',['soccer']],['Cricket',['cricket']],['Tennis',['tennis']],['NFL',['nfl','football']],['NBA',['basketball','nba']],['MLB',['baseball']]];
  const HAALAND='men-soccer-erling-haaland',athlete=id=>ROSTER.find(a=>a.id===id);
  // Left to right by sport, and within a sport in the order of index.html.
  function bySport(list){const k=c=>{const i=SPORTS.findIndex(s=>s[1].includes(athlete(c.dataset.id)?.sport));return i<0?SPORTS.length:i;};const all=list.map((c,i)=>[k(c),i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);all.forEach(c=>c.parentElement.append(c));return all;}
@@ -21,9 +21,14 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   [VIRAT]:{az:.12,feet:[.229,0,.001],reach:[1.8,1.13,4.06]},
   'men-soccer-gianluigi-donnarumma':{az:.30,feet:[-.034,0,.078],reach:[1.68,1.75,3.2]},
   'men-soccer-cristiano-ronaldo':{az:.24,feet:[-.029,0,.086],reach:[1.1,1,3.72]},
+  'men-soccer-lionel-messi':{az:-.30,feet:[.034,0,.093],reach:[1.21,1.27,3.12]},
   'men-gridiron-saquon-barkley':{az:-.30,feet:[.034,0,.093],reach:[.78,1.22,3.16]},
+  'men-gridiron-tom-brady':{az:-.30,feet:[.034,0,.093],reach:[.82,.92,3.2]},
   'men-tennis-rafael-nadal':{az:.34,feet:[-.037,0,.098],reach:[.9,.9,3.4]},
-  'women-basketball-aja-wilson':{az:-.16,feet:[.020,0,.074],reach:[.8,.9,3.25]}
+  'men-basketball-stephen-curry':{az:-.16,feet:[.021,0,.074],reach:[.86,.90,3.68]},
+  'women-basketball-aja-wilson':{az:-.16,feet:[.020,0,.074],reach:[.8,.9,3.25]},
+  'men-basketball-shaquille-oneal':{az:-.16,feet:[.021,0,.074],reach:[1.1,1.1,3.1]},
+  'men-baseball-shohei-ohtani':{az:.32,feet:[-.035,0,.096],reach:[.8,.8,3.55]}
  };
  let arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 

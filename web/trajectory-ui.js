@@ -13,6 +13,7 @@ const JAYOTrajectory=(()=>{
    x=from.x+(to.x-from.x)*(t<.45?mid*Math.sin(t/.45*Math.PI/2):mid+(1-mid)*Math.pow((t-.45)/.55,1.5));
    const ground=from.y+(to.y-from.y)*t,peak=stageHeight*(path==='METEOR'?.2:.24);y=ground+(Math.min(peak,ground)-ground)*lift;
   }
+  if(path==='QUAKE')return quake(from,to,t,stageHeight);
   if(path==='HIGH ARC')y-=wave*Math.min(100,stageHeight*.18);
   if(path==='CURVE')y-=wave*42;
   if(path==='LOW SKIM')y+=wave*30;
@@ -20,6 +21,15 @@ const JAYOTrajectory=(()=>{
   if(path==='TOPSPIN')y-=Math.sin(Math.PI*Math.pow(t,.72))*(1-t*t*t)*Math.min(120,stageHeight*.23);
   // 'DRIVEN', a headed volley, keeps the straight line: from the forehead flat down to the feet.
   return {x,y};
+ }
+ // Earthshaker Dunk: slammed into the court under the rim, up and out of the picture at the same speed, then down from above on the opponent.
+ // It waits up there until both his feet are back on the ground. Looks only: the landing spot and time are the engine's.
+ const SLAM=.07,FALL=.54;
+ function quake(from,to,t,stageHeight){
+  const floor=Math.max(from.y+20,to.y+stageHeight*.17),x0=from.x+(to.x-from.x)*.07,speed=(floor-from.y)/SLAM;
+  if(t<SLAM)return {x:from.x+(x0-from.x)*t/SLAM,y:from.y+speed*t,phase:'slam'};
+  if(t<FALL){const y=floor-speed*(t-SLAM);return {x:x0+(to.x-x0)*(t-SLAM)*.5,y,phase:y<-stageHeight*.2?'gone':'up'};}
+  const k=(t-FALL)/(1-FALL),top=-stageHeight*.35;return {x:to.x+(from.x-to.x)*.16*(1-k),y:top+(to.y-top)*Math.pow(k,1.35),phase:'fall'};
  }
  // How big the bomb punt looks: 0 is its real size, 1 its biggest, at the top. It is back to real size before it lands. Looks only.
  function swell(t){t=clamp(t,0,1);if(t<.45)return Math.pow(Math.sin(t/.45*Math.PI/2),1.6);const k=(t-.45)/.45;return k>=1?0:Math.pow(Math.cos(k*Math.PI/2),1.6);}
@@ -41,7 +51,7 @@ const JAYOTrajectory=(()=>{
   return {x:(from.x+(to.x-from.x)*u)*(1-k)+lens.x*k,y:(from.y+(to.y-from.y)*u)*(1-k)+lens.y*k,grow};
  }
  function samples(from,to,progress,path,height,segments=24,curve=null){
-  const start=clamp(progress,0,1);
+  const start=clamp(path==='QUAKE'?Math.max(progress,FALL):progress,0,1); // only the fall is worth reading
   return Array.from({length:segments+1},(_,i)=>curve?lensPoint(from,to,start+(1-start)*i/segments,curve):point(from,to,start+(1-start)*i/segments,path,height));
  }
  function trace(ctx,points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}

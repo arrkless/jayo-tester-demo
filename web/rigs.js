@@ -9,16 +9,21 @@ const manifest={
  'men-soccer-virgil-van-dijk':'assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1',
  'men-tennis-carlos-alcaraz':'assets/rigs/Carlos_Alcaraz.glb.pack?v=3',
  'men-soccer-cristiano-ronaldo':'assets/rigs/Cristiano_Ronaldo.glb.pack?v=3',
+ 'men-soccer-lionel-messi':'assets/rigs/Lionel_Messi.glb.pack?v=1',
  'men-basketball-lebron-james':'assets/rigs/LeBron_James.glb.pack?v=1',
  'women-tennis-coco-gauff':'assets/rigs/Coco_Gauff.glb.pack?v=6',
  'men-gridiron-saquon-barkley':'assets/rigs/Saquon_Barkley.glb.pack?v=3',
+ 'men-gridiron-tom-brady':'assets/rigs/Tom_Brady.glb.pack?v=2',
  'men-tennis-rafael-nadal':'assets/rigs/Rafael_Nadal.glb.pack?v=3',
- 'women-basketball-aja-wilson':'assets/rigs/Aja_Wilson.glb.pack?v=1'
+ 'men-basketball-stephen-curry':'assets/rigs/Stephen_Curry.glb.pack?v=1',
+ 'women-basketball-aja-wilson':'assets/rigs/Aja_Wilson.glb.pack?v=1',
+ 'men-basketball-shaquille-oneal':'assets/rigs/Shaquille_ONeal.glb.pack?v=1',
+ 'men-baseball-shohei-ohtani':'assets/rigs/Shohei_Ohtani.glb.pack?v=2'
 };
-const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',BACK='men-gridiron-saquon-barkley';
-// Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis and basketball player is one.
-const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===BACK||/-(tennis|basketball)-/.test(id);
-// Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares.
+const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',MESSI='men-soccer-lionel-messi';
+// Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis, basketball, baseball and American football player is one.
+const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===MESSI||/-(tennis|basketball|baseball|gridiron)-/.test(id);
+// Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares. A baseball bat is held the same way.
 const BAT_TIP=[-.38159606,.19295758,.53507179],RACKET_TIP=[-.5607,1.3963,1.2513],RACKET_HEAD=[-.5753,1.4255,.9601];
 // One download per file, shared by the opponent screen and the battle. A dropped connection is tried again.
 const downloads=new Map(),filesOf=url=>[url,url.replace('.glb.','.jcm.')];
@@ -276,7 +281,7 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
  try{if(primitives.length===1)corrections=await loadCorrectives(url,primitives[0].vertexCount);}catch(err){console.warn('JAYO corrective load fallback:',err);}
  for(const name of ['Sidestep_Dodge','Duck_Dodge','Jump_Dodge'])clips[name]={procedural:name,duration:1,channels:[]};
  // A racket is carried, lowered and kept clear of the head the same way as a bat.
- const racket=athlete?.sport==='tennis',hasBat=racket||url.includes('Virat_Kohli');
+ const baseball=athlete?.sport==='baseball',racket=baseball||athlete?.sport==='tennis',lefty=racket&&window.JAYOSportMotion?.preferredSide(athlete)==='left',hasBat=racket||url.includes('Virat_Kohli');
  // V108 original bone-space production clips. Shared rig names, distinct
  // sport-specific posing; authored attack contact is retained exactly.
  const newDur={Forward_Run:1,Backpedal:1,Pivot_Plant:.42,Brake_Stop:.36,Backward_Dodge:.65,
@@ -284,22 +289,24 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
    Arena_Entrance:.46,Switch_Out:.35,Switch_In:.45,Victory:1.5,Defeat:1.25};
  // These fighters ship their own keyframed clips. Keep those, and mark the ones that are pure
  // presentation so a sustained injury still shows through them exactly as it does for Haaland.
- const defender=url.includes('Virgil'),hoops=athlete?.sport==='basketball',back=url.includes('Barkley'),keeper=defender||racket||hoops||back||url.includes('Donnarumma');
+ const defender=url.includes('Virgil'),hoops=athlete?.sport==='basketball',back=url.includes('Barkley'),passer=!hoops&&!!clips.Quick_Release,keeper=defender||racket||hoops||back||passer||url.includes('Donnarumma');
  if(keeper){for(const n of ['Capture_Ready','Arena_Entrance','Wingspan','Victory'])if(clips[n])clips[n].cosmetic=true;}
  for(const [name,duration] of Object.entries(newDur))if(!keeper||!clips[name])clips[name]={procedural:name,choreo:true,duration,channels:[]};
  const bases={Rally_Return:hasBat?'Cover_Drive':'Cannon_Shot',Ultimate_Attack:hasBat?'Six_Smash':'Cannon_Shot',Glancing_Deflect:hasBat?'Forward_Block':'Body_Shield'};
  for(const [region,base] of Object.entries({Head:'Head_Clutch',Arm:'Arm_Grab',Leg:'Limp',Body:'Body_Recoil'})){
    bases['Deflect_'+region]=base;bases['Failed_Rally_'+region]=base;
  }
- if(racket){clips.Rally_Return=clips.Backhand_Return;clips.Ultimate_Attack=clips.Nice_Slice||clips.Lasso_Whip||clips.Backhand_Blast||clips.Backhand_Return;clips.Glancing_Deflect=clips.Defensive_Slice;}
- else if(hoops){clips.Ultimate_Attack=clips.Royal_Tomahawk||clips.Ace_High||clips.Power_Dunk||clips.Drop_Step;clips.Glancing_Deflect=clips.Swat_Aside;}
+ if(baseball){clips.Rally_Return=clips.Line_Drive;clips.Ultimate_Attack=clips.Two_Way_Blast||clips.Home_Run;clips.Glancing_Deflect=clips.Bunt;}
+ else if(racket){clips.Rally_Return=clips.Backhand_Return;clips.Ultimate_Attack=clips.Nice_Slice||clips.Lasso_Whip||clips.Backhand_Blast||clips.Backhand_Return;clips.Glancing_Deflect=clips.Defensive_Slice;}
+ else if(hoops){clips.Ultimate_Attack=clips.Royal_Tomahawk||clips.Ace_High||clips.Earthshaker_Dunk||clips.Splash_Barrage||clips.Power_Dunk||clips.Drop_Step||clips.Deep_Three;clips.Glancing_Deflect=clips.Swat_Aside;}
  else if(back){
   clips.Rally_Return=clips.Goal_Line_Smash;clips.Ultimate_Attack=clips.Reverse_Hurdle;clips.Glancing_Deflect=clips.Stiff_Arm;
   // His hurdle is his dodge, whatever the ball does. It leans as far as the other dodges, so it scales the same way near a screen edge.
   clips.Hurdle_Dodge.hurdle=clips.Hurdle_Dodge_R.hurdle=true;
- }else if(keeper){clips.Ultimate_Attack=defender?clips.Super_Slide||clips.Tower_Header:clips.Golden_Glove;clips.Glancing_Deflect=defender?clips.Slide_Block:clips.Derby_Stretch;}
+ }else if(passer){clips.Rally_Return=clips.Quick_Release;clips.Ultimate_Attack=clips.Perfect_Spiral||clips.Deep_Bomb;clips.Glancing_Deflect=clips.Bat_Down;}
+ else if(keeper){clips.Ultimate_Attack=defender?clips.Super_Slide||clips.Tower_Header:clips.Golden_Glove;clips.Glancing_Deflect=defender?clips.Slide_Block:clips.Derby_Stretch;}
  for(const [name,base] of Object.entries(bases))if(!clips[name])clips[name]={procedural:name,choreo:true,base,duration:clips[base].duration,channels:[]};
- const sport=racket?'tennis':hasBat?'cricket':athlete?.sport||'soccer';
+ const sport=hasBat&&!racket?'cricket':athlete?.sport||'soccer';
  // Named sport families exist only on the appropriate rig. Shared legacy
  // clips stay available for production QA and non-sport-specific actions.
  for(const spec of window.JAYOSportMotion?.library(sport)||[]){
@@ -308,14 +315,18 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
  }
  // Intros: the player's own, their sport's, and the lead-in to a signature attack.
  for(const c of window.JAYOSportMotion?.introClips(athlete)||[])clips[c.name]=c.authored&&clips[c.authored]?{...clips[c.authored],base:c.authored,cosmetic:true}:{procedural:c.name,choreo:true,intro:true,duration:c.duration,channels:[]};
- const won=window.JAYOSportMotion?.win(athlete);if(won)clips[won.name]=won.authored&&clips[won.authored]?{...clips[won.authored],base:won.authored,cosmetic:true,win:true,loop:won.loop,duration:won.duration}:{procedural:won.name,choreo:true,win:true,loop:won.loop,duration:won.duration,channels:[]};
+ // Celebrations: whole for a win, and cut short, ending in the idle stance, around a signature attack (part: the whole one it is cut from).
+ for(const c of window.JAYOSportMotion?.allCelebrations(athlete)||[]){
+  const whole=clips[c.name]=c.authored&&clips[c.authored]?{...clips[c.authored],base:c.authored,cosmetic:true,win:true,camera:c.camera,loop:c.loop,duration:c.duration}:{procedural:c.name,choreo:true,win:true,camera:c.camera,loop:c.loop,duration:c.duration,channels:[]};
+  const short=window.JAYOSportMotion.shortOf(c);clips[short.name]={celebration:true,choreo:true,part:whole,duration:short.seconds,channels:[]};
+ }
  // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
  // Retarget joint motion without flipping the mesh, then transfer sparse
  // pre-skin corrective deltas to nearby reflected rest vertices.
  const mirrored=window.JAYOSportMotion?.preferredSide(athlete)==='left'&&athlete?.sport==='soccer';
  const mirrorMap=mirrored&&primitives.length===1?reflectVertexMap(acc(j.meshes[0].primitives[0].attributes.POSITION)[0]):null;
  const free=()=>{for(const p of primitives)gl.deleteVertexArray(p.vao);buffers.forEach(b=>gl.deleteBuffer(b));textureCache.forEach(t=>gl.deleteTexture(t));};
- return{free,j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat,racket,keeper,lefty:racket&&athlete.playingHand==='left',painted:keeper||url.includes('Ronaldo'),evadeDir:(side==='p'?-1:1)*(racket&&athlete.playingHand==='left'?-1:1)};}
+ return{free,j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat,racket,keeper,lefty,painted:keeper||/Ronaldo|Messi/.test(url),evadeDir:(side==='p'?-1:1)*(lefty?-1:1)};}
 function reflectVertexMap(pos){
  // Destination -> nearest reflected source; bound distance so unmatched
  // asymmetric details do not inherit unrelated corrections.
@@ -335,7 +346,7 @@ function reflectVertexMap(pos){
   }map[i]=which;
  }return map;
 }
-// Left-handed tennis players hold the racket in the left hand and their own clips are left-handed. Every pose in this file is worked out
+// Left-handed tennis players and hitters hold the racket or bat in the left hand and their own clips are left-handed. Every pose in this file is worked out
 // for a right-hander, so their clips are turned round when read and the finished pose is turned back in skeleton().
 function flip(model,values){
  const twin=model.twin??=(()=>{const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i]));return model.j.nodes.map(n=>ids.get((n.name||'').replace(/\.([LR])$/,(_,s)=>'.'+(s==='L'?'R':'L'))));})();
@@ -495,8 +506,8 @@ function introPose(model,name,u){
   const k=hold(.02,.26,.82,.98),nod=ease(beat(.52,.12))+.6*ease(beat(.72,.09));
   rot('spine',-.05*k,0,0);rot('chest',-.06*k,0,0);rot('head',-.10*k+.30*nod,0,0);
   arm('L',[.42,-.78,.50],[-.93,.16,.36],k);arm('R',[-.42,-.86,.40],[.93,.22,.30],k);
- }else if(name==='Tennis_Intro'){
-  // Swings the racket loose, left and right, then points it at the opponent.
+ }else if(name==='Tennis_Intro'||name==='Baseball_Intro'){
+  // Swings the racket or bat loose, left and right, then points it at the opponent.
   const k=hold(.02,.24,.80,.98),point=ease((u-.50)/.14)*(1-ease((u-.80)/.16)),swing=(ease(beat(.20,.12))-ease(beat(.38,.12)))*(1-point);
   rot('spine',.06*k,.10*point+.14*swing,0);rot('head',-.05*k,-.10*swing,0);arm('R',[-.42-.16*swing,-.72+.50*point,.42+.45*point],[.10-.45*swing,-.05+.10*point,1],k);bat([.10-.85*swing,.72-.50*point,.60+.40*point],k);arm('L',[.72,-.62,.20],[-.30,-.10,.85],k*.7);
  }else if(name==='Soccer_Intro'){
@@ -701,6 +712,7 @@ function chestCradle(model,values,idle,amount,kind='arm'){
   return raw;
  }
  function pose(model,sourceClip,t,canonical=false){
+ if(sourceClip.part){const v=pose(model,sourceClip.part,t,canonical),k=Math.min(1,(sourceClip.duration-t)/.24);return k>=1?v:blendPose(poseRaw(model,model.clips.Idle,0),v,k<=0?0:k*k*(3-2*k));}
  const raw=poseRaw(model,sourceClip,t);
  const arm=sourceClip===model.clips.Arm_Grab,limp=sourceClip===model.clips.Limp;
  if(arm||limp){const f=Math.max(0,Math.min(1,t/(sourceClip.duration||1))),envelope=Math.min(1,f/.22,(1-f)/.22),idle=poseRaw(model,model.clips.Idle,0);chestCradle(model,raw,idle,envelope*envelope*(3-2*envelope),arm?'arm':'leg');}
@@ -928,7 +940,7 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
  // The winner: full body first, then a push in to the face and raised arms.
  const PUSH=[{zoom:1.12,y:.30},{zoom:.64,y:1.22}],PUSH_MS=1700;let pushAt=0;
  // Full body, close up, and beside the XP. A celebration that reaches higher brings its own three.
- const winShots=()=>window.JAYOSportMotion?.win(typeof ROSTER!=='undefined'?ROSTER.find(a=>a.id===currentId):null)?.camera||[...PUSH,{zoom:.86,y:.88}];
+ const winShots=()=>active?.clips[clip]?.camera||[...PUSH,{zoom:.86,y:.88}];
  function camera(phase){const sign=side==='p'?-1:1,old=cameraPhase;cameraPhase=phase;
  const ha=currentId===HAALAND||custom(currentId),base=(side==='p'?(ha?-.38:-2.31):.52);
  const face=(ha?(side==='p'?-.09:.30):.66)-base;
@@ -968,7 +980,7 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
  let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<65)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
  // Release-frame override samples the live full-resolution renderer, not QA.
  function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
- function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const roomy=custom(currentId)||active.hasBat&&!!active.clips[clip]?.intro,own=roomy||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;
+ function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const roomy=custom(currentId)||active.hasBat&&!!(active.clips[clip]?.intro||active.clips[clip]?.celebration),own=roomy||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;
  // Dives, raised gloves and Kohli's raised bat leave the normal frame, so they get a larger canvas around the
  // same fighter box. His on-screen size and the box used by the game are unchanged.
  const unit=oh/2/((side==='p'?5.55:5.85)*Math.max(1,.61*oh/ow)*Math.tan(.33)),pad=roomy?{x:Math.max(0,Math.ceil(3.1*unit-ow/2)),t:Math.ceil(unit),b:Math.ceil(.45*unit)}:{x:0,t:0,b:0};
@@ -998,7 +1010,7 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
  // Do not let cosmetic non-combat poses override an active injured limb.
  // Damaging return variants use the regional reaction, not a cosmetic override.
  const protective=healthHP>0&&(injurySeverity>0||healthHP<65);
- if(testTime===null&&protective&&!c.win&&(c.cosmetic||c.choreo&&!c.base)){
+ if(testTime===null&&protective&&!c.win&&!c.celebration&&(c.cosmetic||c.choreo&&!c.base)){
   const f=fatiguePose(active,pose(active,active.clips.Idle,0),injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity,gait(now));
   // A hurt athlete can lift the free arm in a modest victory gesture
   // while the injured leg, bat carry, and protected arm remain intact.

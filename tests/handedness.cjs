@@ -3,16 +3,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8'),S=require(path.join(root,'sport-motion.js'));
 const {T,R,M}=Function(read('data.js')+'\n'+read('turn.js')+';return {T:TurnEngine,R:ROSTER,M:MOVES}')();
 assert.equal(new Set(R.map(a=>a.id)).size,R.length);
-const soccer=R.filter(a=>a.sport==='soccer'),cricket=R.filter(a=>a.sport==='cricket'),HAND={tennis:'playingHand',basketball:'shootingHand',nfl:'strongHand'};
+const soccer=R.filter(a=>a.sport==='soccer'),cricket=R.filter(a=>a.sport==='cricket'),HAND={tennis:'playingHand',basketball:'shootingHand',nfl:'strongHand',baseball:'throwingHand'};
 for(const a of R)assert(['soccer','cricket'].includes(a.sport)||HAND[a.sport],a.sport+' has no handedness check');
 // data.js gives no source for these hands. Each was looked up on 2026-12-27; once one turns up, put it in data.js and take the line off here.
 const UNSOURCED=new Map([
  ['men-gridiron-saquon-barkley',['right',null]], // no source found
+ ['men-gridiron-tom-brady',['right','https://aws.pro-football-reference.com/players/B/BradTo00/fantasy/2008']],
+ ['men-baseball-shohei-ohtani',['right','https://www.baseball-reference.com/bullpen/Shohei_Ohtani']], // bats left, throws right
 ]);
 for(const [id,[hand]] of UNSOURCED){const a=R.find(x=>x.id===id);if(a)assert.equal(a[HAND[a.sport]],hand,a.name+' uses the wrong hand');}
-assert.equal(soccer.length,21);assert.equal(cricket.length,20);
+assert.equal(R.find(a=>a.id==='men-baseball-shohei-ohtani')?.battingHand,'left');
+assert.equal(soccer.length,22);assert.equal(cricket.length,20);
 const count=(rows,key,value)=>rows.filter(a=>a[key]===value).length;
-assert.deepEqual(['left','right','both'].map(v=>count(soccer,'dominantFoot',v)),[2,18,1]);
+assert.deepEqual(['left','right','both'].map(v=>count(soccer,'dominantFoot',v)),[3,18,1]);
 assert.deepEqual(['left','right'].map(v=>count(cricket,'battingHand',v)),[5,15]);
 assert.deepEqual(['left','right','unknown'].map(v=>count(cricket,'bowlingArm',v)),[3,16,1]);
 let modes=0;
@@ -21,9 +24,9 @@ for(const a of R){
  if(!UNSOURCED.has(a.id))assert.match(a.handednessVerifiedOn,/^\d{4}-\d{2}-\d{2}$/);
  for(const k of a.sport==='soccer'?['footSource']:HAND[a.sport]?(UNSOURCED.has(a.id)?[]:['handSource']):['battingSource','bowlingSource'])assert.match(a[k],/^https:\/\//);
  if(a.sport==='soccer'){assert(['left','right','both','unknown'].includes(a.dominantFoot));assert(!('battingHand' in a));}
- else if(HAND[a.sport])assert(['left','right'].includes(a[HAND[a.sport]])&&!('dominantFoot' in a)&&!('battingHand' in a));
+ else if(HAND[a.sport])assert(['left','right'].includes(a[HAND[a.sport]])&&!('dominantFoot' in a)&&(a.sport==='baseball'?['left','right'].includes(a.battingHand):!('battingHand' in a)));
  else{assert(['left','right','unknown'].includes(a.battingHand)&&['left','right','unknown'].includes(a.bowlingArm));assert(!('dominantFoot' in a));}
- const base={...a};for(const k of ['dominantFoot','footSource','battingHand','bowlingArm','battingSource','bowlingSource','handednessVerifiedOn','playingHand','shootingHand','strongHand','backhand','slice','handSource'])delete base[k];
+ const base={...a};for(const k of ['dominantFoot','footSource','battingHand','bowlingArm','battingSource','bowlingSource','handednessVerifiedOn','playingHand','shootingHand','strongHand','throwingHand','backhand','slice','handSource'])delete base[k];
  for(const [size,rules] of [[1,'rotation'],[3,'elimination'],[3,'rotation']]){
   const profile=x=>T.profileAthlete({...x,rating:8,battleSize:size,battleRules:rules,depth:'mid'});
   const before=profile(base),after=profile(a);assert.deepEqual(T.buildMoves(after,M),T.buildMoves(before,M));

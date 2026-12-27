@@ -12,11 +12,16 @@ const JAYOGuide=(()=>{
   'men-soccer-virgil-van-dijk':['Van Dijk','He slides at low, straight shots. Mix in high ones.'],
   'men-tennis-carlos-alcaraz':['Alcaraz','His slice follows you the longest. Run, then cut back as the red ring stands up.'],
   'men-soccer-cristiano-ronaldo':['Ronaldo','He heads high balls down at your feet. Keep your shots low.'],
+  'men-soccer-lionel-messi':['Messi','His free kick swings wide, then bends back in. Run late, and cut back.'],
   'men-basketball-lebron-james':['LeBron James','His dunk is fast, his step-back three hangs. Read the jump, then run.'],
   'women-tennis-coco-gauff':['Coco Gauff','Her Backhand Blast gets to you fastest. Run, then cut back as the red ring stands up.'],
   'men-gridiron-saquon-barkley':['Saquon Barkley','Spin Typhoon hides the ball. Wait for the spin to stop, then run.'],
+  'men-gridiron-tom-brady':['Tom Brady','His passes lead you as you run. Cut back the moment the red ring stands up.'],
   'men-tennis-rafael-nadal':['Nadal','Lasso Whip is his quickest shot. Run, then cut back the moment the red ring stands up.'],
-  'women-basketball-aja-wilson':['A’ja Wilson','High balls get swatted straight back. Mix in low ones.']
+  'men-basketball-stephen-curry':['Stephen Curry','His Quick Release aims ahead of you. Run, then cut back as the red ring stands up.'],
+  'women-basketball-aja-wilson':['A’ja Wilson','High balls get swatted straight back. Mix in low ones.'],
+  'men-basketball-shaquille-oneal':['Shaquille O’Neal','His Earthshaker comes down from above. Watch the red ring, not him, and run once it locks.'],
+  'men-baseball-shohei-ohtani':['Shohei Ohtani','He pitches with one hand and hits with the other. Watch which arm winds up.']
  };
  const store={
   get(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},

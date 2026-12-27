@@ -1,5 +1,5 @@
 'use strict';
-// Tennis arms, posed as the game draws them: no wrist, forearm or elbow goes past a real one. PRINT=1 lists every clip.
+// Arms of everyone who holds a racket or a baseball bat, posed as the game draws them: no wrist, forearm or elbow goes past a real one. PRINT=1 lists every clip.
 // Degrees. A real racket arm: the wrist bends about 45, the forearm rolls about 80 and the elbow folds about 50 to 65 off straight ahead; shots swing a little past that for a frame or two.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
@@ -23,7 +23,7 @@ function arms(rig,m,v){const b=rig.skeleton(m,v),rest=k=>{const n=[...m.ibm.slic
   return [B[1],Math.abs(wrap(A[0]+B[0]-way*k)),Math.abs(way*k)];});}
 const app=read('app.js'),roster=vm.runInContext('ROSTER',ctx),M=win.JAYOSportMotion,G=(vm.runInContext(read('animation-groups.js'),ctx),win.JAYOAnimationGroups);
 const SHARED=new Set(['Duck_Dodge','Head_Clutch','Deflect_Head','Failed_Rally_Head']),FRAMES={'women-tennis-coco-gauff':7}; // frames of one clip past 55 at the wrist or 100 in the roll
-const PLAYERS=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]).filter(id=>id.includes('-tennis-'));
+const PLAYERS=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]).filter(id=>/-(tennis|baseball)-/.test(id));
 (async()=>{
  for(const id of (process.env.ID?[process.env.ID]:PLAYERS)){
   const athlete=roster.find(a=>a.id===id);await win.JAYORigs.set('e',id);const rig=win.__rig.e,m=rig.model(),mine=new Set(G.layers(athlete).flatMap(l=>l.clips));let n=0;

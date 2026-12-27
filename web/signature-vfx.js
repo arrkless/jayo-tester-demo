@@ -1,7 +1,7 @@
 /* JAYO original signature VFX. Presentation only; no combat RNG or scores. */
 (() => {
   const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
-  const colors={thunder:{glow:'#7658ff',mid:'#53dfff',core:'#e8ffff'},king:{glow:'#ff743d',mid:'#ffcf52',core:'#fff5cf'},punt:{glow:'#ff4a1c',mid:'#ff9a2e',core:'#fff2c4'},blast:{glow:'#ff4d1a',mid:'#ff9a3d',core:'#fff6e4'},slice:{glow:'#2fae3c',mid:'#c9ff2e',core:'#fbffe2'},lasso:{glow:'#e0501c',mid:'#ff9a3c',core:'#fff1d6'},hurdle:{glow:'#0a8f4c',mid:'#5dffa0',core:'#f1fff7'}};
+  const colors={thunder:{glow:'#7658ff',mid:'#53dfff',core:'#e8ffff'},king:{glow:'#ff743d',mid:'#ffcf52',core:'#fff5cf'},punt:{glow:'#ff4a1c',mid:'#ff9a2e',core:'#fff2c4'},blast:{glow:'#ff4d1a',mid:'#ff9a3d',core:'#fff6e4'},slice:{glow:'#2fae3c',mid:'#c9ff2e',core:'#fbffe2'},lasso:{glow:'#e0501c',mid:'#ff9a3c',core:'#fff1d6'},splash:{glow:'#0b63d8',mid:'#38b6ff',core:'#effbff'},spiral:{glow:'#2450d8',mid:'#8fc4ff',core:'#ffffff'},hurdle:{glow:'#0a8f4c',mid:'#5dffa0',core:'#f1fff7'}};
   let current=null;
   const noise=n=>{const v=Math.sin(n*12.9898+78.233)*43758.5453;return v-Math.floor(v);};
   function begin(stage,kind,side){
@@ -9,7 +9,7 @@
     const canvas=document.createElement('canvas');canvas.className='signature-energy-canvas';canvas.setAttribute('aria-hidden','true');
     const ctx=canvas.getContext('2d');if(!ctx)return null;
     const fx=stage.querySelector('#fx');if(!fx)return null;fx.appendChild(canvas);
-    const c=colors[kind],blade=kind==='slice',lasso=kind==='lasso',gold=kind!=='thunder'&&kind!=='blast'&&!blade,punt=kind==='punt';stage.dataset.signature=kind;
+    const c=colors[kind],blade=kind==='slice',lasso=kind==='lasso',wet=kind==='splash',spiral=kind==='spiral',gold=kind!=='thunder'&&kind!=='blast'&&!blade,punt=kind==='punt';stage.dataset.signature=kind;
     let phase='intro',start=performance.now(),duration=1000,point=null,body=null,positions=[],tails=[],strength=1,guarded=false,width=0,height=0,last=0,live=true;
     const tau=Math.PI*2;
     function stroke(points,color,line,alpha=1){if(points.length<2)return;ctx.globalAlpha=clamp(alpha);ctx.strokeStyle=color;ctx.lineWidth=line;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);}ctx.stroke();ctx.globalAlpha=1;}
@@ -55,6 +55,15 @@
       }
       ctx.globalAlpha=1;
     }
+    // Water round a ball: a clear shell, a crest at the front, a tapering tail and round drops that fall away.
+    function splash(p,trail,now,seed){
+      const r=p.r||10,q=trail[Math.max(0,trail.length-4)]||p,back=Math.atan2(q.y-p.y,q.x-p.x);
+      for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,r*1.9*age,.34*age);stroke([trail[j-1],trail[j]],c.mid,r*1.1*age,.55*age);stroke([trail[j-1],trail[j]],c.core,r*.34*age,.75*age);}
+      const shell=ctx.createRadialGradient(p.x,p.y,r*.8,p.x,p.y,r*1.6);shell.addColorStop(0,c.mid+'e0');shell.addColorStop(.5,c.glow+'90');shell.addColorStop(1,c.glow+'00');ctx.fillStyle=shell;ctx.beginPath();ctx.arc(p.x,p.y,r*1.6,0,tau);ctx.fill();
+      ctx.globalAlpha=.95;ctx.strokeStyle=c.core;ctx.lineWidth=Math.max(1.4,r*.17);ctx.lineCap='round';ctx.beginPath();ctx.arc(p.x,p.y,r*1.22,back+Math.PI-1.05,back+Math.PI+1.05);ctx.stroke();
+      for(let k=0;k<7;k++){const life=(now*.0021+noise(seed*9+k))%1,a=back+(noise(seed*7+k*3)-.5)*1.9,d=r*(1.1+life*2.6);ctx.globalAlpha=(1-life)*.95;ctx.fillStyle=k%2?c.core:c.mid;ctx.beginPath();ctx.arc(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d+life*life*r*1.2,r*(.26-.14*life),0,tau);ctx.fill();}
+      ctx.globalAlpha=1;
+    }
     function flight(now){
       for(let i=0;i<positions.length;i++){const p=positions[i],trail=tails[i]||[];if(!p)continue;
         // The giant punt burns: a fire halo that follows the ball's size, with flames streaming off it.
@@ -71,6 +80,18 @@
           const r=p.r||12,rope=[];for(let j=0;j<trail.length;j++){const age=(j+1)/trail.length,a=now*.022-(trail.length-j)*1.15;rope.push({x:trail[j].x+Math.cos(a)*r*(2.5-1.1*age),y:trail[j].y+Math.sin(a)*r*(2.5-1.1*age)});}
           for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,r*1.2*age,.30*age);stroke([rope[j-1],rope[j]],c.mid,4.5*age,.75*age);stroke([rope[j-1],rope[j]],c.core,1.6*age,.95*age);}
           glow(p,r*2.4,.6);ring(p,r*1.75,.42,now*.012,.95,.8);ring(p,r*1.75,.42,now*.012+tau/4,.7,.8);continue;
+        }
+        // Splash Barrage: every ball still coming is wrapped in water, with drops thrown off behind it. A dodged one dries out and turns green.
+        if(wet){
+          if(p.dodged){for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],'#7dff3c',5*age,.5*age);}continue;}
+          splash(p,trail,now,i);continue;
+        }
+        // Perfect Spiral: two thin grooves wind tightly round one dead straight line.
+        if(spiral){
+          const r=p.r||12,q=trail[Math.max(0,trail.length-4)]||p,L=Math.hypot(p.x-q.x,p.y-q.y)||1,nx=-(p.y-q.y)/L,ny=(p.x-q.x)/L;
+          for(let j=1;j<trail.length;j++){const age=j/trail.length;stroke([trail[j-1],trail[j]],c.glow,r*1.5*age,.32*age);stroke([trail[j-1],trail[j]],c.mid,r*.5*age,.6*age);}
+          for(const phase of [0,Math.PI]){const wind=[],from=trail[0]||p,n=48;for(let k=0;k<=n;k++){const u=k/n,s=Math.sin(u*tau*3.5-now*.03+phase)*r*(.35+1.0*u);wind.push({x:from.x+(p.x-from.x)*u+nx*s,y:from.y+(p.y-from.y)*u+ny*s});}stroke(wind,c.mid,3.4,.7);stroke(wind,c.core,1.3,.95);}
+          glow(p,r*2.2,.6);ring(p,r*1.5,.34,Math.atan2(ny,nx),.9,.9);continue;
         }
         // King's Six: every ball still coming is its own small fireball. A dodged one goes out and leaves a green streak, like its piece of the feet ring.
         if(gold){

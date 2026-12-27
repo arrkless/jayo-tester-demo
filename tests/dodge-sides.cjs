@@ -1,6 +1,6 @@
 // A dodge must lean to the side of the ball the athlete is actually on, left or right, for every fighter.
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const dist=path.resolve(process.argv[2]||'site'),app=fs.readFileSync(path.join(dist,'app.js'),'utf8'),rigs=fs.readFileSync(path.join(dist,'rigs.js'),'utf8');
+const dist=path.resolve(process.argv[2]||'site'),read=f=>fs.readFileSync(path.join(dist,f),'utf8'),app=fs.readFileSync(path.join(dist,'app.js'),'utf8'),rigs=fs.readFileSync(path.join(dist,'rigs.js'),'utf8');
 const rule=app.match(/const lateral=shot\.x-shot\.aimX,side=(.*?),x=pos\(/)[1],leanSide=Function('shot','aim','from','const lateral=shot.x-shot.aimX;return '+rule);
 const fromRight={x:300},fromLeft={x:0},aim={x:100};
 assert.equal(leanSide({x:-.8,aimX:-.3},aim,fromRight),-1);assert.equal(leanSide({x:.8,aimX:.3},aim,fromRight),1);
@@ -12,7 +12,7 @@ assert.equal(leanSide({x:0,aimX:0},aim,fromRight),1);assert.equal(leanSide({x:0,
  const c=require('vm').createContext({});require('vm').runInContext(['data.js','turn.js'].map(f=>fs.readFileSync(path.join(dist,f),'utf8')).join('')+';this.T=TurnEngine;this.R=ROSTER;this.M=MOVES',c);const T=c.T;
  let seed=11;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const make=(id,rating)=>{const a=T.profileAthlete({...c.R.find(x=>x.id===id),rating,battleSize:1,depth:'mid',battleRules:'rotation'});return {athlete:a,hp:100,energy:6,momentum:75,moves:T.buildMoves(a,c.M)};};
- const h=make('men-soccer-erling-haaland',8),foes=['men-cricket-virat-kohli','men-soccer-gianluigi-donnarumma','men-soccer-virgil-van-dijk','men-tennis-carlos-alcaraz','men-tennis-rafael-nadal','women-tennis-coco-gauff','men-gridiron-saquon-barkley','men-soccer-cristiano-ronaldo','men-basketball-lebron-james','women-basketball-aja-wilson'].map(id=>make(id,8));
+ const h=make('men-soccer-erling-haaland',8),foes=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]).filter(id=>id!=='men-soccer-erling-haaland').map(id=>make(id,8));
  for(const [foe,me,from] of foes.flatMap(k=>[[k,h,fromRight],[h,k,fromLeft]])){
   let n=0,right=0,against=0;
   while(n<1500){

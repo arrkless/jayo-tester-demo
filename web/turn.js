@@ -5,11 +5,12 @@ const TurnEngine=(()=>{
  // Project the previous passive aptitude stats into a third, tunable attribute.
  // This is a provisional stat prior, not a passive probability roll.
  const volleyPrior=a=>clamp(.2*a.agility+.8*a.block,0,100);
- const sportPrototypes=Object.freeze({tennis:Object.freeze({agility:82,block:80,volley:80.4,attack:80}),basketball:Object.freeze({agility:80,block:80,volley:80,attack:80}),nfl:Object.freeze({agility:80,block:80,volley:80,attack:80}),soccer:Object.freeze({agility:82,block:72,volley:74,attack:80}),cricket:Object.freeze({agility:76,block:85,volley:83.2,attack:80})});
+ const sportPrototypes=Object.freeze({tennis:Object.freeze({agility:82,block:80,volley:80.4,attack:80}),basketball:Object.freeze({agility:80,block:80,volley:80,attack:80}),baseball:Object.freeze({agility:80,block:80,volley:80,attack:80}),nfl:Object.freeze({agility:80,block:80,volley:80,attack:80}),soccer:Object.freeze({agility:82,block:72,volley:74,attack:80}),cricket:Object.freeze({agility:76,block:85,volley:83.2,attack:80})});
  const positionOffsets=Object.freeze({
   Baseliner:{agility:0,block:0,attack:3},
   Forward:{agility:6,block:-7,attack:3},Midfielder:{agility:1,block:3,attack:1},Defender:{agility:-10,block:14,attack:-3},Goalkeeper:{agility:-8,block:23,attack:-2},
   Guard:{agility:8,block:-8,attack:3},Wing:{agility:0,block:0,attack:3},Big:{agility:-10,block:8,attack:3},
+  'Two-way':{agility:0,block:2,attack:3},Pitcher:{agility:-6,block:6,attack:3},Hitter:{agility:0,block:-2,attack:3},
   'Offensive Line':{agility:-9,block:16,attack:3},'Wide Receiver':{agility:8,block:-15,attack:3},'Tight End':{agility:3,block:2,attack:3},Quarterback:{agility:-1,block:-10,attack:3},'Running Back':{agility:4,block:2,attack:3},'Defensive Line':{agility:-6,block:12,attack:3},Linebacker:{agility:1,block:7,attack:3},'Defensive Back':{agility:7,block:-4,attack:3},Kicker:{agility:-2,block:-14,attack:3},
   Batter:{agility:-1,block:7,attack:3},Bowler:{agility:-1,block:-1,attack:1},'All-rounder':{agility:1,block:-2,attack:2},Wicketkeeper:{agility:2,block:9,attack:-2}
  });
@@ -70,7 +71,7 @@ const TurnEngine=(()=>{
  const signatureFor=a=>signatures[a?.id]||null;
  const activeSignature=(f,opp)=>f?.athlete?.id==='men-soccer-erling-haaland'?opp?.hp<=30:f?.athlete?.id==='men-cricket-virat-kohli'?f.hp<opp?.hp:false;
  // Which rows of the move list a sport uses. A sport not named here plays cricket's.
- const moveSport={soccer:'Football',tennis:'Tennis',basketball:'Basketball',nfl:'Gridiron'};
+ const moveSport={soccer:'Football',tennis:'Tennis',basketball:'Basketball',baseball:'Baseball',nfl:'Gridiron'};
  // Athletes balanced by the stats pipeline (python -m jayo.athletes) carry strike, how hard they hit against the other sports,
  // and accuracy, points added to every attack. signatureShot names and shapes their ultimate.
  // strikeAt lists strike at ratings 6, 7, 8, 9 and 10, in between is a straight line. A higher rating is worth more to some fighters than to
@@ -116,6 +117,7 @@ const TurnEngine=(()=>{
  const shotRange={
   'Cannon Shot':{power:[1.04,1,.90],accuracy:[5,0,-7]},
   'Rocket Header':{power:[1.12,1,.57],accuracy:[8,0,-24]},
+  'Dribble Shot':{power:[1.12,1,.57],accuracy:[8,0,-24]},
   'Curve Shot':{power:[1,1,.88],accuracy:[4,0,-10]},
   'Power Punt':{power:[.95,1,.98],accuracy:[5,0,-13]},
   'Drop Kick':{power:[1.02,1,.90],accuracy:[4,0,-10]},
@@ -137,7 +139,8 @@ const TurnEngine=(()=>{
   'Bullet Pass':{power:[1.04,1,.86],accuracy:[4,0,-8]},
   'Drop Step':{power:[1.12,1,.70],accuracy:[6,0,-18]},
   'Turnaround':{power:[1.02,1,.94],accuracy:[3,0,-6]},
-  'Outlet Pass':{power:[1,1,.92],accuracy:[2,0,-5]}
+  'Outlet Pass':{power:[1,1,.92],accuracy:[2,0,-5]},
+  'Earthshaker Dunk':{power:[1.12,1,.78],accuracy:[4,0,-10]}
  };
  const athleteRange={
   'men-soccer-erling-haaland':{farPower:1.025,farAccuracy:3},
@@ -164,8 +167,10 @@ const TurnEngine=(()=>{
  const recoverGain=f=>Math.max(0,Math.min(tuning.recoverEnergy,8-f.energy));
  const recoverMove=()=>({name:'Recover',type:'Utility',kind:'recover',damage:0,acc:100,cost:0,mit:0,tag:'',strong:[]});
  const canUse=(f,m)=>!!f&&f.hp>0&&!f.withdrawn&&!!m&&(m.kind==='recover'?f.energy<8:m.type==='Attack'&&m.rangePower!==0&&m.cost<=f.energy&&(!m.ultimate||momentum(f)>=100));
+ // An athlete's own version of a position move: a new name and flight, the same damage, cost and accuracy.
+ const ownMoves={'men-soccer-lionel-messi':{'Rocket Header':{move:'Dribble Shot',attack_type:'ground'}}};
  function buildMoves(a,moves){
-  a=profileAthlete(a);
+  a=profileAthlete(a);if(ownMoves[a.id])moves=moves.map(m=>({...m,...ownMoves[a.id][m.move]}));
   const standard=moves.filter(m=>m.position===a.role&&m.sport===(moveSport[a.sport]||'Cricket')).map((m,i)=>{
    let mode=defModes[roles.indexOf(a.role)]?.[i-3],af=mode===0?1:mode===2?.5:0,bf=mode===1?1:mode===2?.5:0;
    let r=ratingProfile(a.rating);

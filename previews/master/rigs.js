@@ -338,7 +338,8 @@ function repairRetargetWeights(pos, joints, weights, indices, jointCount, hasEqu
 // all original vertices) is immutable; the supplement holds fitted weights
 // and the two small cut-and-cap surface patches. CRC binds it to that mesh.
 const repairDownloads=new Map();
-const repairURL=url=>url.split('?')[0].replace('.glb.pack','.repair-v3.pack')+'?v=3';
+const repairV4=new Set(['Gianluigi_Donnarumma','Lionel_Messi','Rafael_Nadal','Shaquille_ONeal','Shohei_Ohtani','Virgil_van_Dijk']);
+const repairURL=url=>{const clean=url.split('?')[0],name=clean.split('/').pop().replace('.glb.pack','');return clean.replace('.glb.pack',repairV4.has(name)?'.repair-v4.pack?v=4':'.repair-v3.pack?v=3');};
 function downloadRepair(url){
  const key=repairURL(url);
  if(!repairDownloads.has(key))repairDownloads.set(key,(async()=>{
@@ -355,7 +356,8 @@ function repairCRC(...arrays){
 }
 function parseRigRepair(buffer,pos,normal,uv,sourceIndices,jointCount){
  const d=new DataView(buffer),base=pos.length/3;
- if(buffer.byteLength<28||d.getUint32(0,false)!==0x4a525033||d.getUint32(4,true)!==base||d.getUint32(8,true)!==sourceIndices.length||d.getUint32(24,true)!==repairCRC(pos,sourceIndices))throw Error('Rig repair source mismatch');
+ const magic=buffer.byteLength>=28?d.getUint32(0,false):0;
+ if(buffer.byteLength<28||(magic!==0x4a525033&&magic!==0x4a525034)||d.getUint32(4,true)!==base||d.getUint32(8,true)!==sourceIndices.length||d.getUint32(24,true)!==repairCRC(pos,sourceIndices))throw Error('Rig repair source mismatch');
  const count=d.getUint32(12,true),removed=d.getUint32(16,true),added=d.getUint32(20,true),extra=count-base;
  if(extra<0||extra>5000||removed>sourceIndices.length/3||added%3||added>50000)throw Error('Rig repair count invalid');
  let o=28;
@@ -369,6 +371,13 @@ function parseRigRepair(buffer,pos,normal,uv,sourceIndices,jointCount){
  let positions=pos,normals=normal,uvs=uv,indices=sourceIndices;
  if(extra){positions=extend(pos,take(Float32Array,extra*3));normals=extend(normal,take(Int8Array,extra*3));o=(o+3)&~3;uvs=extend(uv,take(Uint16Array,extra*2));}
  const remove=take(Uint32Array,removed),append=take(Uint32Array,added);
+ if(magic===0x4a525034){
+  if(o+4>buffer.byteLength)throw Error('Rig repair UV header');
+  const patches=d.getUint32(o,true);o+=4;
+  if(patches>count||o+patches*8!==buffer.byteLength)throw Error('Rig repair UV count');
+  uvs=uvs.slice();const seen=new Set();
+  for(let k=0;k<patches;k++,o+=8){const i=d.getUint32(o,true);if(i>=count||seen.has(i))throw Error('Rig repair UV vertex');seen.add(i);uvs[i*2]=d.getUint16(o+4,true);uvs[i*2+1]=d.getUint16(o+6,true);}
+ }
  if(o!==buffer.byteLength)throw Error('Rig repair byte count');
  if(removed||added){
   const del=new Set(remove);if(del.size!==removed||remove.some(i=>i>=sourceIndices.length/3)||append.some(i=>i>=count))throw Error('Rig repair triangle range');

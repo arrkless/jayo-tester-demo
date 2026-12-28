@@ -108,39 +108,34 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  let going=null,timer=0,held=false,was=0,dragOffset=0; // going: where the row is being taken, null when a finger or wheel moves it. held: a finger is on it. was: card width when last centered.
  function center(smooth,tries=0){if(index()<0)return;const to=at(index());going=to;was=wide();row.scrollTo({left:to,behavior:smooth&&!calm.matches?'smooth':'instant'});settle(tries);}
  const under=()=>shown[Math.max(0,Math.min(shown.length-1,Math.round(row.scrollLeft/wide())))].dataset.id;
- // A long, deliberate swipe moves one sport. Short drags stay within the current
- // athlete carousel; the single-athlete sports also respond to a shorter sport swipe.
- function swipeKind(dx,dy,width,count){
+ // One carousel across every sport; short pulls select one, longer pulls several.
+ function swipeTarget(dx,dy,width,from,count){
   const x=Math.abs(dx),y=Math.abs(dy);
-  if(x<Math.max(32,Math.min(52,width*.10))||x<y*1.45)return null;
-  const big=Math.max(88,Math.min(220,width*(count===1?.25:.36)));
-  return x>=big?'sport':count>1?'athlete':null;
+  if(x<Math.max(16,Math.min(26,width*.08))||x<y*1.15)return from;
+  return Math.max(0,Math.min(count-1,from+(dx<0?1:-1)*Math.max(1,Math.round(x/Math.max(1,width)))));
  }
  const stage=row.parentElement;let swipe=null,suppressClick=0;
  function clearSwipe(){const g=swipe;swipe=null;held=false;dragOffset=0;row.classList.remove('sport-drag');if(g&&stage.hasPointerCapture?.(g.pointer))stage.releasePointerCapture(g.pointer);}
  stage.addEventListener('pointerdown',e=>{
-  if(!resolve||step!=='opponent'||!['touch','pen'].includes(e.pointerType)||!e.isPrimary||e.target.closest?.('.sel-arrow'))return;
+  if(!resolve||step!=='opponent'||e.button!==0||!e.isPrimary||e.target.closest?.('.sel-arrow'))return;
   suppressClick=0;clearTimeout(timer);going=null;held=true;
-  swipe={pointer:e.pointerId,x:e.clientX,y:e.clientY,left:row.scrollLeft,from:picked,dragging:false};
+  swipe={pointer:e.pointerId,x:e.clientX,y:e.clientY,left:row.scrollLeft,from:index(),dragging:false};
  });
  stage.addEventListener('pointermove',e=>{
   const g=swipe;if(!g||e.pointerId!==g.pointer)return;
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
-  if(!g.dragging){if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(dy)*1.15)return;g.dragging=true;row.classList.add('sport-drag');stage.setPointerCapture?.(e.pointerId);}
+  if(!g.dragging){if(Math.abs(dx)<5||Math.abs(dx)<Math.abs(dy)*1.10)return;g.dragging=true;row.classList.add('sport-drag');g.left=at(g.from);row.scrollTo({left:g.left,behavior:'instant'});stage.setPointerCapture?.(e.pointerId);}
   if(e.cancelable)e.preventDefault();
   const goal=g.left-dx,max=Math.max(0,row.scrollWidth-row.clientWidth),left=Math.min(max,Math.max(0,goal));row.scrollLeft=left;
   dragOffset=Math.max(-38,Math.min(38,(left-goal)*.22));
  },{passive:false});
  stage.addEventListener('pointerup',e=>{
   const g=swipe;if(!g||e.pointerId!==g.pointer)return;
-  const dx=e.clientX-g.x,dy=e.clientY-g.y,dir=dx<0?1:-1,kind=swipeKind(dx,dy,row.clientWidth, shown.filter(c=>sportOf(c.dataset.id)===sportOf(g.from)).length),didDrag=g.dragging;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y,target=swipeTarget(dx,dy,wide(),g.from,shown.length),didDrag=g.dragging;
   clearSwipe();
-  if(didDrag||kind){suppressClick=performance.now()+450;if(e.cancelable)e.preventDefault();}
-  if(kind==='sport'&&nextSport(sportOf(g.from),dir))return;
-  if(kind==='athlete'){
-   const list=shown.filter(c=>sportOf(c.dataset.id)===sportOf(g.from)),i=list.findIndex(c=>c.dataset.id===g.from),target=list[Math.max(0,Math.min(list.length-1,i+dir))];if(target&&target.dataset.id!==g.from){pick(target.dataset.id);return;}
-  }
-  if(didDrag||kind)center(true);else settle();
+  if(didDrag||target!==g.from){suppressClick=performance.now()+450;if(e.cancelable)e.preventDefault();}
+  if(target!==g.from){pick(shown[target].dataset.id);return;}
+  if(didDrag)center(true);else settle();
  });
  function cancelSwipe(e){if(!swipe||e.pointerId!==swipe.pointer)return;clearSwipe();center(false);}
  stage.addEventListener('pointercancel',cancelSwipe);stage.addEventListener('lostpointercapture',cancelSwipe);
@@ -182,20 +177,15 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   const all=cards.map(c=>c.dataset.id).filter(id=>sportOf(id)===i);if(!all.length)return false;
   pick(all.find(id=>id!==holds(active==='me'?'foe':'me'))||all[0]);return true;
  }
- function nextSport(from,dir){for(let i=from+dir;i>=0&&i<SPORTS.length;i+=dir)if(pickSport(i))return true;return false;}
  for(const [i,[name]] of SPORTS.entries()){
   const b=document.createElement('button'),empty=!cards.some(c=>sportOf(c.dataset.id)===i);b.type='button';b.textContent=name;b.disabled=empty;if(empty)b.insertAdjacentHTML('beforeend','<small>Soon</small>');
   b.onclick=()=>pickSport(i);tabs.append(b);
  }
- let visibleSport=-1;
- // Keep the two picked athlete IDs independent of the sport filter.
- function filterSport(id){
-  const sport=sportOf(id);if(sport===visibleSport)return false;
-  visibleSport=sport;shown=cards.filter(c=>sportOf(c.dataset.id)===sport);
-  for(const c of cards)c.hidden=!shown.includes(c);
+ // Sport tabs jump to a card; never filter the full row.
+ function initCarousel(){
+  for(const c of cards)c.hidden=false;
   row.style.setProperty('--n',shown.length);dots.innerHTML='<i></i>'.repeat(shown.length);
   for(const b of arrows)b.hidden=shown.length<2;
-  return true;
  }
  function revealSport(i){
   const tab=tabs.children[i];if(!tab)return;
@@ -204,7 +194,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  }
  // Show a fighter as picked, everywhere but the slider itself.
  function choose(id){
-  picked=want[active]=id;const a=athlete(id);filterSport(id);
+  picked=want[active]=id;const a=athlete(id);
   for(const c of cards){const on=c.dataset.id===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;}
   for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='assets/faces/'+has+'.webp?v='+(has==='men-golf-tiger-woods'?'tiger-stance-1':'master18-1');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
   who.firstElementChild.textContent=a.name;who.lastElementChild.textContent=a.role;
@@ -212,8 +202,8 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   [...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===sportOf(id));b.setAttribute('aria-pressed',i===sportOf(id));});revealSport(sportOf(id));
  }
  function pick(id,focus){
-  const again=id===picked&&intro[id]?.w>0,switched=visibleSport!==sportOf(id);choose(id);if(!again)greet(id);
-  if(focus)cardOf(id).focus({preventScroll:true});center(!switched);loadNear();
+  const again=id===picked&&intro[id]?.w>0;choose(id);if(!again)greet(id);
+  if(focus)cardOf(id).focus({preventScroll:true});center(true);loadNear();
  }
  function edit(slot){
   if(slot===active)return;const now={me:holds('me'),foe:holds('foe')};Object.assign(want,now);active=slot;spare=now[slot];pick(now[slot]);
@@ -271,7 +261,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   }
  }
  // Who to fetch while the box is still being opened: everyone in view when the screen first shows.
- const first=()=>{const list=cards.filter(c=>sportOf(c.dataset.id)===sportOf(picked)),here=list.findIndex(c=>c.dataset.id===picked);return list.filter((c,i)=>Math.abs(i-here)<=1).map(c=>c.dataset.id);};
+ const first=()=>{const list=shown,here=index();return list.filter((c,i)=>Math.abs(i-here)<=1).map(c=>c.dataset.id);};
 
  const thumbWarm=new Map();let warmed=false;
  function prewarm(){if(warmed)return;warmed=true;
@@ -290,7 +280,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   window.JAYOArena3D?.prepare(arena);
   return new Promise(r=>{resolve=r;});
  }
- filterSport(picked);
+ initCarousel();
  return {open,ready,first,prewarm,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models)};},_view:()=>view};
 })();
 

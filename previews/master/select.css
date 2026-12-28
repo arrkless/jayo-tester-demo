@@ -55,8 +55,8 @@ html.sel-open{overflow:hidden}
 .sel-who{margin:0;text-transform:uppercase}
 .sel-who b{display:block;font-size:clamp(22px,2.7vw,40px);font-weight:900;font-style:italic;line-height:1.05}
 .sel-who small{display:block;margin-top:3px;font-size:clamp(12px,1.2vw,17px);font-weight:600;letter-spacing:.26em;margin-right:-.26em;color:#d3dce4}
-.sel-dots{display:flex;justify-content:center;gap:9px;margin-top:clamp(6px,1.2vh,12px)}
-.sel-dots i{width:8px;height:8px;border-radius:50%;background:#7d8893;transition:background .2s,transform .2s}
+.sel-dots{display:flex;justify-content:center;gap:5px;margin-top:clamp(6px,1.2vh,12px)}
+.sel-dots i{width:6px;height:6px;border-radius:50%;background:#7d8893;transition:background .2s,transform .2s}
 .sel-dots i.on{background:var(--lime);transform:scale(1.35)}
 #selStart{position:relative;z-index:3;justify-self:center;margin-top:clamp(10px,1.9vh,20px);border:0;padding:0;background:none;cursor:pointer;width:min(100%,440px);color:#0b1005}
 #selStart span{display:grid;place-items:center;min-height:clamp(54px,7.4vh,72px);background:linear-gradient(#cbff4a,#a9ec22);clip-path:polygon(6% 0,94% 0,100% 50%,94% 100%,6% 100%,0 50%);font-size:clamp(21px,2.3vw,34px);font-weight:900;font-style:italic;text-transform:uppercase}
@@ -119,5 +119,8 @@ html.sel-open{overflow:hidden}
 
 /* Entire athlete stage accepts horizontal swipe gestures. Sport tabs keep native scrolling. */
 #opponentSelect .rig-canvas{pointer-events:none}
-.sel-stage,.sel-row{touch-action:pan-y pinch-zoom}
+.sel-stage,.sel-row{touch-action:pan-y}
 .sel-row.sport-drag{scroll-snap-type:none;scroll-behavior:auto}
+
+.sel-row.sport-drag,.sel-row.sport-drag .sel-card{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.sel-card img{-webkit-user-drag:none;user-select:none}

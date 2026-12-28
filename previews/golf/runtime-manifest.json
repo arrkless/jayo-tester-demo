@@ -661,24 +661,21 @@
     "battleLogicUnchanged": true
   },
   "selectorSportSwipe": {
-    "version": "sport-swipe-1",
-    "stage": "athlete carousel",
-    "longHorizontalSwipe": "next/previous nonempty sport",
-    "shortHorizontalSwipe": "next/previous athlete within sport",
-    "singleAthleteSport": "lower sport-swipe threshold",
+    "version": "athlete-swipe-2",
+    "stage": "continuous full-roster athlete carousel",
+    "longHorizontalSwipe": "advance by drag distance across sports",
+    "shortHorizontalSwipe": "next or previous athlete; 16–26px threshold",
+    "sportTabs": "jump shortcuts only",
     "direction": "left next; right previous",
     "noWrap": true,
     "preservesExistingSelectionSwapRules": true,
     "characterAssetsUnchanged": true
   },
-  "cameraClearance": {
-    "version": "camera-clearance-1",
+  "cameraCutaway": {
+    "version": "cutaway-1",
     "arena": "sunstone",
-    "sourceArenaBlob": "90f19d45a530a474b66209f42b898766f1965aae",
-    "gridResolutionSceneUnits": 0.5,
-    "maxAdditionalPitchRadians": 1.08,
-    "visualOnly": true,
-    "reducedMotion": "snap",
-    "combatLock": "hold pitch during exchange"
+    "camera": "original locked projection unchanged",
+    "occlusion": "whole foreground architecture sectors dynamically omitted; floor, ring and sky retained",
+    "overview": "full arena"
   }
 }

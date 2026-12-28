@@ -12,9 +12,9 @@ window.JAYOOverhead=(()=>{
   return shot.downAt&&now>shot.downAt?up*(1-ease((now-shot.downAt)/shot.downMs)):up;
  }
  // Floor point under a spot on the normal picture: x across, z towards the camera.
- function floor(x,y){const {A,k,left,top,CX}=JAYOArena3D.view();if(A.pitch)return JAYOOrbit.floorAt(A,k*A.f,left+k*CX,top+k*A.y,x,y);const z=A.f*A.h*k/Math.max(1,y-top-k*A.y);return {x:(x-left-k*CX)*z/(k*A.f),y:0,z:A.d-z};}
+ function floor(x,y){const {A,k,left,top,CX}=JAYOArena3D.view(),z=A.f*A.h*k/Math.max(1,y-top-k*A.y);return {x:(x-left-k*CX)*z/(k*A.f),y:0,z:A.d-z};}
  function project(p,l=lift()){
-  const {A,k,left,top,CX}=JAYOArena3D.view(),a=(A.pitch||0)+(TILT-(A.pitch||0))*l,c=Math.cos(a),s=Math.sin(a),r=p.z-A.pivot,Y=p.y*c-r*s,depth=A.d-(A.pivot+p.y*s+r*c),m=JAYOArena3D.pull(l);
+  const {A,k,left,top,CX}=JAYOArena3D.view(),a=TILT*l,c=Math.cos(a),s=Math.sin(a),r=p.z-A.pivot,Y=p.y*c-r*s,depth=A.d-(A.pivot+p.y*s+r*c),m=JAYOArena3D.pull(l);
   return {x:m.x+m.s*(left+k*(CX+A.f*p.x/depth)-m.cx),y:m.y+m.s*(top+k*(A.y+A.f*(A.h-Y)/depth)-m.cy),depth,scale:m.s*k*A.f/depth};
  }
  // The spot in the air that fills the given place on the overhead picture at the given distance.
@@ -52,11 +52,7 @@ window.JAYOOverhead=(()=>{
  const PEAK=.215;
  function flight({fromFloor,toFloor,to,own,big,t,l=lift()}){
   const W=$('#stage').clientWidth,H=$('#stage').clientHeight,a=floor(fromFloor.x,fromFloor.y),b=floor(toFloor.x,toFloor.y),base=project(b,0),{A,k,top}=JAYOArena3D.view(),D=own/base.scale;
-  a.y=.35;const v=((to.y-top)/k-A.y)/A.f,angle=A.pitch||0;
-  if(angle){ // Invert the lifted base screen ray at the receiver's ground depth.
-   const {left,CX}=JAYOArena3D.view(),c=Math.cos(angle),s=Math.sin(angle),Y=A.h-v*base.depth,Z=A.d-base.depth-A.pivot;
-   b.x=((to.x-left)/k-CX)*base.depth/A.f;b.y=Y*c+Z*s;b.z=A.pivot+Z*c-Y*s;
-  }else b.y=A.h-v*base.depth;
+  a.y=.35;b.y=A.h-((to.y-top)/k-A.y)*base.depth/A.f;
   const near=D*k*A.f*JAYOArena3D.pull(1).s/big,q=lens(W*.5,H*.5,near);let p;
   if(t<PEAK){const u=t/PEAK,v=1-Math.pow(1-u,1.7);p={x:mix(a.x,q.x,v),y:mix(a.y,q.y,v),z:mix(a.z,q.z,v)};}
   else{const u=(t-PEAK)/(1-PEAK),v=ease(u*1.35),f=Math.pow(u,2.1);p={x:mix(q.x,b.x,v),y:mix(q.y,b.y,f),z:mix(q.z,b.z,v)};}

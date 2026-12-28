@@ -12,8 +12,8 @@ window.JAYORings=(()=>{
   const live=window.JAYOArena3D?.view?.(raw),stage=$('#stage');
   const {A,k,left,top,CX}=live||{A:{f:640,h:4.4,d:20,y:0,pivot:5},k:stage.clientWidth/900,left:0,top:stage.clientHeight*.3,CX:450};
   const frame=!raw&&!live?window.JAYORanges?.camera:null,z=frame?.zoom||1,f=k*A.f*z,hx=(left+k*CX)*z+(frame?.tx||0),hy=(top+k*A.y)*z+(frame?.ty||0);
-  const tip=p=>A.pitch?JAYOOrbit.tipWorld(p,A):p;return {live:!!live,horizon:hy,depth:p=>A.d-tip(p).z,floor(x,y){if(A.pitch)return JAYOOrbit.floorAt(A,f,hx,hy,x,y);const depth=f*A.h/Math.max(1,y-hy);return {x:(x-hx)*depth/f,y:0,z:A.d-depth};},
-   flat(p){p=tip(p);const depth=A.d-p.z;return {x:hx+f*p.x/depth,y:hy+f*(A.h-p.y)/depth,scale:f/depth};}};
+  return {live:!!live,horizon:hy,depth:p=>A.d-p.z,floor(x,y){const depth=f*A.h/Math.max(1,y-hy);return {x:(x-hx)*depth/f,y:0,z:A.d-depth};},
+   flat(p){const depth=A.d-p.z;return {x:hx+f*p.x/depth,y:hy+f*(A.h-p.y)/depth,scale:f/depth};}};
  }
  function sheet(canvas,x,y,w,h){
   const dpr=Math.min(devicePixelRatio||1,2),W=Math.ceil(w),H=Math.ceil(h),cw=Math.round(W*dpr),ch=Math.round(H*dpr);

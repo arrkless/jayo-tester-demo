@@ -1,18 +1,27 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 for(const path of process.argv.slice(2).length?process.argv.slice(2):['web-demo/choose-opponent/dist/select.js']){
-const src=fs.readFileSync(path,'utf8'),listeners={},classSet=new Set(),stage={addEventListener:(t,f)=>listeners[t]=f,setPointerCapture(){},releasePointerCapture(){},hasPointerCapture:()=>false};
-const names=['Football','Cricket','Tennis','NFL','NBA','MLB','Track','Golf'];const SPORTS=names.map(n=>[n,[n]]);
-const cards=names.flatMap((n,i)=>Array.from({length:i===1||i===5||i===7?1:3},(_,k)=>({dataset:{id:n+k}}))).filter(c=>!path.includes('/master/')||!c.dataset.id.startsWith('Golf'));
-const sportOf=id=>names.findIndex(n=>id.startsWith(n)),row={parentElement:stage,scrollLeft:0,scrollWidth:380,clientWidth:380,classList:{add:c=>classSet.add(c),remove:c=>classSet.delete(c)},addEventListener(){}};
-const ctx=vm.createContext({row,cards,SPORTS,sportOf,picked:'Cricket0',active:'foe',resolve:true,step:'opponent',held:false,going:null,timer:0,dragOffset:0,clearTimeout(){},center(){ctx.centerCount++},settle(){},centerCount:0,performance:{now:()=>100},holds:()=>ctx.other,other:'Football0',pick(id){ctx.picked=id;ctx.shown=cards.filter(c=>sportOf(c.dataset.id)===sportOf(id));ctx.picks.push(id)},picks:[],shown:cards.filter(c=>sportOf(c.dataset.id)===1)});
-const a=src.indexOf(' function swipeKind('),b=src.indexOf(' // A swipe picks',a),c=src.indexOf(' function pickSport('),d=src.indexOf(' for(const [i,[name]]',c);
-vm.runInContext(src.slice(c,d)+src.slice(a,b)+';globalThis.swipeKind=swipeKind;',ctx);
-function gesture(dx,dy,hor=true,cancel=false){const event=(x,y)=>({pointerType:'touch',pointerId:1,isPrimary:true,target:{closest:()=>null},clientX:x,clientY:y,cancelable:true,preventDefault(){}});listeners.pointerdown(event(180,200));if(hor)listeners.pointermove(event(180+dx,200+dy));if(cancel)listeners.pointercancel(event(180+dx,200+dy));else listeners.pointerup(event(180+dx,200+dy));assert.equal(ctx.held,false);assert.equal(classSet.size,0);assert.equal(ctx.dragOffset,0);}
-assert.equal(ctx.swipeKind(-180,5,380,3),'sport');assert.equal(ctx.swipeKind(-70,5,380,3),'athlete');assert.equal(ctx.swipeKind(140,120,380,3),null);assert.equal(ctx.swipeKind(-105,5,380,1),'sport');assert.equal(ctx.swipeKind(-45,5,380,1),null);
-gesture(-165,3);assert.equal(ctx.picked,'Tennis0');gesture(-65,3);assert.equal(ctx.picked,'Tennis1');gesture(65,3);assert.equal(ctx.picked,'Tennis0');gesture(160,4);assert.equal(ctx.picked,'Cricket0');gesture(160,4);assert.equal(ctx.picked,'Football1','skip currently selected other fighter when alternatives exist');gesture(190,2);assert.equal(ctx.picked,'Football1','no wrap before first sport');
-let count=ctx.picks.length;gesture(-170,150);assert.equal(ctx.picks.length,count);gesture(-170,0,true,true);assert.equal(ctx.picks.length,count,'cancelled swipe must not change sport');
-ctx.picked='MLB0';ctx.shown=cards.filter(c=>sportOf(c.dataset.id)===5);gesture(-160,2);assert.equal(ctx.picked,'Track0');gesture(-160,2);assert.equal(ctx.picked,path.includes('/master/')?'Track0':'Golf0');gesture(-160,2);assert.equal(ctx.picked,path.includes('/master/')?'Track0':'Golf0','no wrap at last nonempty sport');
-console.log('PASS',path,'long/short swipes, reverse, single-athlete tabs, empty sport skipping, boundaries, diagonal/cancel, selected warrior preserved');
+ const src=fs.readFileSync(path,'utf8'),listeners={},classSet=new Set();
+ const stage={addEventListener:(t,f)=>listeners[t]=f,setPointerCapture(){},releasePointerCapture(){},hasPointerCapture:()=>false};
+ const names=['Football','Cricket','Tennis','NFL','NBA','MLB','Track','Golf'];
+ const cards=names.flatMap((n,i)=>Array.from({length:[1,5,7].includes(i)?1:3},(_,k)=>({dataset:{id:n+k}}))).filter(c=>!path.includes('/master/')||!c.dataset.id.startsWith('Golf'));
+ const row={parentElement:stage,scrollLeft:0,scrollWidth:cards.length*180+180,clientWidth:360,scrollTo(o){this.scrollLeft=o.left},classList:{add:c=>classSet.add(c),remove:c=>classSet.delete(c)},addEventListener(){}};
+ const ctx=vm.createContext({row,cards,shown:cards,picked:cards[0].dataset.id,resolve:true,step:'opponent',held:false,going:null,timer:0,dragOffset:0,clearTimeout(){},center(){},settle(){},performance:{now:()=>100},wide:()=>180,at:i=>i*180,index:()=>cards.findIndex(c=>c.dataset.id===ctx.picked),pick(id){ctx.picked=id;ctx.picks.push(id)},picks:[]});
+ const a=src.indexOf(' function swipeTarget('),b=src.indexOf(' // A swipe picks',a);
+ assert(a>=0&&b>a);assert(!/filterSport|nextSport|visibleSport/.test(src));vm.runInContext(src.slice(a,b)+';globalThis.swipeTarget=swipeTarget;',ctx);
+ function gesture(dx,dy=2,cancel=false,type='touch'){
+  const event=(x,y)=>({button:0,pointerType:type,pointerId:1,isPrimary:true,target:{closest:()=>null},clientX:x,clientY:y,cancelable:true,preventDefault(){}});
+  listeners.pointerdown(event(180,200));listeners.pointermove(event(180+dx,200+dy));
+  if(cancel)listeners.pointercancel(event(180+dx,200+dy));else listeners.pointerup(event(180+dx,200+dy));
+  assert.equal(ctx.held,false);assert.equal(classSet.size,0);assert.equal(ctx.dragOffset,0);
+ }
+ assert.equal(ctx.swipeTarget(-18,0,180,0,cards.length),1);assert.equal(ctx.swipeTarget(-340,3,180,0,cards.length),2);assert.equal(ctx.swipeTarget(-20,40,180,0,cards.length),0);
+ for(let i=1;i<cards.length;i++){gesture(-40);assert.equal(ctx.picked,cards[i].dataset.id,'forward all cards, including sport boundaries');}
+ gesture(-320);assert.equal(ctx.picked,cards.at(-1).dataset.id);
+ for(let i=cards.length-2;i>=0;i--){gesture(40);assert.equal(ctx.picked,cards[i].dataset.id,'reverse all cards');}
+ gesture(40);assert.equal(ctx.picked,cards[0].dataset.id);
+ gesture(-340);assert.equal(ctx.picked,cards[2].dataset.id);
+ gesture(-40,2,false,'mouse');assert.equal(ctx.picked,cards[3].dataset.id);
+ let count=ctx.picks.length;gesture(-80,100);gesture(-320,0,true);assert.equal(ctx.picks.length,count);
+ console.log('PASS',path,cards.length,'mock roster cards: repeated forward/reverse swipes, cross-sport boundaries, fast long drag, diagonal, cancel and mouse');
 }
-

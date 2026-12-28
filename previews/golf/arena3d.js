@@ -79,19 +79,23 @@ async function load(id){
   const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,bmp);bmp.close?.();gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return x;}));
- const draws=[],vbo={},buffers=[];let tris=0;
- for(const node of g.nodes)for(const p of g.meshes[node.mesh].primitives){
+ const draws=[],vbo={},buffers=[];let tris=0,cutBounds=[];
+ for(const node of g.nodes){
+  const cut=id==='sunstone'&&node.name==='props'?JAYOCutaway.partition(node,g,buf,bin):null;
+  if(cut)cutBounds=cut.bounds;
+  for(const p of g.meshes[node.mesh].primitives){
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);
   [['POSITION',3],['NORMAL',3],['TEXCOORD_0',2],['COLOR_0',3]].forEach(([k,n],loc)=>{if(p.attributes[k]===undefined)return;const a=g.accessors[p.attributes[k]],bv=g.bufferViews[a.bufferView];
    if(!vbo[a.bufferView]){buffers.push(vbo[a.bufferView]=gl.createBuffer());gl.bindBuffer(gl.ARRAY_BUFFER,vbo[a.bufferView]);gl.bufferData(gl.ARRAY_BUFFER,bytes(a.bufferView),gl.STATIC_DRAW);}
    gl.bindBuffer(gl.ARRAY_BUFFER,vbo[a.bufferView]);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,a.componentType,!!a.normalized,bv.byteStride||0,a.byteOffset||0);});
-  const ia=g.accessors[p.indices];const ib=gl.createBuffer();buffers.push(ib);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,bytes(ia.bufferView),gl.STATIC_DRAW);
-  const m=g.materials[p.material];tris+=ia.count/3;draws.push({vao,count:ia.count,type:ia.componentType,scale:node.scale?.[0]??1,tex:tex[m.pbrMetallicRoughness.baseColorTexture?.index]||null,kind:KIND[m.name]||0});
- }
- gl.bindVertexArray(null);return {id,draws,tris,tex,buffers};
+  const ia=g.accessors[p.indices];const ib=gl.createBuffer();buffers.push(ib);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);const split=cut?JAYOCutaway.split(g,buf,bin,p,cut.groups):null;gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,split?split.indices:bytes(ia.bufferView),gl.STATIC_DRAW);
+  const m=g.materials[p.material];tris+=ia.count/3;
+  for(const section of split?.sections||[{count:ia.count,offset:ia.byteOffset||0,cutGroup:0}])draws.push({vao,...section,type:ia.componentType,scale:node.scale?.[0]??1,tex:tex[m.pbrMetallicRoughness.baseColorTexture?.index]||null,kind:KIND[m.name]||0});
+ }}
+ gl.bindVertexArray(null);return {id,draws,tris,tex,buffers,cutBounds};
 }
 // Only the arena on screen stays in graphics memory, so phones never hold all five.
-function free(s){if(!s||!gl)return;s.draws.forEach(d=>gl.deleteVertexArray(d.vao));s.buffers.forEach(b=>gl.deleteBuffer(b));s.tex.forEach(x=>gl.deleteTexture(x));}
+function free(s){if(!s||!gl)return;new Set(s.draws.map(d=>d.vao)).forEach(vao=>gl.deleteVertexArray(vao));s.buffers.forEach(b=>gl.deleteBuffer(b));s.tex.forEach(x=>gl.deleteTexture(x));}
 // Overhead camera (Meteor Punt). It backs off a little and slides the picture so both fighters fit: far and near are where they stand on the floor.
 let frameOffset={zoom:1,x:0,y:0,yaw:0,center:null},defensePan=0;
 const TILT=1.10;let fit={s:.6,y:.56};
@@ -113,8 +117,10 @@ function paint(now=0){
  gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.55,.73,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
  gl.uniform1f(u.time,(now/1000)%3600);gl.uniform4f(u.cam,A.h,A.d,A.pivot,0);gl.uniform2f(u.rot,Math.cos(yaw),Math.sin(yaw));const pivot=!preview&&ranged()?frameOffset.center:null;gl.uniform2f(u.orbitCenter,pivot?.x??0,pivot?.z??A.pivot);const shift=!preview&&ranged()?frameOffset.follow?.shift:null;gl.uniform2f(u.viewShift,shift?.x??0,shift?.z??0);
  gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*cx+(!preview&&ranged()&&!up?defensePan:0))/w-1,2*k*A.f/h,1-2*(top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
- {const m=pull(up),x=2*m.cx/w-1,y=1-2*m.cy/h;const base=preview?0:A.pitch||0,angle=base+(TILT-base)*up;gl.uniform2f(u.tip,Math.cos(angle),Math.sin(angle));gl.uniform4f(u.pull,m.s,2*m.x/w-1-m.s*x,1-2*m.y/h-m.s*y,0);}
- for(const d of current.draws){gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,d.count,d.type,0);}
+ {const m=pull(up),x=2*m.cx/w-1,y=1-2*m.cy/h;gl.uniform2f(u.tip,Math.cos(TILT*up),Math.sin(TILT*up));gl.uniform4f(u.pull,m.s,2*m.x/w-1-m.s*x,1-2*m.y/h-m.s*y,0);}
+ const hidden=!preview&&frameOffset.cutaway&&current.id==='sunstone'?JAYOCutaway.mask(frameOffset.follow,yaw,frameOffset.fighters,current.cutBounds):0;
+ status.cutawayMask=hidden;
+ for(const d of current.draws){if(d.cutGroup&hidden)continue;gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,d.count,d.type,d.offset);}
  gl.bindVertexArray(null);status.frames++;
 }
 // Slow drift at rest; swings a few degrees with each attack so the depth is visible. 30 frames a second is enough at rest; laptops get 60 during the swing.

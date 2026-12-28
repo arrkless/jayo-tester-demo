@@ -963,7 +963,9 @@ async function takeTurn(side,move,token,placement=null,releaseError=null){
   result=await animateTrackingExchange(side,move,actor,target,token,placement,release);
   if(!result||token!==turnToken)return false;
  }else{
-  result={damage:0,recovered:true};playCosmetic(side,'Recover_Energy');effect('recover-aura-v108',pos(side,'body'),500);effect('float-damage evade-text',pos(side,'body'),900,'+'+TurnEngine.recoverGain(actor)+' ENERGY');await wait(500);if(token!==turnToken)return false;
+  result={damage:0,recovered:true};
+  const started=playCosmetic(side,'Recover_Energy'),presentationMs=started?Math.max(500,1000*(window.JAYORigs.recoveryDuration?.(side)||0)):500;
+  effect('recover-aura-v108',pos(side,'body'),500);effect('float-damage evade-text',pos(side,'body'),900,'+'+TurnEngine.recoverGain(actor)+' ENERGY');await wait(presentationMs);if(token!==turnToken)return false;
  }
  const actorEnergyBefore=actor.energy;
  TurnEngine.apply(actor,target,move,result);window.JAYORewards?.observe(state.rewardTracker,state);window.JAYOGuide?.observe(side,result);

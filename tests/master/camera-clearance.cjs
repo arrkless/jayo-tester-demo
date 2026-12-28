@@ -12,22 +12,24 @@ for(const p of g.meshes[props.mesh].primitives){
  for(const s of sections){codes.add(s.cutGroup);for(let i=s.offset/indices.BYTES_PER_ELEMENT;i<(s.offset/indices.BYTES_PER_ELEMENT)+s.count;i++)assert.equal(cut.groups[indices[i]],s.cutGroup);}
  triangles+=a.count/3;
 }
-assert.deepEqual([...codes].sort((a,b)=>a-b),[0,1,2,4,8]);assert(cut.bounds.length>100);
+assert.deepEqual([...codes].sort((a,b)=>a-b),[0,1,2,4,8,16,32,64,128]);assert(cut.bounds.length>100);
 assert(!('clearancePitch' in O),'camera lift must be removed');
-let cases=0,hidden=0,clear=0,seen=0;const near=(a,b)=>assert(Math.abs(a-b)<1e-6);
+let cases=0,hidden=0,clear=0,seen=0,hist=Array(256).fill(0);const near=(a,b)=>assert(Math.abs(a-b)<1e-6);
 for(const r of [0,2,4,6,8.2])for(let k=0;k<36;k++){
  const a=k*Math.PI/18,p={x:r*Math.cos(a),z:r*Math.sin(a)};
  for(let j=0;j<36;j++)for(const d of [2.5,4,7.5,10,14]){
   const z=j*Math.PI/18,e={x:p.x+d*Math.cos(z),z:p.z+d*Math.sin(z)};if(Math.hypot(e.x,e.z)>8.2001)continue;
   const yaw=z+O.DUEL_ANGLE,f=O.lockedFrame(p,yaw,390,338,unit),mask=C.mask(f,yaw,{p,e},cut.bounds);
-  assert(mask>=0&&mask<=15);seen|=mask;if(mask)hidden++;else clear++;cases++;
-  near(f.A.h,5.6*unit);near(f.A.d,10.5*unit);const P=O.lockedFlat(p,yaw,f);near(P.x,390*.24);near(P.y,338*.85);
+  assert(mask>=0&&mask<=255);hist[mask]++;seen|=mask;if(mask)hidden++;else clear++;cases++;
+  near(f.A.h,4.8*unit);near(f.A.d,12.2*unit);const P=O.lockedFlat(p,yaw,f);near(P.x,390*.24);near(P.y,338*.85);
+  for(const bound of cut.bounds)if(C.foreground(f,yaw,bound))assert(mask&bound.group,"foreground geometry at screen edge must be omitted");
   const c=Math.cos(yaw),s=Math.sin(yaw),x=-f.shift.x,t=f.A.d-f.shift.z,eye=[c*x-s*t,f.A.h,s*x+c*t];
   for(const q of [p,e])for(const h of [.15,1.6,3.6])for(const bound of cut.bounds){
     if(C.intersects(eye,[q.x*unit,h*unit,q.z*unit],bound))assert(mask&bound.group,'obstructing building must be omitted');
   }
  }
 }
-assert.equal(seen,15);assert(hidden>100);assert(clear>100);
+assert.equal(seen,255);assert(hidden>100);assert(hist[255]===0,"at least one backdrop sector must remain");;
 assert.equal(C.mask(null,0,null,cut.bounds),0);
-console.log('PASS',triangles,'unaltered architectural triangles;',cut.bounds.length,'connected building pieces;',cases,'ring positions;',hidden,'cutaway /',clear,'clear; all four sides; fixed camera projection.');
+assert.equal(C.foreground(O.lockedFrame({x:0,z:0},0,390,338,unit),0,{min:[100,0,0],max:[102,3,1]}),false);
+console.log('PASS',triangles,'unaltered architectural triangles;',cut.bounds.length,'connected building pieces;',cases,'ring positions;',hidden,'cutaway /',clear,'clear; all eight sectors; fixed camera projection.');

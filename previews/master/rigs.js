@@ -1904,6 +1904,17 @@ function sampleBrakeDust(t) {
   if(reverse){motion.phase+=Math.PI*.3;motion.pivotAt=now;}
   motion.dx=dx/len;motion.dy=dy/len;motion.power=Math.min(1,.84+len*7);motion.changed=now;
  }
+ // Neutral locomotion is driven by accepted world travel, not screen displacement.
+ // Camera-follow keeps the fighter fixed on screen, which must not suppress the gait.
+ function freeLocomotion({dx,dy,travel,pressure,seconds}){
+  if(![dx,dy,travel,pressure,seconds].every(Number.isFinite)||travel<=0)return;
+  if(clip!=='Idle')reset();
+  const now=performance.now(),n=Math.hypot(dx,dy)||1,reverse=motion.free&&dx*motion.dx+dy*motion.dy<0;
+  const phase=motion.free&&now-motion.changed<300?motion.phase:Math.PI*.5;
+  const stride=2.15; // one complete cycle per accepted distance in arena units
+  motion={x:0,y:0,dx:dx/n,dy:dy/n,power:Math.min(1,.50+.50*pressure),changed:now,phase:(phase+Math.PI*2*travel/stride)%(Math.PI*2),pivotAt:reverse?now:(motion.pivotAt??-Infinity),free:true};
+ }
+ function haltFree(){if(motion.free)motion.changed=Math.min(motion.changed,performance.now()-80);else clearMotion();}
  function positionMove({x,y,pace,mode,travel,progress}){
   const t=Math.max(0,Math.min(1,progress)),smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
   const power=smooth(t/.16)*smooth((1-t)/.22),len=Math.hypot(x,y)||1;
@@ -1913,7 +1924,7 @@ function sampleBrakeDust(t) {
  }
  function moveEnvelope(now){return motion.power*Math.max(0,1-Math.max(0,now-motion.changed-80)/150);}
  function motionPose(model,values,now,az){
-  const limp=limpOf(injuryRegion,healthHP,injurySeverity),amp=moveEnvelope(now);if(!amp||matchMedia('(prefers-reduced-motion: reduce)').matches)return values;
+  const limp=limpOf(injuryRegion,healthHP,injurySeverity),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,amp=moveEnvelope(now)*(motion.free&&reduced?.65:1);if(!amp||(reduced&&!motion.free))return values;
   const legHurt=limp>.2,armHurt=injuryRegion==='arm'&&(injurySeverity>0||healthHP<65);
   const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
   model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
@@ -1957,7 +1968,7 @@ function sampleBrakeDust(t) {
   }
   if(!legHurt&&!lateral){
    const name=dy*(side==='p'?1:-1)<0?'Forward_Run':'Backpedal',period=2*Math.PI,cycle=((motion.phase+Math.min(80,now-motion.changed)*.019)%period+period)%period/period;
-   const depth=choreoPose(model,model.clips[name],cycle);
+   const depth=choreoPose(model,model.clips[name],cycle*(model.clips[name]?.duration||1));
    // Blend from the existing idle/injury pose; no simulated distance changes.
    let blended=blendPose(values,depth,.83*amp);
    if(armHurt)for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])blended[ids.get(n)]=values[ids.get(n)];
@@ -2236,10 +2247,10 @@ function sampleBrakeDust(t) {
  }
  const lineup={gl,canvas,load:lineupLoad,drop:lineupDrop,draw:lineupDraw,pose,blendPose,skeleton,choreoPose,severeFatiguePose,fatiguePose,free(){canvas.remove();gl.getExtension('WEBGL_lose_context')?.loseContext();}};
  if(side==='lineup')return lineup;
- requestAnimationFrame(frame);return {set,play,reset,camera,status,recoveryDuration,presentationDuration,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,positionMove,clearMotion,cue,contact};
+ requestAnimationFrame(frame);return {set,play,reset,camera,status,recoveryDuration,presentationDuration,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,freeLocomotion,haltFree,positionMove,clearMotion,cue,contact};
 }
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
-return {lift:l=>{rigOverhead=l;},preload,keepOnly,cacheStats,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+return {lift:l=>{rigOverhead=l;},preload,keepOnly,cacheStats,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),freeLocomotion:(side,params)=>views[side].freeLocomotion?.(params),haltFree:side=>views[side].haltFree?.(),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();
 
 

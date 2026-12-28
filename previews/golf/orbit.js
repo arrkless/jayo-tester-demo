@@ -1,7 +1,7 @@
 'use strict';
 // Pure camera math; world-space positions are never mutated by the view.
 const JAYOOrbit=(()=>{
- const TAU=2*Math.PI,DUEL_ANGLE=Math.PI*5/18; // fixed diagonal: player foreground, opponent farther away
+ const TAU=2*Math.PI,DUEL_ANGLE=Math.PI*11/36; // fixed diagonal: player foreground, opponent farther away
  const delta=(from,to)=>((to-from+Math.PI)%TAU+TAU)%TAU-Math.PI;
  const bearing=(p,e)=>Math.atan2(e.z-p.z,e.x-p.x);
  // Renderer convention: yaw rotates world x/z about the camera's floor pivot.
@@ -22,8 +22,8 @@ const JAYOOrbit=(()=>{
  // The off-axis principal point keeps the near fighter's feet fixed, including at the rim.
  const lockedFrame=(p,yaw,w,h,unit)=>{
   const q=rotate(p,yaw),shift={x:-q.x*unit,z:-q.z*unit};
-  const d=10.5*unit,ch=5.6*unit,body=Math.min(h*.50,w*.51),f=d*body/(4*unit),left=w*.24,top=h*.85-f*ch/d;
-  return {A:{f,h:ch,d,y:0,pivot:0},k:1,left,top,CX:0,shift,unit,body};
+  const d=12.2*unit,ch=4.8*unit,body=Math.min(h*.50,w*.51),f=d*body/(4*unit),left=w*.24,top=h*.85-f*ch/d;
+  return {A:{f,h:ch,d,y:0,pivot:0},k:1,left,top,CX:0,shift,unit,body,width:w,height:h};
  };
  const overviewFrame=(w,h,unit)=>{
   const d=32*unit,ch=12*unit,f=Math.min(w*1.18,h*1.05);

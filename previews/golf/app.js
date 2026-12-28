@@ -1020,6 +1020,7 @@ async function switchAction(side,to,token){
 }
 async function advance(cont,token){
  if(token!==turnToken||state.done)return;
+ window.JAYOOverhead?.stop(); // cinematic overhead never leaks into the next playable turn
  if(probEvent){window.JAYOMomentum?.record(state,mode,probEvent.label,probEvent.mark,cont);probEvent=null;}
  state.step++;state.lastActor=state.turn;
  if(!cont||state.step>=2){endRound();return;}
@@ -1110,7 +1111,7 @@ function celebrate(side){
  lastCelebration[side]=clip.name; $('#stage').dataset.win=still?'xp':'show';camera(side,'victory');if(still)window.JAYORigs.camera(side,'victory-xp');else winTimer=setTimeout(showXP,WIN_MS);return true;
 }
 const confetti=()=>'<div class="win-confetti" aria-hidden="true">'+Array.from({length:26},(_,i)=>'<i style="--x:'+(i*37%100)+'%;--d:'+(-(i*.47%2.6)).toFixed(2)+'s;--s:'+(5+i*3%5)+'px;--c:'+['#b8fa35','#ffd463','#7fd4ff','#fff'][i%4]+'"></i>').join('')+'</div>';
-function finish(title){if(state.done)return;const odds=title==='VICTORY!'?window.JAYOMomentum?.openingOdds?.():null;const reward=window.JAYORewards?.settle(state,state.rewardTracker,title,odds);window.JAYOMomentum?.end(state,title);probEvent=null;state.done=true;state.turn='end';busy=false;render();
+function finish(title){if(state.done)return;window.JAYOOverhead?.stop();const odds=title==='VICTORY!'?window.JAYOMomentum?.openingOdds?.():null;const reward=window.JAYORewards?.settle(state,state.rewardTracker,title,odds);window.JAYOMomentum?.end(state,title);probEvent=null;state.done=true;state.turn='end';busy=false;render();
  const winner=title==='VICTORY!'?'p':title==='DEFEAT'?'e':null;
  if(winner){const loser=winner==='p'?'e':'p';if((loser==='p'?p():e())?.hp>0)playCosmetic(loser,'Defeat',true);if(!celebrate(winner))playCosmetic(winner,'Victory',true);}
  const shownAt=performance.now();$('#result').onpointerdown=()=>{if($('#stage').dataset.win==='show'&&performance.now()-shownAt>500)showXP();};

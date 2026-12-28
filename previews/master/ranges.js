@@ -107,14 +107,14 @@ window.JAYORanges=(()=>{
   const wasFree=!!info?.continuous||!!touch?.free;
   if(!wasFree)return;
   const id=touch?.free?touch.id:null;touch=null;freeKeys.clear();freeShift=false;freeVector={x:0,y:0,pressure:0};freeLast=0;
-  if(freeMoving){window.JAYORigs?.clearMotion?.('p');freeMoving=false;}
+  if(freeMoving){(window.JAYORigs?.haltFree||window.JAYORigs?.clearMotion)?.('p');freeMoving=false;}
   freeMotionX=freeMotionY=0;setKnob(0,0);
   if(id!==null&&stick.hasPointerCapture?.(id)){try{stick.releasePointerCapture(id);}catch{}}
   if(control.dataset.defensePhase==='idle')info?.stop?.();
  }
  function freeInput(x,y,pressure){
   if(!tactical()||!info?.continuous)return;const n=Math.hypot(x,y);freeVector=n?{x:x/n,y:y/n,pressure:clamp(pressure,0,1)}:{x:0,y:0,pressure:0};
-  if(!freeHeld()){freeLast=0;if(freeMoving){window.JAYORigs?.clearMotion?.('p');freeMoving=false;freeMotionX=freeMotionY=0;}info.stop?.();}
+  if(!freeHeld()){freeLast=0;if(freeMoving){(window.JAYORigs?.haltFree||window.JAYORigs?.clearMotion)?.('p');freeMoving=false;freeMotionX=freeMotionY=0;}info.stop?.();}
   wake();
  }
  function freeTick(now){
@@ -125,8 +125,9 @@ window.JAYORanges=(()=>{
   if(moved){
    freeMoving=true;sync(info.actor,info.target,model.turn,true,{settled:true,continuous:true});
    if(orbitReady())yaw=JAYOOrbit.heading(shown.p,shown.e,yaw,JAYOOrbit.DUEL_ANGLE);
-   freeMotionX+=d.dx*moved.travel*.4;freeMotionY+=d.dy*moved.travel*.4;window.JAYORigs?.move?.('p',freeMotionX,freeMotionY);
-  }else if(freeMoving){window.JAYORigs?.clearMotion?.('p');freeMoving=false;freeMotionX=freeMotionY=0;}
+   if(window.JAYORigs?.freeLocomotion)window.JAYORigs.freeLocomotion('p',{dx:d.dx,dy:d.dy,travel:moved.travel,pressure:moved.pressure,seconds:dt});
+   else{freeMotionX+=d.dx*moved.travel*.4;freeMotionY+=d.dy*moved.travel*.4;window.JAYORigs?.move?.('p',freeMotionX,freeMotionY);}
+  }else if(freeMoving){(window.JAYORigs?.haltFree||window.JAYORigs?.clearMotion)?.('p');freeMoving=false;freeMotionX=freeMotionY=0;}
  }
 
  function update(){

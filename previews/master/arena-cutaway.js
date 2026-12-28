@@ -1,6 +1,6 @@
 'use strict';
 // The baked Sunstone props mesh joins many architectural pieces. Weld identical
-// positions across materials, partition whole connected pieces into four sides,
+// positions across materials, partition whole connected pieces into eight sectors,
 // and never cut the arena floor, sky or distant terrain.
 const JAYOCutaway=(()=>{
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -22,13 +22,13 @@ const JAYOCutaway=(()=>{
   const bounds=[];
   for(const b of components.values()){const [x,y,z]=b.min.map((v,i)=>(v+b.max[i])/2),sx=b.max[0]-b.min[0],sz=b.max[2]-b.min[2];
    if(Math.hypot(x,z)<8.5||b.max[1]<.3||(sx>17&&sz>17))continue;
-   b.group=Math.abs(x)>=Math.abs(z)?(x>0?1:2):(z>0?4:8);bounds.push(b);
+   b.group=1<<((Math.round(Math.atan2(z,x)/(Math.PI/4))+8)%8);bounds.push(b);
   }
   const groups=Uint8Array.from({length:n},(_,i)=>components.get(root(i)).group);
   return {groups,bounds};
  }
  function split(g,buf,bin,primitive,groups){
-  const ix=reader(g,buf,bin,primitive.indices),buckets=[[],[],[],[],[]],codes=[0,1,2,4,8];
+  const ix=reader(g,buf,bin,primitive.indices),codes=[0,...Array.from({length:8},(_,i)=>1<<i)],buckets=codes.map(()=>[]);
   for(let i=0;i<ix.count;i+=3){const a=ix.at(i),b=ix.at(i+1),c=ix.at(i+2),group=groups[a];if(groups[b]!==group||groups[c]!==group)throw Error('Architecture triangle split');buckets[codes.indexOf(group)].push(a,b,c);}
   const Type=ix.type===5125?Uint32Array:ix.type===5121?Uint8Array:Uint16Array,indices=new Type(ix.count),sections=[];let at=0;
   buckets.forEach((b,i)=>{if(!b.length)return;indices.set(b,at);sections.push({count:b.length,offset:at*Type.BYTES_PER_ELEMENT,cutGroup:codes[i]});at+=b.length;});
@@ -43,6 +43,25 @@ const JAYOCutaway=(()=>{
    const t=(a-eye[k])/d,u=(c-eye[k])/d;lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));if(lo>hi)return false;
   }return true;
  }
+ // Conservative intersection of a building's rotated bounds with the entire
+ // foreground viewing frustum. This catches walls entering from either edge
+ // even if they miss the central fighter sightlines.
+ function foreground(frame,yaw,b,pad=.50){
+  if(!frame.width||!frame.height)return false;
+  const {A,shift,left,top,width,height}=frame,c=Math.cos(yaw),s=Math.sin(yaw);
+  const planes=[false,false,false,false,false,false],marginX=width*.035,marginY=height*.035;
+  // Test each plane against all corners; unlike a projected AABB this
+  // does not falsely fill the entire screen when one corner nears the lens.
+  for(const x of [b.min[0]-pad,b.max[0]+pad])for(const y of [b.min[1]-pad,b.max[1]+pad])for(const z of [b.min[2]-pad,b.max[2]+pad]){
+   const u=c*x+s*z+shift.x,d=A.d-(-s*x+c*z+shift.z),h=A.h-y;
+   planes[0]||=d>=.08;planes[1]||=d<=A.d+.30;
+   planes[2]||=A.f*u+(left+marginX)*d>=0;
+   planes[3]||=(width+marginX-left)*d-A.f*u>=0;
+   planes[4]||=A.f*h+(top+marginY)*d>=0;
+   planes[5]||=(height+marginY-top)*d-A.f*h>=0;
+  }
+  return planes.every(Boolean);
+ }
  function mask(frame,yaw,fighters,bounds){
   if(!frame||!fighters||!bounds?.length)return 0;
   const {A,shift,unit}=frame,c=Math.cos(yaw),s=Math.sin(yaw),x=-shift.x,z=A.d-shift.z,eye=[c*x-s*z,A.h,s*x+c*z];
@@ -52,9 +71,9 @@ const JAYOCutaway=(()=>{
    for(const h of [.15,1.6,3.6])targets.push([q.x*unit,h*unit,q.z*unit]);
    for(const dx of [-1.1,1.1])targets.push([q.x*unit+c*dx,1.7*unit,q.z*unit+s*dx]);
   }
-  let result=0;for(const b of bounds){if(result&b.group)continue;for(const t of targets)if(intersects(eye,t,b)){result|=b.group;break;}}
+  let result=0;for(const b of bounds){if(result&b.group)continue;if(foreground(frame,yaw,b)){result|=b.group;continue;}for(const t of targets)if(intersects(eye,t,b)){result|=b.group;break;}}
   return result;
  }
- return {partition,split,intersects,mask};
+ return {partition,split,intersects,foreground,mask};
 })();
 if(typeof module==='object'&&module.exports)module.exports=JAYOCutaway;

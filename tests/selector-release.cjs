@@ -16,13 +16,15 @@ for(const [root,expected] of [[master,18],[golf,19]]){
  assert.deepEqual(ids.sort(),roster.map(a=>a.id).sort());assert.equal(new Set(m.rigs.map(r=>r.runtimeID)).size,expected);
  assert.deepEqual(m.rigs.map(r=>r.runtimeID).sort(),roster.map(a=>a.id).sort());
  assert.equal(m.arenaAvailability.active,'sunstone');assert.equal(m.arenaAvailability.selectionEnabled,false);
- assert.equal(m.selectorSportSwipe.version,'athlete-swipe-2');assert.equal(m.cameraCutaway.version,'cutaway-1');assert.equal(m.selectorCelebration.version,'victory-spotlight-1');
+ assert.equal(m.selectorSportSwipe.version,'athlete-swipe-2');assert.equal(m.cameraCutaway.version,'cutaway-2');assert.equal(m.selectorCelebration.version,'victory-spotlight-1');
  assert.equal(m.rigSurfaceRepair.supplements.length,expected);
  for(const r of [...m.rigs,...m.rigSurfaceRepair.supplements]){
   const b=fs.readFileSync(path.join(root,'assets','rigs',r.file));assert.equal(b.length,r.bytes);assert.equal(crypto.createHash('sha256').update(b).digest('hex'),r.sha256);
  }
  assert.equal(roster.some(a=>a.id==='men-golf-tiger-woods'),expected===19);
  assert(read('index.html').includes('select.js?v=athlete-swipe-2'));assert(read('index.html').includes('select.css?v=athlete-swipe-2'));
+ assert.equal(m.freeLocomotion.version,'locomotion-2');
+ run('free-gait.cjs',root);
  run('selector-release.cjs',root);
  run('selector-victory-regression.cjs',root);
 }

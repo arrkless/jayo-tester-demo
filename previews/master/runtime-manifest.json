@@ -635,10 +635,18 @@
     "characterAssetsUnchanged": true
   },
   "cameraCutaway": {
-    "version": "cutaway-1",
+    "version": "cutaway-2",
     "arena": "sunstone",
-    "camera": "original locked projection unchanged",
-    "occlusion": "whole foreground architecture sectors dynamically omitted; floor, ring and sky retained",
+    "camera": "fixed lower 4.8-unit height, 12.2-unit distance, 55-degree duel",
+    "occlusion": "eight architectural sectors; full foreground frustum and fighter sightlines",
     "overview": "full arena"
+  },
+  "freeLocomotion": {
+    "version": "locomotion-2",
+    "source": "actual accepted world travel",
+    "energy": 0,
+    "turnCost": 0,
+    "injury": "existing limp and arm protections retained",
+    "reducedMotion": "essential gait at reduced amplitude"
   }
 }

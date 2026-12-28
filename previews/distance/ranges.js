@@ -7,13 +7,9 @@ window.JAYORanges=(()=>{
  const control=$('#evadeControl'),stick=$('#evadeStick'),status=$('#evadeStatus');
  canvas.id='rangeFloor';canvas.setAttribute('aria-hidden','true');$('.vignette').after(canvas);
  bar.id='rangeBar';bar.hidden=true;bar.setAttribute('role','group');bar.setAttribute('aria-label','Tactical movement');
- bar.innerHTML='<div class="range-readout"><b id="rangeCurrent"></b><small id="rangePreview"></small></div><div class="range-pace" aria-label="Joystick push distance"><span data-pace="1"><i></i> STEP ⚡1</span><span data-pace="2"><i></i> SPRINT ⚡2</span></div>';
+ bar.innerHTML='<div class="range-readout"><b id="rangeCurrent"></b><small id="rangePreview" aria-live="polite"></small></div>';
  // Tactical controls are part of the existing joystick, not an additional movement pad.
  control.prepend(bar);
- const compass=document.createElement('span');compass.className='position-compass';compass.setAttribute('aria-hidden','true');
- const directions=[[0,-1,'▲','CLOSER'],[1,-1,'↗',''],[1,0,'▶',''],[1,1,'↘',''],[0,1,'▼','FARTHER'],[-1,1,'↙',''],[-1,0,'◀',''],[-1,-1,'↖','']];
- compass.innerHTML=directions.map(([x,y,arrow,label],i)=>'<i data-sector="'+x+','+y+'" style="--sx:'+Math.sin(i*Math.PI/4).toFixed(4)+';--sy:'+(-Math.cos(i*Math.PI/4)).toFixed(4)+'">'+(label?'<small>'+label+'</small>':arrow)+'</i>').join('');
- stick.append(compass);
  const move=document.createElement('button');move.id='rangeMoveOnly';move.type='button';move.hidden=true;move.textContent='MOVE ONLY';move.setAttribute('aria-label','Move only: commit positioning and use turn');status.after(move);
  const cameraButton=document.createElement('button');cameraButton.id='rangeCamera';cameraButton.type='button';cameraButton.textContent='CAMERA · AUTO';cameraButton.setAttribute('aria-pressed','true');stage.append(cameraButton);
  let home,info=null,model=null,shown=null,from=null,started=0,ms=0,raf=0,last=0,auto=true,zoom=1,tx=0,ty=0,centerTransition=null,positionMotion=null;
@@ -85,15 +81,13 @@ window.JAYORanges=(()=>{
   cameraButton.hidden=!model;if(!info)return;
   const a=info.actor,p=info.plan,d=a.gap,z=zone(d);
   $('#rangeCurrent').textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+'u';$('#rangeCurrent').style.color=COLORS[z];
-  $('#rangePreview').textContent=p?'→ '+TurnEngine.rangeTuning.names[zone(p.gap)]+' · '+p.cost+'⚡':'HOLD · 0⚡';
+  $('#rangePreview').textContent=p?'→ '+TurnEngine.rangeTuning.names[zone(p.gap)]+' · '+p.cost+'⚡':'';
   $('#rangePreview').style.color=p?COLORS[zone(p.gap)]:'';
-  bar.querySelectorAll('[data-pace]').forEach(b=>{const n=+b.dataset.pace,available=n<=a.energy&&n<=TurnEngine.maxSteps(a);b.classList.toggle('unavailable',!available);b.classList.toggle('on',p?.cost===n);b.setAttribute('aria-disabled',String(!available));});
-  compass.querySelectorAll('[data-sector]').forEach(b=>{const [x,y]=b.dataset.sector.split(',').map(Number);b.classList.toggle('blocked',!TurnEngine.moveCandidate(a,info.target,x,y,info.pace));b.classList.toggle('on',!!p&&p.dx===x&&p.dy===y);});
   control.dataset.planned=String(!!p);control.dataset.movePace=String(p?.cost||0);move.disabled=!p;
   control.style.setProperty('--position-color',p?COLORS[zone(p.gap)]:COLORS[z]);
   if(control.dataset.defensePhase==='idle'){
    stick.setAttribute('aria-disabled','false');
-   stick.setAttribute('aria-label','Positioning joystick. Push slightly for a step (1 energy) or to the outer ring for a sprint (2 energy). Drag up to close in, down to retreat, or sideways and diagonally. Tap the center or press Escape to hold. Keyboard: arrows or WASD to step, hold Shift to sprint.');
+   stick.setAttribute('aria-label','Positioning joystick. Push gently for a step (1 energy) or farther for a sprint (2 energy). Drag up to close in, down to retreat, or sideways and diagonally. Tap the center or press Escape to hold. Keyboard: arrows or WASD to step, hold Shift to sprint.');
    status.textContent=p?(p.cost===2?'SPRINT SELECTED':'STEP SELECTED'):'POSITION';
   }
  }
@@ -165,7 +159,7 @@ window.JAYORanges=(()=>{
  // and down always retreats, even after circling behind the opponent.
  let touch=null;
  // Fractions of the physical stick radius/diameter, never screen pixels.
- // A modest push is a step, pushing past the marked ring is a sprint.
+ // A modest push is a step, pushing farther is a sprint.
  // Hysteresis prevents rapidly switching pace when hovering near that ring.
  const PUSH={dead:.09,sprint:.26,release:.21,travel:.34};
  const canSprint=()=>info.actor.energy>=2&&TurnEngine.maxSteps(info.actor)>=2;

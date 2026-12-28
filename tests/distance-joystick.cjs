@@ -27,11 +27,13 @@ vm.runInNewContext(fs.readFileSync(path.join(root,'ranges.js'),'utf8'),{document
 const fighter=id=>{const a=T.profileAthlete({...R.find(a=>a.id===id),rating:8,battleSize:1,battleRules:'rotation',depth:'mid'});return {athlete:a,hp:100,energy:6,momentum:T.startingMomentum(1),moves:T.buildMoves(a,M)};};
 const a=fighter('men-basketball-stephen-curry'),b=fighter('men-basketball-shaquille-oneal');T.startMovement([a,b]);
 const bar=control.children.find(e=>e.id==='rangeBar'),move=control.children.find(e=>e.id==='rangeMoveOnly');assert(bar&&move,'One shared joystick must own tactical controls');
+assert(!/range-pace|data-pace|CLOSER|FARTHER/.test(bar.innerHTML),'Planning HUD must not render a redundant joystick legend');
+assert(!stick.children.some(el=>el.className==='position-compass'),'No directional arrow overlay on the planning stick');
 let plan=null,pace=1,picks=0,commits=0;
 const refresh=()=>window.JAYORanges.open({actor:a,target:b,plan,pace,pick(x,y,n=1){picks++;pace=n;plan=T.moveCandidate(a,b,x,y,pace);refresh();},commit(){commits++;T.commitMovement(a,b,plan);plan=null;refresh();}});
 const touch=(x,y,kind='pointermove')=>stick.dispatch(kind,{clientX:50+x,clientY:50+y});
 const gesture=(x,y,cancel=false)=>{assert(touch(0,0,'pointerdown'));touch(x,y);touch(x,y,cancel?'pointercancel':'pointerup');};
-refresh();assert.equal(move.disabled,true);assert.equal(control.dataset.positioning,'true');
+refresh();assert.equal(move.disabled,true);assert.equal(control.dataset.positioning,'true');assert.equal(next.textContent,'','No redundant hold label while stick is neutral');
 for(const [x,y] of [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]]){
  gesture(x*13,y*13);assert.equal(plan.dx,x);assert.equal(plan.dy,y);assert.equal(plan.cost,1);
  gesture(x*34,y*34);assert.equal(plan.dx,x);assert.equal(plan.dy,y);assert.equal(plan.cost,2);
@@ -40,7 +42,7 @@ for(const [x,y] of [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]]){
 touch(0,16,'pointerdown');touch(0,16,'pointerup');assert.equal(plan.cost,1);
 touch(0,43,'pointerdown');touch(0,43,'pointerup');assert.equal(plan.dy,1);assert.equal(plan.cost,2);
 gesture(0,34);assert(plan.gap>7.5);assert.equal(plan.cost,2);assert.equal(a.energy,6);assert.equal(T.previewMovement(a,plan).energy,4);
-assert.match(next.textContent,/FAR/);assert(!move.disabled);assert.equal(control.dataset.movePace,'2');
+assert.match(next.textContent,/FAR/);assert.match(next.textContent,/2⚡/,'Selected movement displays the actual cost');assert(!move.disabled);assert.equal(control.dataset.movePace,'2');
 // Ease in and out: the same direction changes cost without a new gesture.
 touch(0,0,'pointerdown');touch(0,14);assert.equal(plan.cost,1);const beforePulse=haptics.length;touch(0,30);assert.equal(plan.cost,2);assert.equal(haptics.length,beforePulse+1);assert.equal(haptics.at(-1),18);
 touch(0,24);assert.equal(plan.cost,2,'Hysteresis keeps sprint around the threshold');assert.equal(haptics.length,beforePulse+1,'No repeat pulse inside sprint zone');

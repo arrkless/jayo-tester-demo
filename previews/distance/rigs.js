@@ -3,22 +3,22 @@
 let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
 window.JAYORigs = (() => {
 const manifest={
- 'men-cricket-virat-kohli':'assets/rigs/Virat_Kohli.glb.pack?v=pack-1',
- 'men-soccer-erling-haaland':'assets/rigs/Erling_Haaland.glb.pack?v=header-1',
- 'men-soccer-gianluigi-donnarumma':'assets/rigs/Gianluigi_Donnarumma.glb.pack?v=pack-1',
- 'men-soccer-virgil-van-dijk':'assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1',
- 'men-tennis-carlos-alcaraz':'assets/rigs/Carlos_Alcaraz.glb.pack?v=4',
- 'men-soccer-cristiano-ronaldo':'assets/rigs/Cristiano_Ronaldo.glb.pack?v=3',
- 'men-soccer-lionel-messi':'assets/rigs/Lionel_Messi.glb.pack?v=1',
- 'men-basketball-lebron-james':'assets/rigs/LeBron_James.glb.pack?v=1',
- 'women-tennis-coco-gauff':'assets/rigs/Coco_Gauff.glb.pack?v=6',
- 'men-gridiron-saquon-barkley':'assets/rigs/Saquon_Barkley.glb.pack?v=3',
- 'men-gridiron-tom-brady':'assets/rigs/Tom_Brady.glb.pack?v=2',
- 'men-tennis-rafael-nadal':'assets/rigs/Rafael_Nadal.glb.pack?v=3',
- 'men-basketball-stephen-curry':'assets/rigs/Stephen_Curry.glb.pack?v=2',
- 'women-basketball-aja-wilson':'assets/rigs/Aja_Wilson.glb.pack?v=1',
- 'men-basketball-shaquille-oneal':'assets/rigs/Shaquille_ONeal.glb.pack?v=2',
- 'men-baseball-shohei-ohtani':'assets/rigs/Shohei_Ohtani.glb.pack?v=2'
+ 'men-cricket-virat-kohli':'../assets/rigs/Virat_Kohli.glb.pack?v=pack-1',
+ 'men-soccer-erling-haaland':'../assets/rigs/Erling_Haaland.glb.pack?v=header-1',
+ 'men-soccer-gianluigi-donnarumma':'../assets/rigs/Gianluigi_Donnarumma.glb.pack?v=pack-1',
+ 'men-soccer-virgil-van-dijk':'../assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1',
+ 'men-tennis-carlos-alcaraz':'../assets/rigs/Carlos_Alcaraz.glb.pack?v=4',
+ 'men-soccer-cristiano-ronaldo':'../assets/rigs/Cristiano_Ronaldo.glb.pack?v=3',
+ 'men-soccer-lionel-messi':'../assets/rigs/Lionel_Messi.glb.pack?v=1',
+ 'men-basketball-lebron-james':'../assets/rigs/LeBron_James.glb.pack?v=1',
+ 'women-tennis-coco-gauff':'../assets/rigs/Coco_Gauff.glb.pack?v=6',
+ 'men-gridiron-saquon-barkley':'../assets/rigs/Saquon_Barkley.glb.pack?v=3',
+ 'men-gridiron-tom-brady':'../assets/rigs/Tom_Brady.glb.pack?v=2',
+ 'men-tennis-rafael-nadal':'../assets/rigs/Rafael_Nadal.glb.pack?v=3',
+ 'men-basketball-stephen-curry':'../assets/rigs/Stephen_Curry.glb.pack?v=2',
+ 'women-basketball-aja-wilson':'../assets/rigs/Aja_Wilson.glb.pack?v=1',
+ 'men-basketball-shaquille-oneal':'../assets/rigs/Shaquille_ONeal.glb.pack?v=2',
+ 'men-baseball-shohei-ohtani':'../assets/rigs/Shohei_Ohtani.glb.pack?v=2'
 };
 const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',MESSI='men-soccer-lionel-messi';
 // Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis, basketball, baseball and American football player is one.

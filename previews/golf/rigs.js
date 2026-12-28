@@ -340,7 +340,8 @@ function repairRetargetWeights(pos, joints, weights, indices, jointCount, hasEqu
 // and the two small cut-and-cap surface patches. CRC binds it to that mesh.
 const repairDownloads=new Map();
 const repairV4=new Set(['Gianluigi_Donnarumma','Lionel_Messi','Rafael_Nadal','Shaquille_ONeal','Shohei_Ohtani','Virgil_van_Dijk']);
-const repairURL=url=>{const clean=url.split('?')[0],name=clean.split('/').pop().replace('.glb.pack','');return clean.replace('.glb.pack',repairV4.has(name)?'.repair-v4.pack?v=4':'.repair-v3.pack?v=3');};
+const repairV5=new Set(["Carlos_Alcaraz","Cristiano_Ronaldo","Erling_Haaland","Gianluigi_Donnarumma","LeBron_James","Lionel_Messi","Rafael_Nadal","Shaquille_ONeal","Shohei_Ohtani","Stephen_Curry","Tiger_Woods","Tom_Brady","Virgil_van_Dijk"]);
+const repairURL=url=>{const clean=url.split("?")[0],name=clean.split("/").pop().replace(".glb.pack","");return clean.replace(".glb.pack",repairV5.has(name)?".repair-v5.pack?v=5":repairV4.has(name)?".repair-v4.pack?v=4":".repair-v3.pack?v=3");};
 function downloadRepair(url){
  const key=repairURL(url);
  if(!repairDownloads.has(key))repairDownloads.set(key,(async()=>{
@@ -413,7 +414,7 @@ function repairRonaldoShoulder(j,acc,athlete){
  j.extras.jayoShoulderAnchorRepair=true;return true;
 }
 
-async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo18")&&athlete?.sport!=="golf"?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
+async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo18")?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
  function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
  const repairBuffer=await supplement;
  repairRonaldoShoulder(j,acc,athlete);
@@ -424,7 +425,9 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
  const attr=prim.attributes;
  if(j.extras?.jayoRetarget&&attr.POSITION!==undefined&&attr.JOINTS_0!==undefined&&attr.WEIGHTS_0!==undefined){
   const [weights,wa]=acc(attr.WEIGHTS_0),[joints,ja]=acc(attr.JOINTS_0);
-  if(wa.componentType===5121&&wa.normalized&&ja.componentType===5121){
+  if(j.extras?.jayoGolf&&prim===j.meshes[0].primitives[0]&&wa.componentType===5126&&ja.componentType===5121&&repairBuffer){
+   try{repaired=parseRigRepair(repairBuffer,acc(attr.POSITION)[0],acc(attr.NORMAL)[0],acc(attr.TEXCOORD_0)[0],acc(prim.indices)[0],j.skins[0].joints.length);}catch(e){console.warn('JAYO golf body repair fallback',e);}
+  }else if(wa.componentType===5121&&wa.normalized&&ja.componentType===5121){
    if(repairBuffer)try{repaired=parseRigRepair(repairBuffer,acc(attr.POSITION)[0],acc(attr.NORMAL)[0],acc(attr.TEXCOORD_0)[0],acc(prim.indices)[0],j.skins[0].joints.length);}catch(e){console.warn('JAYO rig repair fallback',e);}
    if(!repaired)repaired=repairRetargetWeights(acc(attr.POSITION)[0],joints,weights,acc(prim.indices)[0],j.skins[0].joints.length,['cricket','tennis','baseball'].includes(athlete?.sport));
   }

@@ -1,5 +1,5 @@
 {
-  "build": "JAYO master candidate 2026-12-28",
+  "build": "JAYO 18-athlete master / Rig V5",
   "engine": "Far Range Control S",
   "startUnits": 8,
   "rigs": [
@@ -138,7 +138,7 @@
     "sourceRigHashesUnchanged": true
   },
   "rigSurfaceRepair": {
-    "version": "rig-surface-v4",
+    "version": "rig-surface-v5",
     "athletes": 18,
     "weightEncoding": "normalized uint16",
     "sourceRigHashesUnchanged": true,
@@ -157,9 +157,9 @@
       },
       {
         "runtimeID": "men-tennis-carlos-alcaraz",
-        "file": "Carlos_Alcaraz.repair-v3.pack",
-        "bytes": 78855,
-        "sha256": "08bd872b849dd970bd8c849d8da2efb45cb45d17dbc73c43b3bfaeaebae01815",
+        "file": "Carlos_Alcaraz.repair-v5.pack",
+        "bytes": 79861,
+        "sha256": "3ef03853aa3ab1f05ad336b41c74af0648431ef764263cf8ce55ecf703d6b644",
         "sourceCRC32": 3475180800,
         "baseVertices": 46158,
         "vertices": 46158,
@@ -179,9 +179,9 @@
       },
       {
         "runtimeID": "men-soccer-cristiano-ronaldo",
-        "file": "Cristiano_Ronaldo.repair-v3.pack",
-        "bytes": 124536,
-        "sha256": "9e0b092734f76c7ebb7e0f061b0566d87ef9a980cfbdf2d6a09e1b60aa87a90d",
+        "file": "Cristiano_Ronaldo.repair-v5.pack",
+        "bytes": 124653,
+        "sha256": "309ec2474fcddebecf9e264deb7f03c29b4b2d7a69630abf9f0b0b8600dde617",
         "sourceCRC32": 999738551,
         "baseVertices": 39427,
         "vertices": 39427,
@@ -190,9 +190,9 @@
       },
       {
         "runtimeID": "men-soccer-erling-haaland",
-        "file": "Erling_Haaland.repair-v3.pack",
-        "bytes": 134197,
-        "sha256": "e0e6bd09bd5d40f47d66c2e6cbb442af7f8024f1820de51f48bd65f3f1dc9484",
+        "file": "Erling_Haaland.repair-v5.pack",
+        "bytes": 135057,
+        "sha256": "35b188fbc6a9a94cf2e6969b901c79c0a58d10aded53808363956df88998b4b3",
         "sourceCRC32": 2898229585,
         "baseVertices": 43361,
         "vertices": 43361,
@@ -201,9 +201,9 @@
       },
       {
         "runtimeID": "men-soccer-gianluigi-donnarumma",
-        "file": "Gianluigi_Donnarumma.repair-v4.pack",
-        "bytes": 144363,
-        "sha256": "44ecc91623b8e70b377b1bdc4f35acb52d3a068c425114c6e2173d0ea5a75c5e",
+        "file": "Gianluigi_Donnarumma.repair-v5.pack",
+        "bytes": 144461,
+        "sha256": "4fb9d5a580a03dbd8968730f0f4054dda8b7a9c4c07250446be0605c72c23be7",
         "sourceCRC32": 809503751,
         "baseVertices": 49764,
         "vertices": 49764,
@@ -212,9 +212,9 @@
       },
       {
         "runtimeID": "men-basketball-lebron-james",
-        "file": "LeBron_James.repair-v3.pack",
-        "bytes": 136686,
-        "sha256": "6ebc786d9f2f736f3429852230ac2bb40bb7075e9df5017df8848ccd43e2e110",
+        "file": "LeBron_James.repair-v5.pack",
+        "bytes": 137124,
+        "sha256": "4aac0e367f013f94df245c95c0c4a5b6ba86c4b180a8d4ee4d3a1f50fb219727",
         "sourceCRC32": 745297713,
         "baseVertices": 42012,
         "vertices": 42012,
@@ -223,9 +223,9 @@
       },
       {
         "runtimeID": "men-soccer-lionel-messi",
-        "file": "Lionel_Messi.repair-v4.pack",
-        "bytes": 135620,
-        "sha256": "70ecc383bb33153213f6d25f85efd48467b898191c2219f386256309b3be7b21",
+        "file": "Lionel_Messi.repair-v5.pack",
+        "bytes": 136327,
+        "sha256": "ec5df2851ca39846561630e321fc901cf012aa634475845431ded8f4af6ba396",
         "sourceCRC32": 2958611463,
         "baseVertices": 43461,
         "vertices": 43461,
@@ -234,12 +234,12 @@
       },
       {
         "runtimeID": "men-tennis-rafael-nadal",
-        "file": "Rafael_Nadal.repair-v4.pack",
-        "bytes": 72134,
-        "sha256": "8ec616cbadcebece2c8ddcf9784731db2e3da7c980b8c8949f85e362e62f3182",
+        "file": "Rafael_Nadal.repair-v5.pack",
+        "bytes": 79444,
+        "sha256": "996467ce5db265ddd3ca33662d3df599e5530726e4b34c86592d7cd294eb158f",
         "sourceCRC32": 4169794362,
         "baseVertices": 47351,
-        "vertices": 47679,
+        "vertices": 48168,
         "indices": 212622,
         "capTriangles": 148
       },
@@ -267,9 +267,9 @@
       },
       {
         "runtimeID": "men-basketball-shaquille-oneal",
-        "file": "Shaquille_ONeal.repair-v4.pack",
-        "bytes": 157319,
-        "sha256": "b9e9e64ac7a5c895cf10aaf008b9d1b432c59f4d7f425bb3283a2ccbb5682709",
+        "file": "Shaquille_ONeal.repair-v5.pack",
+        "bytes": 157496,
+        "sha256": "fe49e34197d7b8569c8da42e9a520076739bb3be3d087f42e9114dc70860418b",
         "sourceCRC32": 3013087322,
         "baseVertices": 47919,
         "vertices": 47919,
@@ -278,9 +278,9 @@
       },
       {
         "runtimeID": "men-baseball-shohei-ohtani",
-        "file": "Shohei_Ohtani.repair-v4.pack",
-        "bytes": 59392,
-        "sha256": "5e4c2e58b9fbb86103cbe0bf8aee59a40c64851cdb15bd6c4b64dca79ceba97f",
+        "file": "Shohei_Ohtani.repair-v5.pack",
+        "bytes": 60598,
+        "sha256": "c36a6127de8632cedcc6ad55b500ccc89c0ae9638b2cb58a103a4b215805f932",
         "sourceCRC32": 3609832897,
         "baseVertices": 38602,
         "vertices": 38620,
@@ -289,9 +289,9 @@
       },
       {
         "runtimeID": "men-basketball-stephen-curry",
-        "file": "Stephen_Curry.repair-v3.pack",
-        "bytes": 128040,
-        "sha256": "8e28f7cc433637ae12d6443c63f12e038b88e5ec97263d939b9f23188785ceb9",
+        "file": "Stephen_Curry.repair-v5.pack",
+        "bytes": 128250,
+        "sha256": "e32c28bd6ac8c16b3fb66caf3c57d2065700c5019c2ccc5b277abc0e6b632c48",
         "sourceCRC32": 3485073689,
         "baseVertices": 39694,
         "vertices": 39694,
@@ -300,9 +300,9 @@
       },
       {
         "runtimeID": "men-gridiron-tom-brady",
-        "file": "Tom_Brady.repair-v3.pack",
-        "bytes": 135505,
-        "sha256": "a919da29536811deaace1e73fa400e0daca9ce6674fc0c68319e308f858e76d7",
+        "file": "Tom_Brady.repair-v5.pack",
+        "bytes": 135677,
+        "sha256": "401afe6f8dbfb330f30428b38032ca01b93ebb946f12e39005f59df566cc27f6",
         "sourceCRC32": 2039172541,
         "baseVertices": 42202,
         "vertices": 42202,
@@ -333,9 +333,9 @@
       },
       {
         "runtimeID": "men-soccer-virgil-van-dijk",
-        "file": "Virgil_van_Dijk.repair-v4.pack",
-        "bytes": 138613,
-        "sha256": "f79c201c6242d36ea5ff0a0ef95e47ce21e30734a7bdc59c17d44eec2aa6ede1",
+        "file": "Virgil_van_Dijk.repair-v5.pack",
+        "bytes": 138713,
+        "sha256": "81d5e4a644f0edd6018bf5ff72cbdb2770000e6b5a250031b7287fe2e979c6a0",
         "sourceCRC32": 1373797268,
         "baseVertices": 44351,
         "vertices": 44351,
@@ -350,7 +350,12 @@
       "athletes": 18,
       "poses": 954,
       "edgeStretchAbove8x": 0,
-      "severeExtensionsAbove016": 0
+      "severeExtensionsAbove016": 0,
+      "moderateTargetEdgesBefore": 279,
+      "moderateTargetEdgesAfter": 133
+    },
+    "uvSeamVertices": {
+      "Rafael_Nadal": 489
     }
   }
 }

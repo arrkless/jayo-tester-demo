@@ -43,3 +43,8 @@ Run the QA candidate gate with `node qa/master-build/tests/master-candidate.cjs 
 
 ### Three Quarter 2 — corrected directional joystick
 Up advances, down retreats, left/right circle in their own directions. The new directional pointer and key tests across all 18 athletes pass; the camera framing, free movement, and all safety limits are unchanged.
+
+## Locked Follow 1 — real arena edge and fixed fight perspective
+- Default three-quarter follow camera uses a fixed lens (player foreground, 50° duel axis, 60° neutral fighter azimuth and elevated rig angle). The player remains anchored at 24% of width and 85% of height, sized to 50% of stage height with a narrow-screen cap. Camera translation follows actual movement; left/right rotate, down retreats, up advances. Wide view remains optional.
+- Calibrated the 16.4-unit playable diameter to the five actual GLB floor meshes, with 0.45 mesh-unit foot clearance. Floor geometry, proximity rings, and projected fighter feet use the same translated world transform; near-plane clipping prevents floor rings wrapping behind the close camera. Existing 2.5-unit minimum separation, continuous neutral movement, injuries and combat timing rules remain unchanged.
+- Local gate passed: 720 full-retreat cases, 86,400 locked-lens/position projection checks across five maps, five viewports, both team sizes, all 18 athletes and full revolution; preceding continuous, tactical, injury and joystick regressions and EGL ES3 arena shader compilation/link passed. Physical iPhone visual review is still pending. Stable root and /distance/ unchanged.

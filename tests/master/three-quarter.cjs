@@ -9,7 +9,7 @@ const near=(a,b,eps=1e-6)=>assert(Math.abs(a-b)<eps,`${a} != ${b}`);
 const step=(p,e,x,y,pressure=1)=>{const d=O.movementInput(x,y);return T.freeMove(p,e,d.dx,d.dy,pressure,1/60);};
 let samples=0;
 for(const a of R)for(const size of [1,3])for(const side of ['p','e']){
- assert(C.frontal(a.id));const az=C.battleBase(side,a.id)+C.neutralOffset(side,a.id);near(az,C.neutralAngle(side));assert(Math.abs(az)>.65&&Math.abs(az)<1.0);assert(C.neutralPitch>.1);
+ assert(C.frontal(a.id));const az=C.battleBase(side,a.id)+C.neutralOffset(side,a.id);near(az,C.neutralAngle(side));assert(Math.abs(az)>.65&&Math.abs(az)<1.2);assert(C.neutralPitch>.28);
  const p=f(a,size),e=f(R.find(b=>b.id!==a.id),size);
  T.startMovement([p,e],8);for(let i=0;i<30;i++)step(p,e,0,-1);assert(p.gap<8);
  const before=p.gap,start=O.bearing(p.arenaPos,e.arenaPos);for(let i=0;i<60;i++)step(p,e,1,0);near(p.gap,before,.00001);assert(O.delta(start,O.bearing(p.arenaPos,e.arenaPos))<0);

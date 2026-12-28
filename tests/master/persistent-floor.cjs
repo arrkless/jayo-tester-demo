@@ -30,8 +30,9 @@ const shot=T.trackingExchangeShot(ex,p,e,()=>.3,'left'),next=T.boundedPosition(e
 T.trackingExchangeAdvance(ex,{position:next,movementCost:1,counterCost:1,returned:true,damage:0,attempted:true,zone:'glancing'});
 const reply=T.trackingExchangeShot(ex,p,e,()=>.3,'right');
 assert.deepEqual(reply.opponentPos,next);assert.deepEqual(reply.origin,p.arenaPos);
-const ranges=read('ranges.js');assert(ranges.includes('4.0*home.unit*f.scale'));assert(ranges.includes("visual?.settled"));assert(ranges.includes("track(side,pos)"));assert(!read('ranges.css').includes('.stage.ranged[data-team-size="1"]'));
+const ranges=read('ranges.js');assert(ranges.includes('4.0*(lockedFrame?.unit??home.unit)*f.scale'));assert(ranges.includes("visual?.settled"));assert(ranges.includes("track(side,pos)"));assert(!read('ranges.css').includes('.stage.ranged[data-team-size="1"]'));
 const html=read('index.html');assert(!html.includes('class="lamps"'));assert(html.includes('sbBeam'));assert(html.includes('sbPool'));assert(read('select.js').includes('if(model?.j?.extras?.jayoRetarget)return null'));assert(read('select.js').includes('if(model.j.extras?.jayoRetarget)return model.j.nodes.map'));assert(read('rigs.js').includes('if(legacyArm)for'));
 assert(read('app.js').includes('TurnEngine.trackingExchangeAdvance(e,contact)'));assert(read('app.js').includes('state.turn,true,{settled:true}'));assert(read('app.js').includes('trackingOffset(receiver,shot.x,shot.y,base,shot)'));
 assert(read('arena3d.js').includes('box&&!preview&&ARENA[box.id]'));
 console.log('PASS',count,'swept defensive movement, paid-energy, persistent contact and final positions; all 18 athletes, 1v1 and 3v3, six initial gaps. Neutral selector guard and renderer wiring intact.');
+

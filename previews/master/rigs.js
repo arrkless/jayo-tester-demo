@@ -28,10 +28,10 @@ const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===MESSI||/-(tennis
 const frontal=id=>id===HAALAND||custom(id)||manifest[id]?.includes('meshy75-jayo18');
 const battleBase=(side,id)=>side==='p'?(frontal(id)?-.38:-2.31):.52;
 // The neutral pose reads like a collectible photographed from slightly above:
-// 46° front-three-quarter on the player, 50° on the rival.
-const neutralAngle=side=>side==='p'?-.80:.87;
+// 60° front-three-quarter with an elevated view on both fighters.
+const neutralAngle=side=>side==='p'?-1.04:1.04;
 const neutralOffset=(side,id)=>frontal(id)?neutralAngle(side)-battleBase(side,id):(side==='p'?-.63:.58);
-const neutralPitch=.17;
+const neutralPitch=.36;
 // Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares. A baseball bat is held the same way.
 const BAT_TIP=[-.38159606,.19295758,.53507179],RACKET_TIP=[-.5607,1.3963,1.2513],RACKET_HEAD=[-.5753,1.4255,.9601];
 // One download per file, shared by the opponent screen and the battle. A dropped connection is tried again.

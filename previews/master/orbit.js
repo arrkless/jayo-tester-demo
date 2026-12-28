@@ -1,7 +1,7 @@
 'use strict';
 // Pure camera math; world-space positions are never mutated by the view.
 const JAYOOrbit=(()=>{
- const TAU=2*Math.PI,DUEL_ANGLE=Math.PI/10; // 18°: player nearer, rival farther, both visible
+ const TAU=2*Math.PI,DUEL_ANGLE=Math.PI*5/18; // fixed diagonal: player foreground, opponent farther away
  const delta=(from,to)=>((to-from+Math.PI)%TAU+TAU)%TAU-Math.PI;
  const bearing=(p,e)=>Math.atan2(e.z-p.z,e.x-p.x);
  // Renderer convention: yaw rotates world x/z about the camera's floor pivot.
@@ -14,7 +14,24 @@ const JAYOOrbit=(()=>{
  const movementInput=(x,y)=>({dx:x,dy:y});
  // During a locked attack, convert screen axes into the engine's fixed floor axes.
  const worldInput=(input,yaw)=>{const q=rotate({x:input.x,z:input.y},-yaw);return {x:q.x,y:q.z};};
- return {DUEL_ANGLE,delta,bearing,rotate,heading,follow,progress,movementInput,worldInput};
+ // Actual GLB floor meshes, measured from their normalized floor nodes. Keep a small foot clearance.
+ const FLOOR_RADIUS=Object.freeze({sunstone:11.2,future:10.1,coliseum:10,jade:12.2,paradise:12});
+ const FLOOR_CLEARANCE=.45;
+ const floorUnit=(id,R=8.2)=>((FLOOR_RADIUS[id]??FLOOR_RADIUS.sunstone)-FLOOR_CLEARANCE)/R;
+ // Player-relative camera. A fixed lens and target height; no distance-driven shrinking.
+ // The off-axis principal point keeps the near fighter's feet fixed, including at the rim.
+ const lockedFrame=(p,yaw,w,h,unit)=>{
+  const q=rotate(p,yaw),shift={x:-q.x*unit,z:-q.z*unit};
+  const d=10.5*unit,ch=5.6*unit,body=Math.min(h*.50,w*.51),f=d*body/(4*unit),left=w*.24,top=h*.85-f*ch/d;
+  return {A:{f,h:ch,d,y:0,pivot:0},k:1,left,top,CX:0,shift,unit,body};
+ };
+ const overviewFrame=(w,h,unit)=>{
+  const d=32*unit,ch=12*unit,f=Math.min(w*1.18,h*1.05);
+  return {A:{f,h:ch,d,y:0,pivot:0},k:1,left:w*.5,top:h*.67-f*ch/d,CX:0,shift:{x:0,z:0},unit,body:4*unit*f/d};
+ };
+ const lockedWorld=(q,yaw,frame)=>{const r=rotate(q,yaw);return {x:r.x*frame.unit+frame.shift.x,z:r.z*frame.unit+frame.shift.z,y:0};};
+ const lockedFlat=(q,yaw,frame)=>{const p=lockedWorld(q,yaw,frame),D=frame.A.d-p.z;return {x:frame.left+frame.A.f*p.x/D,y:frame.top+frame.A.f*frame.A.h/D,scale:frame.A.f/D};};
+ return {DUEL_ANGLE,FLOOR_RADIUS,FLOOR_CLEARANCE,floorUnit,lockedFrame,overviewFrame,lockedWorld,lockedFlat,delta,bearing,rotate,heading,follow,progress,movementInput,worldInput};
 })();
 if(typeof module==='object'&&module.exports)module.exports=JAYOOrbit;
 

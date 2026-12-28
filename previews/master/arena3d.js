@@ -19,10 +19,10 @@ let canvas,gl,prog,u={},current=null,box=null,yaw=0,up=0,raf=0,lastDraw=0,failed
 const status={ready:false,id:null,frames:0,error:null,triangles:0};
 const VS=`#version 300 es
 layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;layout(location=2) in vec2 uv;layout(location=3) in vec3 light;
-uniform float scale;uniform vec4 cam;uniform vec4 proj;uniform vec2 rot;uniform vec2 orbitCenter;uniform vec2 tip;uniform vec4 pull;out vec2 t;out vec3 n;out vec3 v;out vec3 w;out vec3 col;
+uniform float scale;uniform vec4 cam;uniform vec4 proj;uniform vec2 rot;uniform vec2 orbitCenter;uniform vec2 viewShift;uniform vec2 tip;uniform vec4 pull;out vec2 t;out vec3 n;out vec3 v;out vec3 w;out vec3 col;
 void main(){col=mix(light*12.92,1.055*pow(max(light,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,light));vec3 p=pos*scale;t=uv;w=p;
  // turn the world about the point between the fighters, then view straight along -z
- vec3 q=vec3(p.x-orbitCenter.x,p.y,p.z-orbitCenter.y);q=vec3(rot.x*q.x+rot.y*q.z,q.y,-rot.y*q.x+rot.x*q.z);q.xz+=orbitCenter;
+ vec3 q=vec3(p.x-orbitCenter.x,p.y,p.z-orbitCenter.y);q=vec3(rot.x*q.x+rot.y*q.z,q.y,-rot.y*q.x+rot.x*q.z);q.xz+=orbitCenter+viewShift;
  n=vec3(rot.x*nor.x+rot.y*nor.z,nor.y,-rot.y*nor.x+rot.x*nor.z);
  // raise the camera around the same point
  q=vec3(q.x,q.y*tip.x-(q.z-cam.z)*tip.y,cam.z+q.y*tip.y+(q.z-cam.z)*tip.x);
@@ -52,7 +52,7 @@ function init(){
  const sh=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x;};
  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
- for(const k of ['scale','cam','proj','rot','orbitCenter','kind','points','map','time','tip','pull'])u[k]=gl.getUniformLocation(prog,k);
+ for(const k of ['scale','cam','proj','rot','orbitCenter','viewShift','kind','points','map','time','tip','pull'])u[k]=gl.getUniformLocation(prog,k);
  canvas.addEventListener('webglcontextlost',()=>{failed=true;if(wanted)failStill(wanted);status.ready=false;canvas.remove();cancelAnimationFrame(raf);raf=0;});
  document.querySelector('.arena-bg').append(canvas);
 }
@@ -98,18 +98,18 @@ function frameFor(far,near){
  const {A,k,top}=view(),cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),c=Math.cos(TILT),s=Math.sin(TILT),at=z=>top+k*(A.y+A.f*(A.h+(z-A.pivot)*s)/(A.d-A.pivot-(z-A.pivot)*c))-cy,a=at(far),b=at(near);
  const size=Math.min(.64,.50*box.h/Math.max(1,b-a));fit={s:size,y:(.30*box.h-size*a+.80*box.h-size*b)/2/box.h};
 }
-function pull(l){const {A,k,left,top}=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(box.w-box.iw)/2,top:box.top}:view(),cx=left+k*CX,cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),s=1-(1-fit.s)*l;return {s,cx,cy,x:cx,y:cy+(box.h*fit.y-cy)*l};}
-const view=(raw=false)=>box&&!preview&&ARENA[box.id]?{A:ARENA[box.id],k:box.iw/WIDTH*(raw?1:frameOffset.zoom),left:(box.w-box.iw)/2*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.x),top:box.top*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.y),CX}:null;
+function pull(l){const {A,k,left,top,CX:principal=CX}=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(box.w-box.iw)/2,top:box.top,CX}:view(),cx=left+k*principal,cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),s=1-(1-fit.s)*l;return {s,cx,cy,x:cx,y:cy+(box.h*fit.y-cy)*l};}
+const view=(raw=false)=>box&&!preview&&ARENA[box.id]?(!raw&&ranged()&&frameOffset.follow?frameOffset.follow:{A:ARENA[box.id],k:box.iw/WIDTH*(raw?1:frameOffset.zoom),left:(box.w-box.iw)/2*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.x),top:box.top*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.y),CX}):null;
 function ranged(){return !!document.querySelector('#stage')?.classList.contains('ranged');}
 function framing(next){frameOffset=next;if(current&&box&&!preview&&!failed){if(ranged())yaw=next.yaw||0;lastDraw=performance.now();paint(lastDraw);}}
 function lift(l){if(l===up)return;up=l;if(current&&box&&!preview&&!failed){lastDraw=performance.now();if(!ranged())yaw*=1-l;paint(lastDraw);}}
 function paint(now=0){
- const A=ARENA[current.id],w=box.w,h=box.h,phone=matchMedia('(max-width:760px)').matches,dpr=Math.min(devicePixelRatio||1,phone?1.5:2,1920/Math.max(w,h)),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+ const w=box.w,h=box.h,phone=matchMedia('(max-width:760px)').matches,dpr=Math.min(devicePixelRatio||1,phone?1.5:2,1920/Math.max(w,h)),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
- const projected=preview?{k:box.iw/WIDTH,left:(w-box.iw)/2,top:box.top}:view();if(!projected)return;const {k,left,top}=projected;
+ const projected=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(w-box.iw)/2,top:box.top,CX}:view();if(!projected)return;const {A,k,left,top}=projected,cx=projected.CX??CX;
  gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.55,.73,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
- gl.uniform1f(u.time,(now/1000)%3600);gl.uniform4f(u.cam,A.h,A.d,A.pivot,0);gl.uniform2f(u.rot,Math.cos(yaw),Math.sin(yaw));const pivot=!preview&&ranged()?frameOffset.center:null;gl.uniform2f(u.orbitCenter,pivot?.x??0,pivot?.z??A.pivot);
- gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*CX)/w-1,2*k*A.f/h,1-2*(top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
+ gl.uniform1f(u.time,(now/1000)%3600);gl.uniform4f(u.cam,A.h,A.d,A.pivot,0);gl.uniform2f(u.rot,Math.cos(yaw),Math.sin(yaw));const pivot=!preview&&ranged()?frameOffset.center:null;gl.uniform2f(u.orbitCenter,pivot?.x??0,pivot?.z??A.pivot);const shift=!preview&&ranged()?frameOffset.follow?.shift:null;gl.uniform2f(u.viewShift,shift?.x??0,shift?.z??0);
+ gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*cx)/w-1,2*k*A.f/h,1-2*(top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
  {const m=pull(up),x=2*m.cx/w-1,y=1-2*m.cy/h;gl.uniform2f(u.tip,Math.cos(TILT*up),Math.sin(TILT*up));gl.uniform4f(u.pull,m.s,2*m.x/w-1-m.s*x,1-2*m.y/h-m.s*y,0);}
  for(const d of current.draws){gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,d.count,d.type,0);}
  gl.bindVertexArray(null);status.frames++;

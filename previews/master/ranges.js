@@ -118,7 +118,7 @@ window.JAYORanges=(()=>{
   cameraButton.hidden=!model;if(!info)return;
   if(info.continuous){
    control.dataset.planned='false';control.dataset.movePace='0';move.disabled=true;
-   if(control.dataset.defensePhase==='idle'){stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Free movement: right approaches, left retreats, up and down circle the opponent. Push farther to sprint. Release to stop. Arrows or WASD; Shift to sprint. No turn or attack energy cost.');status.textContent='MOVE';}
+   if(control.dataset.defensePhase==='idle'){stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Free movement: up advances, down retreats, left and right circle the opponent. Push farther to sprint. Release to stop. Arrows or WASD; Shift to sprint. No turn or attack energy cost.');status.textContent='MOVE';}
    return;
   }
   const a=info.actor,p=info.plan,d=a.gap,z=zone(d);

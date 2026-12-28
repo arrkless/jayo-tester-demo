@@ -10,8 +10,8 @@ const JAYOOrbit=(()=>{
  const follow=(p,e,previous,dt,offset=0)=>{const d=heading(p,e,previous,offset)-previous;return Math.abs(d)<.0005?previous+d:previous+d*(1-Math.exp(-Math.max(0,Math.min(80,dt))/160));};
  // Smooth gait acceleration and braking are inherited by the camera angle.
  const progress=t=>t*t*(3-2*t);
- // Screen stick: right approaches, left retreats, vertical orbits. Preserve magnitude.
- const movementInput=(x,y)=>({dx:y,dy:-x});
+ // Screen stick: up approaches, down retreats, horizontal orbits. Preserve magnitude.
+ const movementInput=(x,y)=>({dx:x,dy:y});
  // During a locked attack, convert screen axes into the engine's fixed floor axes.
  const worldInput=(input,yaw)=>{const q=rotate({x:input.x,z:input.y},-yaw);return {x:q.x,y:q.z};};
  return {DUEL_ANGLE,delta,bearing,rotate,heading,follow,progress,movementInput,worldInput};

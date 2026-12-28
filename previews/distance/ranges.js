@@ -11,6 +11,7 @@ window.JAYORanges=(()=>{
  // Tactical controls are part of the existing joystick, not an additional movement pad.
  control.prepend(bar);
  const move=document.createElement('button');move.id='rangeMoveOnly';move.type='button';move.hidden=true;move.textContent='MOVE ONLY';move.setAttribute('aria-label','Move only: commit positioning and use turn');status.after(move);
+ const rangeStatus=document.createElement('div');rangeStatus.id='rangeStatus';rangeStatus.hidden=true;rangeStatus.setAttribute('role','status');stage.append(rangeStatus);
  const cameraButton=document.createElement('button');cameraButton.id='rangeCamera';cameraButton.type='button';cameraButton.textContent='CAMERA · AUTO';cameraButton.setAttribute('aria-pressed','true');stage.append(cameraButton);
  let home,info=null,model=null,shown=null,from=null,started=0,ms=0,raf=0,last=0,auto=true,zoom=1,tx=0,ty=0,centerTransition=null,positionMotion=null;
  const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,7 +60,10 @@ window.JAYORanges=(()=>{
   window.JAYOArena3D?.framing?.({zoom,x:tx,y:ty});
  }
  function sync(p,e,turn,quick=false,visual=null){
-  if(!p?.arenaPos||!e?.arenaPos)return;const next={p:{...p.arenaPos},e:{...e.arenaPos},turn};
+  if(!p?.arenaPos||!e?.arenaPos)return;
+  const actualGap=dist(p.arenaPos,e.arenaPos),actualZone=zone(actualGap);rangeStatus.hidden=false;
+  rangeStatus.textContent=TurnEngine.rangeTuning.names[actualZone]+' · '+actualGap.toFixed(1)+' U';rangeStatus.style.setProperty('--range-color',COLORS[actualZone]);
+  const next={p:{...p.arenaPos},e:{...e.arenaPos},turn};
   if(model&&model.turn!==turn&&shown)centerTransition={from:{...shown[targetSide()]},at:performance.now()};
   const changed=!model||!same(next.p,model.p)||!same(next.e,model.e);model=next;
   if(!home&&!measure())return;

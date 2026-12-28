@@ -328,7 +328,7 @@ async function animateAttack(side,move,athlete,result,region,visualOnly=false,co
  }
 }
 function trajectory(m){return m.header?'DRIVEN':m.ultimate&&m.path?m.path:m.bomb?(m.ultimate?'METEOR':'BOMB'):m.tag==='aerial'?'HIGH ARC':m.tag==='ground'?'LOW SKIM':m.tag==='precision'||m.tag==='deceptive'?'CURVE':'STRAIGHT';}
-function pos(side,region){const tracked=window.JAYORigs.anchor?.(side,region);if(tracked)return tracked;let f=$(side==='p'?'#pFighter':'#eFighter'),s=$('#stage').getBoundingClientRect(),r=f.getBoundingClientRect();return {x:r.left-s.left+r.width*.5,y:r.top-s.top+r.height*(region==='head'?.22:region==='leg'?.78:.48)};}
+function pos(side,region){const tracked=window.JAYORigs.anchor?.(side,region);if(tracked)return tracked;let f=$(side==='p'?'#pFighter':'#eFighter'),s=$('#stage').getBoundingClientRect(),r=f.getBoundingClientRect();return {x:r.left-s.left+r.width*.5-(window.JAYORanges?.dodgePan||0),y:r.top-s.top+r.height*(region==='head'?.22:region==='leg'?.78:.48)};}
 function fxElement(cls,x,y,txt){let d=document.createElement('div');d.className=cls;d.style.left=x+'px';d.style.top=y+'px';if(txt)d.textContent=txt;$('#fx').append(d);return d;}
 function pulse(el,cls,ms=700){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),ms);}
 // A ball that arrives at the neck or higher, against where the athlete now stands, is ducked, whichever attack it is.

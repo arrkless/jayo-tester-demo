@@ -49,3 +49,9 @@
 
 @media(min-width:1001px) and (min-height:501px){#rangeCamera{top:8px;right:50%;transform:translateX(50%)}}
 
+
+
+/* Defensive camera truck. The arena uses the same horizontal optical shift
+   in its shader; world-space FX stay together while the HUD/joystick do not move. */
+.stage.ranged #pFighter,.stage.ranged #eFighter{translate:calc(var(--evade-x,0px) + var(--dodge-pan,0px)) var(--evade-y,0px)}
+.stage.ranged #fx,.stage.ranged #floorTarget,.stage.ranged #trackingTrajectory,.stage.ranged #trackingAim{translate:var(--dodge-pan,0px) 0px}

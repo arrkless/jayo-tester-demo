@@ -1329,7 +1329,7 @@ function sampleBrakeDust(t) {
    const v=lastVP,sx=v[0]*wx+v[4]*wy+v[8]*wz+v[12],sy=v[1]*wx+v[5]*wy+v[9]*wz+v[13],w=v[3]*wx+v[7]*wy+v[11]*wz+v[15];
    if(!Number.isFinite(w)||w<=0)return null;
    const r=canvas.getBoundingClientRect(),stage=document.getElementById('stage').getBoundingClientRect();
-   const X=r.left-stage.left+(sx/w+1)*r.width*.5,Y=r.top-stage.top+(1-sy/w)*r.height*.5;
+   const X=r.left-stage.left+(sx/w+1)*r.width*.5-(window.JAYORanges?.dodgePan||0),Y=r.top-stage.top+(1-sy/w)*r.height*.5;
    if(!Number.isFinite(X)||!Number.isFinite(Y)||X< -20||X>stage.width+20||Y< -20||Y>stage.height+20)return null;
    return {x:X,y:Y};
  }

@@ -1,2 +1,2 @@
-arrkless/jayobattle 3c60974c0ff8a86997a750a3139caaadba3bbaad web-demo/choose-opponent/dist
-Master QA preview; fixed close follow camera and mesh-calibrated arena edges; stable root and /distance/ unchanged.
+arrkless/jayobattle dd335475b32daa5105bddbc236da2d4f8115b049 web-demo/choose-opponent/dist
+Master QA preview; horizontal defensive camera pan with fixed shot geometry; stable root and /distance/ unchanged.

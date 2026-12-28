@@ -31,7 +31,14 @@ const JAYOOrbit=(()=>{
  };
  const lockedWorld=(q,yaw,frame)=>{const r=rotate(q,yaw);return {x:r.x*frame.unit+frame.shift.x,z:r.z*frame.unit+frame.shift.z,y:0};};
  const lockedFlat=(q,yaw,frame)=>{const p=lockedWorld(q,yaw,frame),D=frame.A.d-p.z;return {x:frame.left+frame.A.f*p.x/D,y:frame.top+frame.A.f*frame.A.h/D,scale:frame.A.f/D};};
- return {DUEL_ANGLE,FLOOR_RADIUS,FLOOR_CLEARANCE,floorUnit,lockedFrame,overviewFrame,lockedWorld,lockedFlat,delta,bearing,rotate,heading,follow,progress,movementInput,worldInput};
+ // Screen-space horizontal camera truck: retain the original shot's projection.
+ // Bound it so the opponent remains in frame and do not pan for depth-only movement.
+ const dodgePanTarget=(dx,w,enemyX,enemyHalf=0)=>{
+  const cap=w*.18,margin=w*.035,lo=Math.min(0,Math.max(-cap,margin+enemyHalf-enemyX)),hi=Math.max(0,Math.min(cap,w-margin-enemyHalf-enemyX));
+  return Math.max(lo,Math.min(hi,-dx*.80));
+ };
+ const dodgePanStep=(from,to,dt)=>Math.abs(to-from)<.15?to:from+(to-from)*(1-Math.exp(-Math.max(0,Math.min(dt,100))/85));
+ return {dodgePanTarget,dodgePanStep,DUEL_ANGLE,FLOOR_RADIUS,FLOOR_CLEARANCE,floorUnit,lockedFrame,overviewFrame,lockedWorld,lockedFlat,delta,bearing,rotate,heading,follow,progress,movementInput,worldInput};
 })();
 if(typeof module==='object'&&module.exports)module.exports=JAYOOrbit;
 

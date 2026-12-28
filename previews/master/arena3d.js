@@ -92,7 +92,7 @@ async function load(id){
 // Only the arena on screen stays in graphics memory, so phones never hold all five.
 function free(s){if(!s||!gl)return;s.draws.forEach(d=>gl.deleteVertexArray(d.vao));s.buffers.forEach(b=>gl.deleteBuffer(b));s.tex.forEach(x=>gl.deleteTexture(x));}
 // Overhead camera (Meteor Punt). It backs off a little and slides the picture so both fighters fit: far and near are where they stand on the floor.
-let frameOffset={zoom:1,x:0,y:0,yaw:0,center:null};
+let frameOffset={zoom:1,x:0,y:0,yaw:0,center:null},defensePan=0;
 const TILT=1.10;let fit={s:.6,y:.56};
 function frameFor(far,near){
  const {A,k,top}=view(),cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),c=Math.cos(TILT),s=Math.sin(TILT),at=z=>top+k*(A.y+A.f*(A.h+(z-A.pivot)*s)/(A.d-A.pivot-(z-A.pivot)*c))-cy,a=at(far),b=at(near);
@@ -102,6 +102,8 @@ function pull(l){const {A,k,left,top,CX:principal=CX}=preview?{A:ARENA[current.i
 const view=(raw=false)=>box&&!preview&&ARENA[box.id]?(!raw&&ranged()&&frameOffset.follow?frameOffset.follow:{A:ARENA[box.id],k:box.iw/WIDTH*(raw?1:frameOffset.zoom),left:(box.w-box.iw)/2*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.x),top:box.top*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.y),CX}):null;
 function ranged(){return !!document.querySelector('#stage')?.classList.contains('ranged');}
 function framing(next){frameOffset=next;if(current&&box&&!preview&&!failed){if(ranged())yaw=next.yaw||0;lastDraw=performance.now();paint(lastDraw);}}
+// Render-only optical shift: view() remains the unpanned combat projection.
+function panHorizontal(x){defensePan=Number.isFinite(x)?x:0;if(current&&box&&!preview&&!failed&&!up){lastDraw=performance.now();paint(lastDraw);}}
 function lift(l){if(l===up)return;up=l;if(current&&box&&!preview&&!failed){lastDraw=performance.now();if(!ranged())yaw*=1-l;paint(lastDraw);}}
 function paint(now=0){
  const w=box.w,h=box.h,phone=matchMedia('(max-width:760px)').matches,dpr=Math.min(devicePixelRatio||1,phone?1.5:2,1920/Math.max(w,h)),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
@@ -109,7 +111,7 @@ function paint(now=0){
  const projected=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(w-box.iw)/2,top:box.top,CX}:view();if(!projected)return;const {A,k,left,top}=projected,cx=projected.CX??CX;
  gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.55,.73,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
  gl.uniform1f(u.time,(now/1000)%3600);gl.uniform4f(u.cam,A.h,A.d,A.pivot,0);gl.uniform2f(u.rot,Math.cos(yaw),Math.sin(yaw));const pivot=!preview&&ranged()?frameOffset.center:null;gl.uniform2f(u.orbitCenter,pivot?.x??0,pivot?.z??A.pivot);const shift=!preview&&ranged()?frameOffset.follow?.shift:null;gl.uniform2f(u.viewShift,shift?.x??0,shift?.z??0);
- gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*cx)/w-1,2*k*A.f/h,1-2*(top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
+ gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*cx+(!preview&&ranged()&&!up?defensePan:0))/w-1,2*k*A.f/h,1-2*(top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
  {const m=pull(up),x=2*m.cx/w-1,y=1-2*m.cy/h;gl.uniform2f(u.tip,Math.cos(TILT*up),Math.sin(TILT*up));gl.uniform4f(u.pull,m.s,2*m.x/w-1-m.s*x,1-2*m.y/h-m.s*y,0);}
  for(const d of current.draws){gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,d.count,d.type,0);}
  gl.bindVertexArray(null);status.frames++;
@@ -151,7 +153,7 @@ async function show(id){
 const failStillIn=(host,id)=>{host.style.background='#101a24 url("assets/arenas/'+id+'.webp?v='+VERSION+'") center/cover';};
 function failStill(id){status.ready=false;canvas?.classList.remove('on');for(const h of [preview?.host,document.querySelector('.arena-bg')])if(h)failStillIn(h,id);}
 function layout(b){if(preview){stash=b;return;}box=b;if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed){paint();canvas.classList.add('on');run();}}
-return {framing,layout,view,frameFor,pull,lift,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
+return {framing,panHorizontal,layout,view,frameFor,pull,lift,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
 })();
 
 

@@ -490,15 +490,15 @@ function trackingOffset(side,x,y,visualBase=null,shot=null){
  const px=at&&origin?at.x-origin.x:x*r,py=at&&origin?at.y-origin.y:y*r*.75;
  if(shot?.position)window.JAYORanges?.track(side,shot.position);else if(!visualBase)window.JAYORanges?.track(side,null);
  el.style.setProperty('--evade-x',px+'px');el.style.setProperty('--evade-y',py+'px');
- const state=animeMotion[side],dx=x-state.x,dy=y-state.y;state.x=x;state.y=y;
+ const sx=px/Math.max(1,r),sy=py/Math.max(1,r*.75),state=animeMotion[side],dx=sx-state.x,dy=sy-state.y;state.x=sx;state.y=sy;
  if(!visualBase||reduced()){window.JAYORigs.clearMotion?.(side);el.style.setProperty('--anime-lean','0deg');el.style.setProperty('--anime-squash','1');state.last=-Infinity;return;}
- window.JAYORigs.move?.(side,x,y);
+ window.JAYORigs.move?.(side,sx,sy);
  const len=Math.hypot(dx,dy),now=performance.now();
  if(len>.0001){
   el.style.setProperty('--anime-lean',clamp(dx*220,-22,22)+'deg');
   el.style.setProperty('--anime-squash',String(1-Math.min(.10,len*.8)));
   if(len>.009&&now-state.last>94){
-   state.last=now;const ax=visualBase.x+x*r,ay=visualBase.y+y*r*.75;
+   state.last=now;const ax=visualBase.x+px,ay=visualBase.y+py;
    const trail=effect('anime-dash-trail',{x:ax-dx*r*1.5,y:ay-dy*r*.75*1.5},285);
    trail.style.setProperty('--dash-angle',Math.atan2(dy*.75,dx)*180/Math.PI+'deg');
    trail.style.setProperty('--dash-color',side==='p'?'#caff55':'#ffcf88');
@@ -816,6 +816,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
      if(TurnEngine.trackingCommit(shot)&&keeper&&!reduced()){const c=TurnEngine.trackingResolve(shot,aiTiming);if(saves(c))save=playSave(receiver,shot,c,tp.centerMs-(performance.now()-start));if(save)save.t0=clamp((performance.now()-start-tp.windupMs)/tp.flightMs,0,.95);}}
    }
   }
+  const defenseVector=()=>{const v=window.JAYOEvade.trackingVector();return window.JAYORanges?.screenVector(v)||v;};
   function frame(realNow){
    if(token!==turnToken){finish(true);return;}
    const now=clock.at(realNow),elapsed=now-start;stageEl.dataset.captureSlow=String(clock.slowed(realNow)&&!shot.committed);
@@ -825,7 +826,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    // Exactly the same fixed steps as trackingSimulate. Human input replaces the policy vector.
    const n=TurnEngine.trackingTuning.ticks,interval=tp.contactMs/n;
    while(step<n&&elapsed>=(step+1)*interval){
-    const input=manual?window.JAYOEvade.trackingVector():policy.input(step*interval);
+    const input=manual?defenseVector():policy.input(step*interval);
     TurnEngine.trackingStep(shot,input,(++step)*interval);
    }
    trackingOffset(receiver,shot.x,shot.y,base,shot);
@@ -878,7 +879,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
     const lateInterval=(tp.centerMs-tp.contactMs)/5;
     while(!shot.committed&&lateStep<5&&elapsed>=tp.contactMs+(lateStep+1)*lateInterval){
      const t=tp.contactMs+(++lateStep)*lateInterval;
-     TurnEngine.trackingLateStep(shot,manual?window.JAYOEvade.trackingVector():policy.input(t),t);
+     TurnEngine.trackingLateStep(shot,manual?defenseVector():policy.input(t),t);
      if(TurnEngine.trackingTuning.lateCaptureEnabled)offerVolley(true);
     }
     trackingOffset(receiver,shot.x,shot.y,base,shot);
@@ -1225,6 +1226,7 @@ window.startJayoFight=pick=>{
 $('#defenseIntroGo').onclick=()=>$('#defenseIntro').close('battle');
 
 $("#qaBall").onclick=async()=>{let b=$("#qaBall"),r=$("#ballResult");b.disabled=true;r.textContent="Testing real 3D ball frames…";try{const q=await window.JAYOBall.verify();r.textContent=q.passes+"/4 spin profiles passed · "+q.frames+" rendered frames";}catch(e){r.textContent="Ball test incomplete: "+e.message;}finally{b.disabled=false;}};
+
 
 
 

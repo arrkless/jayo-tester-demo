@@ -236,7 +236,13 @@ const TurnEngine=(()=>{
   const a=actor.arenaPos,b=target.arenaPos,n=Math.hypot(dx,dy),d=distance(a,b);if(!n||d<movement.MIN-1e-6||pressure<=0||seconds<=0)return null;
   const p=clamp(pressure,0,maxSteps(actor)===1?freeMotionTuning.limpPressure:1),ux=(b.x-a.x)/d,uz=(b.z-a.z)/d;
   const speed=freeMotionTuning.speed*clamp(1+.008*(actor.athlete.agility-75),.8,1.2)*(dy/n>.5?(retreatStride[actor.athlete.id]||1):1);
-  const len=speed*p*Math.min(seconds,freeMotionTuning.maxDt),vx=(-uz*dx-ux*dy)/n*len,vz=(ux*dx-uz*dy)/n*len;
+  const len=speed*p*Math.min(seconds,freeMotionTuning.maxDt);let vx=(-uz*dx-ux*dy)/n*len,vz=(ux*dx-uz*dy)/n*len;
+  // A held pure orbit follows a circular arc, not repeated outward tangents.
+  // At the exclusion rim, first take a safe tangent until the swept chord clears it.
+  if(Math.abs(dy/n)<1e-6){const angle=-dx/n*len/d,c=Math.cos(angle),s=Math.sin(angle);
+   const q={x:b.x+(a.x-b.x)*c-(a.z-b.z)*s,z:b.z+(a.x-b.x)*s+(a.z-b.z)*c};
+   if(d*Math.cos(angle/2)>=movement.MIN+1e-7){vx=q.x-a.x;vz=q.z-a.z;}
+  }
   let pos=boundedPosition(a,b,vx,vz);
   // Slide along the outer wall when a held stick has a tangential component.
   const x=a.x+vx,z=a.z+vz,r=Math.hypot(x,z);

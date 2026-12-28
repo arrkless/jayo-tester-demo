@@ -25,6 +25,13 @@ const manifest={
 const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',MESSI='men-soccer-lionel-messi';
 // Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis, basketball, baseball and American football player is one.
 const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===MESSI||/-(tennis|basketball|baseball|gridiron|track)-/.test(id);
+const frontal=id=>id===HAALAND||custom(id)||manifest[id]?.includes('meshy75-jayo18');
+const battleBase=(side,id)=>side==='p'?(frontal(id)?-.38:-2.31):.52;
+// The neutral pose reads like a collectible photographed from slightly above:
+// 46° front-three-quarter on the player, 50° on the rival.
+const neutralAngle=side=>side==='p'?-.80:.87;
+const neutralOffset=(side,id)=>frontal(id)?neutralAngle(side)-battleBase(side,id):(side==='p'?-.63:.58);
+const neutralPitch=.17;
 // Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares. A baseball bat is held the same way.
 const BAT_TIP=[-.38159606,.19295758,.53507179],RACKET_TIP=[-.5607,1.3963,1.2513],RACKET_HEAD=[-.5753,1.4255,.9601];
 // One download per file, shared by the opponent screen and the battle. A dropped connection is tried again.
@@ -1035,7 +1042,7 @@ function sampleBrakeDust(t) {
   }
   ctx.restore();ctx.globalAlpha=1;
  }
- const cache=new Map();let lastVP=null,lastBones=null,clock=null,healthHP=100,injuryRegion='body',injurySeverity=0;let canvasBox='',clipTime=0,active=null,currentId='',clip='Idle',start=performance.now(),hold=false,serial=0,ready=false,previousPose=null,shownPose=null,previousDelta=null,blendStart=0,blendDuration=130,cam={az:side==='p'?-.63:.58,zoom:1,y:0},goal={az:side==='p'?-.63:.58,zoom:1,y:0},cameraPhase="idle",pausedUntil=0,last=0;
+ const cache=new Map();let lastVP=null,lastBones=null,clock=null,healthHP=100,injuryRegion='body',injurySeverity=0;let canvasBox='',clipTime=0,active=null,currentId='',clip='Idle',start=performance.now(),hold=false,serial=0,ready=false,previousPose=null,shownPose=null,previousDelta=null,blendStart=0,blendDuration=130,cam={az:side==='p'?-.42:.35,zoom:1,y:0,pitch:neutralPitch},goal={az:side==='p'?-.42:.35,zoom:1,y:0,pitch:neutralPitch},cameraPhase="idle",pausedUntil=0,last=0;
  try{setup();}catch(error){console.error(error);return {set:()=>{},play:()=>{},reset:()=>{},camera:()=>{}};}
  // V106: high-knee lateral sprint cycle at 80% of V105 cadence. Direction and distance are read from the
  // existing engine; all motion below is pose-only, including the grounded gait.
@@ -1190,16 +1197,17 @@ function sampleBrakeDust(t) {
  // Full body, close up, and beside the XP. A celebration that reaches higher brings its own three.
  const winShots=()=>active?.clips[clip]?.camera||[...PUSH,{zoom:.86,y:.88}];
  function camera(phase){const sign=side==='p'?-1:1,old=cameraPhase;cameraPhase=phase;
- const ha=currentId===HAALAND||custom(currentId),base=(side==='p'?(ha?-.38:-2.31):.52);
+ const ha=frontal(currentId),base=battleBase(side,currentId);
  const face=(ha?(side==='p'?-.09:.30):.66)-base;
- pushAt=phase==='victory'?performance.now():0;goal=phase==='victory'?{az:face,...winShots()[0]}:phase==='victory-xp'?{az:face,...winShots()[2]}:phase==='portrait'?{az:(ha?(side==='p'?-.09:.30):.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:phase==='idle'?(side==='p'?-.63:.58):0,zoom:1,y:0};
- if(!phase.startsWith('victory')&&matchMedia('(prefers-reduced-motion: reduce)').matches)goal={az:phase==='idle'?(side==='p'?-.63:.58):0,zoom:1,y:0};
+ pushAt=phase==='victory'?performance.now():0;goal=phase==='victory'?{az:face,...winShots()[0]}:phase==='victory-xp'?{az:face,...winShots()[2]}:phase==='portrait'?{az:(ha?(side==='p'?-.09:.30):.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:phase==='idle'?neutralOffset(side,currentId):0,zoom:1,y:0};
+ if(!phase.startsWith('victory')&&matchMedia('(prefers-reduced-motion: reduce)').matches)goal={az:phase==='idle'?neutralOffset(side,currentId):0,zoom:1,y:0};
+ goal.pitch=phase==='idle'?neutralPitch:0;
  // Cuts are deliberate; return to the wide shot before a projectile is created.
  if(phase==='portrait'||old==='portrait'||phase==='victory'||old==='victory'||phase==='release'){cam={...goal};if(ready&&active)draw(performance.now());}
  }
  function hitStop(ms){if(!ready||!active)return;pausedUntil=performance.now()+ms;start+=ms;}
  async function set(id){if(currentId===id)return;clearBrakeDust();clearMotion();currentId=id;let key=++serial;active=null;ready=false;previousPose=null;shownPose=null;previousDelta=null;host.classList.remove('rig-ready','rig-loading');reset();if(!manifest[id])return;host.classList.add('rig-loading');
- try{if(!cache.has(id))cache.set(id,getModel(manifest[id],typeof ROSTER!=='undefined'?ROSTER.find(a=>a.id===id):null).catch(e=>{cache.delete(id);throw e;}));const m=await cache.get(id);if(key!==serial)return;active=m;ready=true;host.classList.remove('rig-loading');host.classList.add('rig-ready');const pending=pendingCosmetic;pendingCosmetic=null;if(pending&&pending.id===id&&performance.now()-pending.time<450)play(pending.name);}catch(e){if(key===serial){host.classList.remove('rig-loading');currentId=null;}console.warn('JAYO rig fallback:',e);}
+ try{if(!cache.has(id))cache.set(id,getModel(manifest[id],typeof ROSTER!=='undefined'?ROSTER.find(a=>a.id===id):null).catch(e=>{cache.delete(id);throw e;}));const m=await cache.get(id);if(key!==serial)return;active=m;ready=true;if(cameraPhase==='idle'){goal.az=neutralOffset(side,id);goal.pitch=neutralPitch;cam={...goal};}host.classList.remove('rig-loading');host.classList.add('rig-ready');const pending=pendingCosmetic;pendingCosmetic=null;if(pending&&pending.id===id&&performance.now()-pending.time<450)play(pending.name);}catch(e){if(key===serial){host.classList.remove('rig-loading');currentId=null;}console.warn('JAYO rig fallback:',e);}
  }
  // screenSide: -1 or 1 leans that way on screen, whichever way the camera faces; 0 keeps the default.
  function play(name,freeze=false,timing=null,screenSide=0){if(active)active.evadeDir=screenSide?screenSide*(Math.cos(shownAz)<0?-1:1):side==='p'?-1:1;if(active?.lefty)active.evadeDir*=-1;
@@ -1237,7 +1245,14 @@ function sampleBrakeDust(t) {
  let c=active.clips[clip]||active.clips.Idle,dur=c.duration||1,t=Math.max(0,((pausedUntil>now?pausedUntil:now)-start)/1000);
  if(testTime===null&&clock&&clip!=='Idle'){const wall=t,keys=clock;let i=0;while(i<keys.length-2&&wall>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],f=Math.min(1,Math.max(0,(wall-a[0])/(b[0]-a[0])));t=wall>=keys[keys.length-1][0]?dur:a[1]+(b[1]-a[1])*f;}
  if(forcedTime!==null)t=Math.min(dur,Math.max(0,forcedTime));else if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(c.loop)t=c.loop+(t-c.loop)%(dur-c.loop);else if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
- clipTime=t;let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;if(pushAt&&testTime===null){const f=smoothBlend((now-pushAt)/PUSH_MS),[from,to]=winShots();for(const k of ['zoom','y'])cam[k]=goal[k]=from[k]+(to[k]-from[k])*f;}for(const k of ['az','zoom','y'])cam[k]+=(goal[k]-cam[k])*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=(side==='p'?(currentId===HAALAND||custom(currentId)?-.38:-2.31):.52)+cam.az,ar=ow/oh,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom,eye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
+ clipTime=t;let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;if(pushAt&&testTime===null){const f=smoothBlend((now-pushAt)/PUSH_MS),[from,to]=winShots();for(const k of ['zoom','y'])cam[k]=goal[k]=from[k]+(to[k]-from[k])*f;}for(const k of ['az','zoom','y','pitch'])cam[k]=(cam[k]??0)+((goal[k]??0)-(cam[k]??0))*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=battleBase(side,currentId)+cam.az,ar=ow/oh,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom;
+ const baseEye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],pitch=testTime===null&&rigOverhead===0?cam.pitch:0;
+ let eye=[baseEye[0],baseEye[1]+dist*pitch,baseEye[2]],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
+ if(pitch){
+  // Preserve the projected floor anchor exactly when elevating the camera.
+  const baseVP=mul(persp(.66,ar,.05,100),view(baseEye,[x,y,0])),at=(m,i)=>m[i]*x+m[12+i],dy=at(baseVP,1)/at(baseVP,3)-at(vp,1)/at(vp,3);
+  for(let k=0;k<4;k++)vp[k*4+1]+=dy*vp[k*4+3];
+ }
  if(rigOverhead>0&&testTime===null){
   // Turn this fighter's camera around their feet with the arena's. It also backs away, or the head would look far too big from above.
   const a=1.28*rigOverhead,far=1+1.6*rigOverhead,ca=Math.cos(a),sa=Math.sin(a),fx=Math.sin(az),fz=Math.cos(az),turn=(o,y)=>[x+(o*ca-y*sa)*fx,o*sa+y*ca,(o*ca-y*sa)*fz];
@@ -1381,4 +1396,5 @@ function sampleBrakeDust(t) {
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
 return {lift:l=>{rigOverhead=l;},preload,keepOnly,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();
+
 

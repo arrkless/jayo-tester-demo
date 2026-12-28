@@ -55,7 +55,7 @@ window.JAYORanges=(()=>{
  function setCamera(now,quick=false){
   const dt=Math.min(80,now-(last||now-16));last=now;
   if(!window.JAYOArena3D?.status?.().ready)yaw=0;
-  else if(orbitReady()&&cameraUnlocked())yaw=quick||from||freeMoving?JAYOOrbit.heading(shown.p,shown.e,yaw):JAYOOrbit.follow(shown.p,shown.e,yaw,dt);
+  else if(orbitReady()&&cameraUnlocked())yaw=quick||from||freeMoving?JAYOOrbit.heading(shown.p,shown.e,yaw,JAYOOrbit.DUEL_ANGLE):JAYOOrbit.follow(shown.p,shown.e,yaw,dt,JAYOOrbit.DUEL_ANGLE);
   const t=cameraTarget(),factor=quick||calm()?1:1-Math.exp(-dt/185);
   zoom=lerp(zoom,t.z,factor);tx=lerp(tx,t.x,factor);ty=lerp(ty,t.y,factor);
   if(Math.abs(zoom-t.z)<.001&&Math.abs(tx-t.x)<.2&&Math.abs(ty-t.y)<.2){zoom=t.z;tx=t.x;ty=t.y;}
@@ -105,11 +105,11 @@ window.JAYORanges=(()=>{
   if(!freeHeld())return;
   if(!tactical()||!info?.continuous||!cameraUnlocked()){stopMotion();return;}
   const dt=freeLast?clamp((now-freeLast)/1000,0,.08):0;freeLast=now;if(!dt)return;
-  const v=freeVector,moved=info.step(v.x,v.y,v.pressure,dt);
+  const v=freeVector,d=JAYOOrbit.movementInput(v.x,v.y),moved=info.step(d.dx,d.dy,v.pressure,dt);
   if(moved){
    freeMoving=true;sync(info.actor,info.target,model.turn,true,{settled:true,continuous:true});
-   if(orbitReady())yaw=JAYOOrbit.heading(shown.p,shown.e,yaw);
-   freeMotionX+=v.x*moved.travel*.4;freeMotionY+=v.y*moved.travel*.4;window.JAYORigs?.move?.('p',freeMotionX,freeMotionY);
+   if(orbitReady())yaw=JAYOOrbit.heading(shown.p,shown.e,yaw,JAYOOrbit.DUEL_ANGLE);
+   freeMotionX+=d.dx*moved.travel*.4;freeMotionY+=d.dy*moved.travel*.4;window.JAYORigs?.move?.('p',freeMotionX,freeMotionY);
   }else if(freeMoving){window.JAYORigs?.clearMotion?.('p');freeMoving=false;freeMotionX=freeMotionY=0;}
  }
 
@@ -118,7 +118,7 @@ window.JAYORanges=(()=>{
   cameraButton.hidden=!model;if(!info)return;
   if(info.continuous){
    control.dataset.planned='false';control.dataset.movePace='0';move.disabled=true;
-   if(control.dataset.defensePhase==='idle'){stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Free movement: hold joystick to walk or run. Greater pressure runs faster. Release to stop. Arrows or WASD, Shift to sprint. Movement does not use a turn or attack energy.');status.textContent='MOVE';}
+   if(control.dataset.defensePhase==='idle'){stick.setAttribute('aria-disabled','false');stick.setAttribute('aria-label','Free movement: right approaches, left retreats, up and down circle the opponent. Push farther to sprint. Release to stop. Arrows or WASD; Shift to sprint. No turn or attack energy cost.');status.textContent='MOVE';}
    return;
   }
   const a=info.actor,p=info.plan,d=a.gap,z=zone(d);
@@ -181,7 +181,7 @@ window.JAYORanges=(()=>{
    for(const s of ['p','e']){const to=model[s];shown[s]={x:lerp(from[s].x,to.x,v),z:lerp(from[s].z,to.z,v)};}
    // The changing line between the actual fighters drives the camera, not stick input.
    // Update yaw before projecting either the athletes or the world-anchored floor.
-   if(cameraUnlocked()&&orbitReady())yaw=JAYOOrbit.heading(shown.p,shown.e,yaw);
+   if(cameraUnlocked()&&orbitReady())yaw=JAYOOrbit.heading(shown.p,shown.e,yaw,JAYOOrbit.DUEL_ANGLE);
    for(const s of ['p','e']){const to=model[s];
     if(!same(from[s],to)){
      const b=rawBox(s,shown[s]),end=rawBox(s,to),start=rawBox(s,from[s]);
@@ -194,7 +194,7 @@ window.JAYORanges=(()=>{
   }
   if(cameraUnlocked()){setCamera(now);put('p',shown.p);put('e',shown.e);}
   render();
-  const q=cameraTarget();if(freeHeld()||from||centerTransition||(cameraUnlocked()&&(Math.abs(zoom-q.z)>.001||Math.abs(tx-q.x)>.2||Math.abs(ty-q.y)>.2||(orbitReady()&&Math.abs(JAYOOrbit.delta(yaw,JAYOOrbit.bearing(shown.p,shown.e)))>.0005))))wake();
+  const q=cameraTarget();if(freeHeld()||from||centerTransition||(cameraUnlocked()&&(Math.abs(zoom-q.z)>.001||Math.abs(tx-q.x)>.2||Math.abs(ty-q.y)>.2||(orbitReady()&&Math.abs(JAYOOrbit.delta(yaw,JAYOOrbit.bearing(shown.p,shown.e)+JAYOOrbit.DUEL_ANGLE))>.0005))))wake();
  }
  function wake(){if(!raf)raf=requestAnimationFrame(tick);}
  function wall(side){
@@ -283,8 +283,9 @@ window.JAYORanges=(()=>{
   const dir=dirs[e.key.toLowerCase()];if(dir){e.preventDefault();preview([...dir,e.shiftKey&&dir.some(Boolean)?2:1]);}
  });
  if(typeof MutationObserver==="function")new MutationObserver(wake).observe(stage,{attributes:true,attributeFilter:["data-win","data-cine"]});
- return {COLORS,sync,layout,open,wall,stopMotion,lockOrbit(token,on=true){if(on)orbitLock=token;else if(token===null||orbitLock===token)orbitLock=null;wake();},track(side,pos){tracking=pos?{side,pos}:null;if(tracking&&model){const d=dist(tracking.side==='p'?pos:model.p,tracking.side==='e'?pos:model.e),z=zone(d);rangeStatus.textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+' U';rangeStatus.style.setProperty('--range-color',COLORS[z]);}wake();},duration:()=>ms,home:()=>home,get camera(){return {zoom,tx,ty,yaw}},project:q=>{if(!home)return null;const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
+ return {COLORS,sync,layout,open,wall,stopMotion,screenVector:v=>JAYOOrbit.worldInput(v,yaw),lockOrbit(token,on=true){if(on)orbitLock=token;else if(token===null||orbitLock===token)orbitLock=null;wake();},track(side,pos){tracking=pos?{side,pos}:null;if(tracking&&model){const d=dist(tracking.side==='p'?pos:model.p,tracking.side==='e'?pos:model.e),z=zone(d);rangeStatus.textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+' U';rangeStatus.style.setProperty('--range-color',COLORS[z]);}wake();},duration:()=>ms,home:()=>home,get camera(){return {zoom,tx,ty,yaw}},project:q=>{if(!home)return null;const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
 })();
+
 
 
 

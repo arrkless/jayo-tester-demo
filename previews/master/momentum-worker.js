@@ -1,5 +1,5 @@
 'use strict';
-importScripts('turn.js?v=dynamic-movement-1','probability.js?v=dynamic-movement-1');
+importScripts('turn.js?v=master-floor-2','probability.js?v=master-floor-2');
 onmessage=e=>{
  const q=e.data;
  try{
@@ -10,3 +10,4 @@ onmessage=e=>{
   }
  }catch(err){postMessage({type:'error',id:q.id,message:String(err)});}
 };
+

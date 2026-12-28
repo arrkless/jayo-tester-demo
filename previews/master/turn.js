@@ -167,7 +167,7 @@ const TurnEngine=(()=>{
  // Dynamic global arena coordinates, shared by browser, AI and probability worker.
  // Base move arrays stay immutable; range stats interpolate at 2.5 / 6 / 10u.
  
- const movement=Object.freeze({R:8.2,MIN:2.5,CL:4,MD:7.5,anchors:[2.5,6,10],start:8});
+ const movement=Object.freeze({R:8.2,MIN:2.5,CL:4,MD:7.5,anchors:[2.5,6,10],start:8,DODGE:2.5});
  const rangeTuning={names:['CLOSE','MID','FAR'],start:2,minFlight:850,stepCost:1,maxSteps:2,limpSteps:1,limpAt:6};
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  const zone=d=>d<=movement.CL+1e-6?0:d<=movement.MD+1e-6?1:2;
@@ -199,6 +199,23 @@ const TurnEngine=(()=>{
   pair[0].arenaPos={x:-Math.sqrt(.75)*a,z:.5*a};pair[1].arenaPos={x:Math.sqrt(.75)*a,z:-.5*a};return syncDistance(pair);
  }
  function placeFighter(next,old,other){next.arenaPos={...old.arenaPos};return syncDistance([next,other]);}
+ // One swept segment constraint for both tactical turns and live defensive motion.
+ function boundedPosition(a,b,vx,vz){
+  const aa=vx*vx+vz*vz;if(!aa)return {...a};
+  const roots=(x,z,r)=>{const d=x*vx+z*vz,c=x*x+z*z-r*r,disc=d*d-aa*c;if(disc<0)return null;const q=Math.sqrt(Math.max(0,disc));return [(-d-q)/aa,(-d+q)/aa];};
+  let t=Math.max(0,Math.min(1,roots(a.x,a.z,movement.R)?.[1]??0));
+  if(b){const x=a.x-b.x,z=a.z-b.z,inner=roots(x,z,movement.MIN);
+   if(inner&&x*vx+z*vz<0&&inner[1]>0&&inner[0]>=-1e-7)t=Math.min(t,Math.max(0,inner[0]));}
+  return {x:a.x+vx*t,z:a.z+vz*t};
+ }
+ function advanceTrackingPosition(shot,dx,dy){
+  const x=shot.x,y=shot.y;
+  if(shot.origin&&shot.opponentPos){
+   const u=movement.DODGE,here={x:shot.origin.x+x*u,z:shot.origin.z+y*u},next=boundedPosition(here,shot.opponentPos,dx*u,dy*u);
+   shot.x=(next.x-shot.origin.x)/u;shot.y=(next.z-shot.origin.z)/u;shot.position=next;
+  }else{shot.x+=dx;shot.y+=dy;}
+  shot.travel+=Math.hypot(shot.x-x,shot.y-y);
+ }
  // Exact first intersection with the fixed arena rim or the opponent exclusion
  // disk. Unlike endpoint clamps this cannot tunnel through the opponent.
  function moveCandidate(actor,target,dx,dy,step){
@@ -207,12 +224,8 @@ const TurnEngine=(()=>{
   const cost=actor.athlete.id==='men-soccer-gianluigi-donnarumma'&&step===2&&dy/n>.5&&d<=movement.MD?1:step;if(cost>actor.energy)return null;
   const ux=(b.x-a.x)/d,uz=(b.z-a.z)/d,agility=actor.athlete.agility,len=1.6125*step*clamp(1+.008*(agility-75),.8,1.2)*(dy/n>.5?(retreatStride[actor.athlete.id]||1):1);
   const vx=(-uz*dx-ux*dy)/n*len,vz=(ux*dx-uz*dy)/n*len,aa=vx*vx+vz*vz;
-  const roots=(x,z,r)=>{const dot=x*vx+z*vz,c=x*x+z*z-r*r,disc=dot*dot-aa*c;if(disc<0)return null;const q=Math.sqrt(Math.max(0,disc));return [(-dot-q)/aa,(-dot+q)/aa];};
-  const outer=roots(a.x,a.z,movement.R);let t=Math.min(1,outer?.[1]??0);
-  const inner=roots(a.x-b.x,a.z-b.z,movement.MIN);
-  if(inner&&(a.x-b.x)*vx+(a.z-b.z)*vz<-1e-9&&inner[1]>1e-8&&inner[0]>=-1e-7)t=Math.min(t,Math.max(0,inner[0]));
+  const pos=boundedPosition(a,b,vx,vz),t=distance(a,pos)/len,gap=distance(pos,b);
   if(len*t<.12)return null;
-  const pos={x:a.x+vx*t,z:a.z+vz*t},gap=distance(pos,b);
   return {pos,gap,cost,dx,dy,step,travel:len*t,limited:t<.995,mode:Math.abs(dy/n)<.5?'side':dy<0?'advance':'retreat'};
  }
  function positionCandidates(a,b,still=false,dedup=true){
@@ -480,14 +493,14 @@ const TurnEngine=(()=>{
     directRadius:depth?trackingTuning.returnDirectRadius:bomb?punt.directRadius:trackingTuning.directRadius,outerRadius:depth?trackingTuning.returnOuterRadius:bomb?punt.outerRadius:trackingTuning.outerRadius,
     interceptRadius:(depth?trackingTuning.returnOuterRadius:bomb?punt.outerRadius:trackingTuning.outerRadius)+(fieldSoccer&&!bomb?trackingTuning.soccerInterceptReach*clamp((a.agility-65)/20,.25,1.25):0)+(slide?slideTuning.reach:0)};
  }
- function trackingStart(move,receiver,{depth=0,placement='left',random=Math.random,chase=false}={}){
+ function trackingStart(move,receiver,{depth=0,placement='left',random=Math.random,chase=false,opponentPos=null}={}){
   const p=trackingProfile(move,receiver,depth,chase),[lx,ly]=laneVector(placement),angle=trackingLane(random);
   // Accuracy is both tracking responsiveness and shot dispersion. Inaccurate attempts
   // are visibly off-target but a moving receiver could still collide with the trajectory.
   const accurate=random()*100<move.acc;
   const spread=accurate?trackingTuning.spreadHit*Math.sqrt(random()):trackingTuning.spreadMiss*(.9+.3*random());
   const biasX=lx*.035+Math.cos(angle)*spread,biasY=ly*.035+Math.sin(angle)*spread;
-  return {profile:p,move,receiver,placement,accurate,biasX,biasY,x:0,y:0,aimX:biasX,aimY:biasY,travel:0,t:0,contact:null,wall:receiver.arenaPos&&receiver.gap<=movement.MIN+.05?{x:.6,y:-.8}:null};
+  return {profile:p,move,receiver,placement,accurate,biasX,biasY,x:0,y:0,aimX:biasX,aimY:biasY,travel:0,t:0,contact:null,origin:receiver.arenaPos?{...receiver.arenaPos}:null,position:receiver.arenaPos?{...receiver.arenaPos}:null,opponentPos:opponentPos?{...opponentPos}:null,wall:!opponentPos&&receiver.arenaPos&&receiver.gap<=movement.MIN+.05?{x:.6,y:-.8}:null};
  }
  function trackingVolleyCost(shot){return ((shot.profile.depth?trackingTuning.returnVolleyCost:trackingTuning.initialVolleyCost)||counterEnergyCost(shot.receiver))+fatigueTuning.energyStep*(shot.receiver.volleyFatigue||0);}
  function trackingGeometry(p,separation){
@@ -524,7 +537,7 @@ const TurnEngine=(()=>{
   const dt=(until-shot.t)/1000,{x:ix,y:iy}=alongWall(Number(input?.x)||0,Number(input?.y)||0,shot.wall),len=Math.hypot(ix,iy);
   const budget=shot.receiver.energy>=trackingTuning.moveEnergyCost?Math.min(1.05,.65+.13*shot.receiver.energy):0;
   const step=Math.min(Math.max(0,budget-shot.travel),p.speed*trackingTuning.lateDodgeSpeed*(shot.receiver.athlete.battleSize===1?trackingTuning.duelLateDodgeScale:shot.receiver.athlete.battleRules==='elimination'?trackingTuning.eliminationLateDodgeScale:trackingTuning.rotationLateDodgeScale)*dt*Math.min(1,len));
-  if(step>0&&len>0){shot.x+=step*ix/len;shot.y+=step*iy/len;shot.travel+=step;}
+  if(step>0&&len>0)advanceTrackingPosition(shot,step*ix/len,step*iy/len);
   shot.t=until;classifyTracking(shot);return shot;
  }
  function trackingStep(shot,input,elapsedMs){
@@ -533,7 +546,7 @@ const TurnEngine=(()=>{
   const dt=(until-shot.t)/1000,{x:ix,y:iy}=alongWall(Number(input?.x)||0,Number(input?.y)||0,shot.wall),len=Math.hypot(ix,iy),oldX=shot.x,oldY=shot.y;
   const budget=shot.receiver.energy>=trackingTuning.moveEnergyCost?Math.min(1.05,.65+.13*shot.receiver.energy):0;
   const step=Math.min(Math.max(0,budget-shot.travel),p.speed*dt*Math.min(1,len));
-  if(step>0&&len>0){shot.x+=step*ix/len;shot.y+=step*iy/len;shot.travel+=step;}
+  if(step>0&&len>0)advanceTrackingPosition(shot,step*ix/len,step*iy/len);
   // Tracking follows the athlete at a finite rate, then locks before impact.
   const trackingDt=Math.max(0,Math.min(until,p.lockMs)-shot.t)/1000;
   if(trackingDt>0){
@@ -567,7 +580,7 @@ const TurnEngine=(()=>{
   const damage=clean?0:shot.move.damage*(remainingHits===null?Math.min(1,fraction*(deflected?residual:risk)):Math.min(1,remainingHits/6*risk));
   return {header:returned&&headerArrival(shot),injuryRegion:shot.move.header&&damage>0?'leg':impactRegion(shot,{damage,zone,returned,caught}),zone,originalZone,intercept,interceptAttempt,initialCanVolley:shot.initialCanVolley,everCanVolley:shot.everCanVolley,separation,rimQuality:shot.contact.rimQuality,tone:shot.contact.tone,cleanWindowMs:shot.contact.cleanWindowMs,movementCost,travel:shot.travel,canVolley,attempted,errorMs:attempted&&Number.isFinite(errorMs)?errorMs:null,committed:attempted,risk,
    counterCost:attempted?(deflected&&trackingTuning.firstDeflectCost>=0?Math.min(trackingVolleyCost(shot),trackingTuning.firstDeflectCost):trackingVolleyCost(shot)):0,returned,caught,deflected,hitBalls:remainingHits,burst,
-   damage,moved:movementCost>0,accurate:shot.accurate};
+   damage,moved:movementCost>0,accurate:shot.accurate,position:shot.opponentPos&&shot.position?{...shot.position}:null};
  }
  function trackingPolicy(shot,random=Math.random,skill=null){
   const p=shot.profile,blend=trackingTuning.ownerSkillBlend;
@@ -625,20 +638,25 @@ const TurnEngine=(()=>{
   const actual=release?{...base,damage:base.damage*release.damageMultiplier,acc:clamp(base.acc-release.accuracyPenalty,0,99)}:base;
   return {original:actual,baseDamage:base.damage,release,receiver:'target',depth:0,energy:{actor:clamp(actor.energy-move.cost+2,0,8),target:target.energy},
    volleyFatigue:{actor:actor.volleyFatigue||0,target:target.volleyFatigue||0},
-   spent:{actor:0,target:0},returns:{actor:0,target:0},dodges:{actor:0,target:0},history:[],terminal:null};
+   positions:ranged(actor)&&ranged(target)?{actor:{...actor.arenaPos},target:{...target.arenaPos}}:null,spent:{actor:0,target:0},returns:{actor:0,target:0},dodges:{actor:0,target:0},history:[],terminal:null};
  }
  function trackingExchangeShot(exchange,actor,target,random=Math.random,placement=attackPlacement(random)){
   const side=exchange.receiver,f=side==='actor'?actor:target,other=side==='actor'?target:actor;
   const move=exchange.depth?{...exchange.original,bomb:false,name:'Counter Return',header:!!exchange.header,tag:exchange.header?'ground':'power',ultimate:false,damage:(exchange.baseDamage??exchange.original.damage)*trackingTuning.returnFraction*(exchange.balls?exchange.balls*trackingTuning.burstBallReturn:1)*strikeOf(other.athlete),balls:exchange.balls,
    // The returning athlete supplies accuracy, not the original shooter's rating.
    acc:clamp((other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).reduce((sum,m)=>sum+m.acc,0)/Math.max(1,other.moves.filter(m=>m.type==='Attack'&&!m.ultimate).length))-3+trackingTuning.returnAccuracyBonus,0,99),flightFactor:1,initialFlightMs:trackingProfile({...exchange.original,bomb:false},target).flightMs*(exchange.header?headerTuning.flight:1)*(isTennis(other.athlete)?tennisTuning.returnFlight:1)}:exchange.original;
-  return trackingStart(move,{...f,energy:exchange.energy[side],volleyFatigue:exchange.volleyFatigue[side]},{depth:exchange.depth,placement,random,chase:f.athlete.id==='men-cricket-virat-kohli'&&f.hp<other.hp});
+  const origin=exchange.positions?.[side],opponentPos=exchange.positions?.[side==='actor'?'target':'actor'];
+  return trackingStart(move,{...f,...(origin?{arenaPos:origin,gap:distance(origin,opponentPos)}:{}),energy:exchange.energy[side],volleyFatigue:exchange.volleyFatigue[side]},{depth:exchange.depth,placement,random,opponentPos,chase:f.athlete.id==='men-cricket-virat-kohli'&&f.hp<other.hp});
  }
  function trackingExchangeAdvance(exchange,contact){
   if(exchange.terminal)throw Error('Exchange ended');
   const side=exchange.receiver,cost=contact.movementCost+contact.counterCost;
   if(cost>exchange.energy[side])throw Error('Unaffordable tracking contact');
   exchange.energy[side]-=cost;exchange.spent[side]+=cost;
+  if(exchange.positions&&contact.position){const other=side==='actor'?'target':'actor',next=contact.position;
+   if(!Number.isFinite(next.x)||!Number.isFinite(next.z)||Math.hypot(next.x,next.z)>movement.R+1e-6||distance(next,exchange.positions[other])<movement.MIN-1e-6)throw Error('Illegal defensive displacement');
+   exchange.positions[side]={...next};
+  }
   exchange.history.push({...contact,receiver:side,depth:exchange.depth});
   if(contact.attempted)exchange.volleyFatigue[side]=Math.min(fatigueTuning.maxSteps,exchange.volleyFatigue[side]+1);
   else if(contact.zone==='miss'&&contact.moved)exchange.volleyFatigue[side]=0;
@@ -676,6 +694,7 @@ const TurnEngine=(()=>{
   if(e.release)actor.attackStreak=e.release.streak;
   actor.volleyFatigue=e.volleyFatigue.actor;target.volleyFatigue=e.volleyFatigue.target;
   actor.energy=e.energy.actor;target.energy=e.energy.target;actor.guard=null;target.guard=null;
+  if(e.positions&&ranged(actor)&&ranged(target)){actor.arenaPos={...e.positions.actor};target.arenaPos={...e.positions.target};syncDistance([actor,target]);}
   if(last?.receiver==='target')applyInjury(target,last.injuryRegion,Math.min(target.hp,result.damage));
   if(last?.receiver==='actor')applyInjury(actor,last.injuryRegion,Math.min(actor.hp,result.counterDamage));
   target.hp=Math.max(0,target.hp-result.damage);actor.hp=Math.max(0,actor.hp-result.counterDamage);
@@ -796,5 +815,6 @@ const TurnEngine=(()=>{
   }
   return ranged(actor)?planTurn(actor,opponent,random):{kind:'move',move:chooseAI(actor,opponent,random)};
  }
- return {movement,rangeTuning,planTuning,homeCircle,ranged,setRange,syncDistance,startMovement,placeFighter,moveCandidate,positionCandidates,previewMovement,commitMovement,moveOnly,movesAtGap,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+ return {movement,rangeTuning,planTuning,homeCircle,ranged,setRange,syncDistance,startMovement,placeFighter,boundedPosition,moveCandidate,positionCandidates,previewMovement,commitMovement,moveOnly,movesAtGap,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
 })();
+

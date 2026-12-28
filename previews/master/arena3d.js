@@ -99,7 +99,7 @@ function frameFor(far,near){
  const size=Math.min(.64,.50*box.h/Math.max(1,b-a));fit={s:size,y:(.30*box.h-size*a+.80*box.h-size*b)/2/box.h};
 }
 function pull(l){const {A,k,left,top}=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(box.w-box.iw)/2,top:box.top}:view(),cx=left+k*CX,cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),s=1-(1-fit.s)*l;return {s,cx,cy,x:cx,y:cy+(box.h*fit.y-cy)*l};}
-const view=(raw=false)=>current&&box&&!failed&&!preview&&current.id===box.id?{A:ARENA[current.id],k:box.iw/WIDTH*(raw?1:frameOffset.zoom),left:(box.w-box.iw)/2*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.x),top:box.top*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.y),CX}:null;
+const view=(raw=false)=>box&&!preview&&ARENA[box.id]?{A:ARENA[box.id],k:box.iw/WIDTH*(raw?1:frameOffset.zoom),left:(box.w-box.iw)/2*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.x),top:box.top*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.y),CX}:null;
 function framing(next){frameOffset=next;if(current&&box&&!preview&&!failed)paint(performance.now());}
 function lift(l){if(l===up)return;up=l;if(current&&box&&!preview&&!failed){lastDraw=performance.now();yaw*=1-l;paint(lastDraw);}}
 function paint(now=0){
@@ -152,3 +152,4 @@ function failStill(id){canvas?.classList.remove('on');for(const h of [preview?.h
 function layout(b){if(preview){stash=b;return;}box=b;if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed){paint();canvas.classList.add('on');run();}}
 return {framing,layout,view,frameFor,pull,lift,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
 })();
+

@@ -18,3 +18,4 @@ new Function('$','document','activeTab','mode',code+';arrangeAttackDeck();')(s=>
 assert.equal(foot.hidden,true);assert.equal(grid.children[0],recover);assert.equal(grid.children[1],rail);assert.deepEqual(rail.children,attack);
 assert.equal(count.textContent,'3 AVAILABLE');assert.equal(hint.textContent,'');assert.deepEqual(attack.map(c=>c.dataset.move),['0','1','2','3'],'Move indexes are retained');
 console.log('Fight deck: fixed Recover, 4 retained move indices, visible rows, no swipe prompt, range colors and clean keyboard-free arena passed.');
+

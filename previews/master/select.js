@@ -40,6 +40,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  const EASE=140,intro={};
  function greet(id){greeted=id;if(!calm.matches)intro[id]={...intro[id],due:true};}
  function introNow(id,model,now){
+  if(model?.j?.extras?.jayoRetarget)return null; // Neutral model until fused-mesh weight repair passes visual QA.
   const s=intro[id],name=model&&window.JAYOSportMotion?.intro(model.athlete)?.name,clip=name&&model.clips[name];if(!s||!clip||calm.matches){if(s)s.w=0;return null;}
   const step=Math.min(100,now-(s.seen??now));s.seen=now;s.w??=0;
   if(s.due&&id!==picked)s.due=false;
@@ -48,7 +49,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   s.w=Math.max(0,Math.min(1,s.w+(on?step:-step)/EASE));
   return s.w>0?{clip:name,time:Math.min(time,clip.duration),w:s.w*s.w*(3-2*s.w)}:null;
  }
- function standing(model,id,t,mix){const idle=view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));return mix?view.blendPose(idle,view.pose(model,model.clips[mix.clip],mix.time),mix.w):idle;}
+ function standing(model,id,t,mix){if(model.j.extras?.jayoRetarget)return model.j.nodes.map(n=>({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]}));const idle=view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));return mix?view.blendPose(idle,view.pose(model,model.clips[mix.clip],mix.time),mix.w):idle;}
 
  function paint(now){
   if(!view)return;raf=requestAnimationFrame(paint);if(document.hidden||step!=='opponent'||now-last<(window.JAYOKeys?.on?14:31))return;last=now;
@@ -222,3 +223,4 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  }
  return {open,ready,first,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models)};},_view:()=>view};
 })();
+

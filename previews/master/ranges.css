@@ -1,7 +1,7 @@
 /* Range circles: the floor drawing, the three chips and the tags on the attack buttons. Placement is worked out in ranges.js. */
 #rangeFloor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
-.stage.ranged[data-team-size="1"]:not([data-cine="portrait"]):not([data-win]) #pFighter{left:var(--rpx);right:auto;bottom:var(--rpb);width:var(--rpw);height:var(--rph);transform-origin:50% 100%}
-.stage.ranged[data-team-size="1"]:not([data-cine="portrait"]):not([data-win]) #eFighter{left:var(--rex);right:auto;bottom:var(--reb);width:var(--rew);height:var(--reh);transform-origin:50% 100%}
+.stage.ranged:not([data-cine="portrait"]):not([data-win]) #pFighter{left:var(--rpx);right:auto;bottom:var(--rpb);width:var(--rpw);height:var(--rph);transform-origin:50% 100%}
+.stage.ranged:not([data-cine="portrait"]):not([data-win]) #eFighter{left:var(--rex);right:auto;bottom:var(--reb);width:var(--rew);height:var(--reh);transform-origin:50% 100%}
 .range-dot{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;background:var(--c);vertical-align:0}
 .best-range{color:var(--c);font-style:normal;font-weight:900}
 /* The single shared control keeps its location and combat timing behavior.
@@ -48,3 +48,4 @@
 .stage[data-win] #rangeCamera,.stage[data-overhead=true] #rangeCamera,.stage[data-cine=portrait] #rangeCamera{display:none}
 
 @media(min-width:1001px) and (min-height:501px){#rangeCamera{top:8px;right:50%;transform:translateX(50%)}}
+

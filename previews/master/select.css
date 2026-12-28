@@ -4,11 +4,6 @@
 html.sel-open{overflow:hidden}
 .sel-bg{position:absolute;inset:0;background:#070b11}
 .sel-bg svg{display:block;width:100%;height:100%}
-/* The hall's lamps keep the same thickness at every screen size. */
-.lamps{fill:none;stroke:#ffd9a0;stroke-width:3px;stroke-linecap:round;opacity:.62;filter:blur(.6px)}
-.lamps path{vector-effect:non-scaling-stroke}
-.lamps .g{stroke:#ff9a2e;stroke-width:12px;opacity:.2}
-@media(min-width:761px){.lamps{opacity:.42;filter:blur(1.2px)}}
 [data-step="arena"] .sel-bg svg,[data-step="arena"] .sel-pick,[data-step="arena"] .sel-foot{display:none}
 .sel-head{grid-row:1}.sel-pick{grid-row:2}.sel-stage{grid-row:3}.sel-foot{grid-row:4}#selStart{grid-row:5}
 [data-step="arena"] .sel-bg{background:#080c11}
@@ -118,3 +113,4 @@ html.sel-open{overflow:hidden}
 @media(max-width:760px){.vs-box:not(.on)::after{content:"✓";z-index:1;right:auto;left:5px;top:5px;width:16px;height:16px;border:0;border-radius:50%;background:var(--lime);color:#0b1005;font:900 11px/16px Arial,sans-serif;text-align:center;transform:none}}
 @media(max-width:420px){.vs-box{gap:5px;padding-right:5px}.vs-face{width:44px}.vs-text b{font-size:clamp(11px,3.6vw,14px)}.vs-text small{font-size:11px;letter-spacing:-.2px}}
 @media(max-width:760px){.sel-arrow.prev{left:15%}.sel-arrow.next{right:15%}}
+

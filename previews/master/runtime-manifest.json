@@ -1,0 +1,133 @@
+{
+  "build": "JAYO master candidate 2026-12-28",
+  "engine": "Far Range Control S",
+  "startUnits": 8,
+  "rigs": [
+    {
+      "runtimeID": "men-soccer-cristiano-ronaldo",
+      "name": "Cristiano_Ronaldo",
+      "file": "Cristiano_Ronaldo.glb.pack",
+      "bytes": 2564680,
+      "sha256": "6be04f3772ab21736722abbc4d060c33372339245ddae9e06b7fa24b1822738c"
+    },
+    {
+      "runtimeID": "men-soccer-erling-haaland",
+      "name": "Erling_Haaland",
+      "file": "Erling_Haaland.glb.pack",
+      "bytes": 2793478,
+      "sha256": "5fea779b8dabe1f94d4420a2180144476acafbdbec734a438b1f12f1c4b60ff9"
+    },
+    {
+      "runtimeID": "men-soccer-gianluigi-donnarumma",
+      "name": "Gianluigi_Donnarumma",
+      "file": "Gianluigi_Donnarumma.glb.pack",
+      "bytes": 3193908,
+      "sha256": "c83d4468ce1bc2e04c3e88a5cd64ee351d16b83bb7964d6d32aa7d526af80556"
+    },
+    {
+      "runtimeID": "men-soccer-lionel-messi",
+      "name": "Lionel_Messi",
+      "file": "Lionel_Messi.glb.pack",
+      "bytes": 3043928,
+      "sha256": "59b16ac3424152f8b089dcb9a73854c52e6b4eaf2e3602eee01989cce43aa2a4"
+    },
+    {
+      "runtimeID": "men-soccer-virgil-van-dijk",
+      "name": "Virgil_van_Dijk",
+      "file": "Virgil_van_Dijk.glb.pack",
+      "bytes": 2789726,
+      "sha256": "34e148b62a085a80ee5bfc1a2dcee9ab3a57157b26c089619e7716baadb7e829"
+    },
+    {
+      "runtimeID": "men-cricket-virat-kohli",
+      "name": "Virat_Kohli",
+      "file": "Virat_Kohli.glb.pack",
+      "bytes": 3446453,
+      "sha256": "d8370ed1d7db46a7070ff43c1517a988f30f403f9bbb51c2ac0c4ad0b7fe1b1f"
+    },
+    {
+      "runtimeID": "women-basketball-aja-wilson",
+      "name": "Aja_Wilson",
+      "file": "Aja_Wilson.glb.pack",
+      "bytes": 3125990,
+      "sha256": "73bc6c854f25656b46d6182a576384ed68c88396484d621f42b8048b314b4fc7"
+    },
+    {
+      "runtimeID": "men-basketball-lebron-james",
+      "name": "LeBron_James",
+      "file": "LeBron_James.glb.pack",
+      "bytes": 2753271,
+      "sha256": "094190d7c093e78ea3a6a9875532fab0292627d927dfc4836394cb5d0d562f8f"
+    },
+    {
+      "runtimeID": "men-basketball-shaquille-oneal",
+      "name": "Shaquille_ONeal",
+      "file": "Shaquille_ONeal.glb.pack",
+      "bytes": 2859769,
+      "sha256": "fbb320e8be6559f38f6ab4e76093081f45aaf10efb779407fb2f2be842313ba4"
+    },
+    {
+      "runtimeID": "men-basketball-stephen-curry",
+      "name": "Stephen_Curry",
+      "file": "Stephen_Curry.glb.pack",
+      "bytes": 2735956,
+      "sha256": "d1f6cc536b9465d244f6abad01caa2570f339e716eb788804129b09b4d020e0d"
+    },
+    {
+      "runtimeID": "men-tennis-carlos-alcaraz",
+      "name": "Carlos_Alcaraz",
+      "file": "Carlos_Alcaraz.glb.pack",
+      "bytes": 3205170,
+      "sha256": "d29f110eb82bbc7e088426c4bd0adf276d7c5a77f8088b94a6a0a18ac1757f1f"
+    },
+    {
+      "runtimeID": "women-tennis-coco-gauff",
+      "name": "Coco_Gauff",
+      "file": "Coco_Gauff.glb.pack",
+      "bytes": 3005584,
+      "sha256": "bde92770f25f2bacb8b0c6591a018a4655a04623827db92dc415c905df66e4e3"
+    },
+    {
+      "runtimeID": "men-tennis-rafael-nadal",
+      "name": "Rafael_Nadal",
+      "file": "Rafael_Nadal.glb.pack",
+      "bytes": 3364498,
+      "sha256": "682646aa399d529879d82face3bbfdb568def5938e49e0436994bea3482f02a1"
+    },
+    {
+      "runtimeID": "men-gridiron-saquon-barkley",
+      "name": "Saquon_Barkley",
+      "file": "Saquon_Barkley.glb.pack",
+      "bytes": 2615961,
+      "sha256": "ab851db51d82b8b0010eb1e54fe4f83108770335205d961b2c3f05ad10c2f487"
+    },
+    {
+      "runtimeID": "men-gridiron-tom-brady",
+      "name": "Tom_Brady",
+      "file": "Tom_Brady.glb.pack",
+      "bytes": 2890738,
+      "sha256": "2ee267012a086fc34b958b7209ef2694c848b566e69a0eb6971cd8dd7e15b015"
+    },
+    {
+      "runtimeID": "men-baseball-shohei-ohtani",
+      "name": "Shohei_Ohtani",
+      "file": "Shohei_Ohtani.glb.pack",
+      "bytes": 2781212,
+      "sha256": "c2d7b6880955cae0d2ccc669bf91e3b90aaa063a0f695ce431951fa68c054423"
+    },
+    {
+      "runtimeID": "women-track-shacarri-richardson",
+      "name": "Shacarri_Richardson",
+      "file": "Shacarri_Richardson.glb.pack",
+      "bytes": 2533736,
+      "sha256": "9fed970b1ab3765a729542f4ec50189d99e48dc6205d019588c24ec3af46fdfa"
+    },
+    {
+      "runtimeID": "men-track-usain-bolt",
+      "name": "Usain_Bolt",
+      "file": "Usain_Bolt.glb.pack",
+      "bytes": 2675459,
+      "sha256": "b618f4125ab0fb60be8e4af23d285af3433b64da4d6d21da43923b1d7ab858c0"
+    }
+  ]
+}

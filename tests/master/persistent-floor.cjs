@@ -1,5 +1,5 @@
 'use strict';
-// Shared movement and rendered-geometry regression, all 18 athletes.
+// Shared movement and rendered-geometry regression, all playable athletes.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const {T,R,M}=Function(read('data.js')+'\n'+read('turn.js')+';return {T:TurnEngine,R:ROSTER,M:MOVES}')();
@@ -31,8 +31,8 @@ T.trackingExchangeAdvance(ex,{position:next,movementCost:1,counterCost:1,returne
 const reply=T.trackingExchangeShot(ex,p,e,()=>.3,'right');
 assert.deepEqual(reply.opponentPos,next);assert.deepEqual(reply.origin,p.arenaPos);
 const ranges=read('ranges.js');assert(ranges.includes('4.0*(lockedFrame?.unit??home.unit)*f.scale'));assert(ranges.includes("visual?.settled"));assert(ranges.includes("track(side,pos)"));assert(!read('ranges.css').includes('.stage.ranged[data-team-size="1"]'));
-const html=read('index.html');assert(!html.includes('class="lamps"'));assert(html.includes('sbBeam'));assert(html.includes('sbPool'));assert(read('select.js').includes('if(model?.j?.extras?.jayoRetarget)return null'));assert(read('select.js').includes('if(model.j.extras?.jayoRetarget)return model.j.nodes.map'));assert(read('rigs.js').includes('if(legacyArm)for'));
+const html=read('index.html');assert(!html.includes('class="lamps"'));assert(html.includes('sbBeam'));assert(html.includes('sbPool'));require('./selector-release.cjs')(root);assert(read('rigs.js').includes('if(legacyArm)for'));
 assert(read('app.js').includes('TurnEngine.trackingExchangeAdvance(e,contact)'));assert(read('app.js').includes('state.turn,true,{settled:true}'));assert(read('app.js').includes('trackingOffset(receiver,shot.x,shot.y,base,shot)'));
 assert(read('arena3d.js').includes('box&&!preview&&ARENA[box.id]'));
-console.log('PASS',count,'swept defensive movement, paid-energy, persistent contact and final positions; all 18 athletes, 1v1 and 3v3, six initial gaps. Neutral selector guard and renderer wiring intact.');
+console.log('PASS',count,'swept defensive movement, paid-energy, persistent contact and final positions; '+R.length+' athletes, 1v1 and 3v3, six initial gaps. Neutral selector guard and renderer wiring intact.');
 

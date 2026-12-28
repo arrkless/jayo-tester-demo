@@ -119,12 +119,12 @@ const regionalChoreo=(prefix,region)=>prefix+'_'+({head:'Head',arm:'Arm',leg:'Le
 const rallyClip=(athlete,phase)=>window.JAYOSportMotion?.rally(athlete?.sport,phase)||({ready:'Capture_Ready',control:'Capture_Control',return:'Rally_Return'})[phase];
 function playCosmetic(side,name,hold=false,timing=null,screenSide=0){if(reduced())return false;return window.JAYORigs.play(side,name,hold,timing,screenSide);}
 // If the rival opens, their first attack waits for the intros to finish.
-const introMs=()=>reduced()?0:1000*Math.max(...[p(),e()].map(f=>window.JAYOSportMotion?.intro(f.athlete)?.duration||0));
+const introMs=()=>reduced()?0:2550;
 function entrance(token){
  for(const side of ['p','e']){
-  pulse($(side==='p'?'#pFighter':'#eFighter'),'arena-enter',460);
+  if(reduced())pulse($(side==='p'?'#pFighter':'#eFighter'),'arena-enter',460);
   // No delay or queued callback may steal a subsequent attack/turn.
-  if(token===turnToken)playCosmetic(side,window.JAYOSportMotion?.intro((side==='p'?p():e()).athlete)?.name||'Arena_Entrance');
+  if(token===turnToken)playCosmetic(side,'Arena_Entrance');
  }
 }
 const reactionClip=(region,damage)=>window.JAYOInjury.clipForRegion(region);
@@ -1010,10 +1010,10 @@ function endRound(){
 async function switchAction(side,to,token){
  const key=side+'i',team=state[side],old=team[state[key]];
  if(!TurnEngine.canSwitch(team,state[key],to,state.round,state.lastSwitch[side],state.rules))return false;
- banner(state.rules==='elimination'?'WITHDRAW & SWITCH':'TACTICAL SWITCH');playCosmetic(side,'Switch_Out');pulse($(side==='p'?'#pFighter':'#eFighter'),'switch-out',350);await wait(350);
+ banner(state.rules==='elimination'?'WITHDRAW & SWITCH':'TACTICAL SWITCH');const outPlayed=playCosmetic(side,'Switch_Out',true),outMs=outPlayed?Math.max(350,1000*window.JAYORigs.presentationDuration(side,'Switch_Out')):350;if(outMs<=350)pulse($(side==='p'?'#pFighter':'#eFighter'),'switch-out',350);await wait(outMs);
  if(token!==turnToken)return false;
  state[key]=TurnEngine.switchFighter(team,state[key],to,state.round,state.lastSwitch[side],state.rules);state.lastSwitch[side]=state.round;if(side==='p')activeTab='Attack';if(old.arenaPos)TurnEngine.placeFighter(team[to],old,side==='p'?e():p());
- probEvent={label:old.athlete.name+' switched to '+team[to].athlete.name,mark:'Switch'};log(old.athlete.name+(state.rules==='elimination'?' withdrew permanently for ':' switched out for ')+team[to].athlete.name+' · turn consumed.');render();playCosmetic(side,'Switch_In');pulse($(side==='p'?'#pFighter':'#eFighter'),'switch-in',450);await wait(450);
+ probEvent={label:old.athlete.name+' switched to '+team[to].athlete.name,mark:'Switch'};log(old.athlete.name+(state.rules==='elimination'?' withdrew permanently for ':' switched out for ')+team[to].athlete.name+' · turn consumed.');render();for(let loading=0;!window.JAYORigs.status(side).ready&&loading<600&&token===turnToken;loading+=30)await wait(30);if(token!==turnToken)return false;const inPlayed=playCosmetic(side,'Switch_In'),incoming=team[to],protectedIn=incoming.hp<65||Object.values(TurnEngine.injuryPenalties(incoming)).some(x=>x>0),inMs=reduced()||protectedIn?450:1550;if(inMs<=450)pulse($(side==='p'?'#pFighter':'#eFighter'),'switch-in',450);await wait(inPlayed?Math.max(450,1000*window.JAYORigs.presentationDuration(side,'Switch_In')):inMs);
  return token===turnToken;
 }
 async function advance(cont,token){
@@ -1102,7 +1102,8 @@ const WIN_MS=3200;let winTimer=0;
 function showXP(){clearTimeout(winTimer);const stage=$('#stage');if(!stage.dataset.win)return;stage.dataset.win='xp';window.JAYORigs.camera(stage.dataset.focus,'victory-xp');}
 function endCelebration(){clearTimeout(winTimer);const stage=$('#stage');if(!stage.dataset.win)return;delete stage.dataset.win;camera('e','idle');camera('p','idle');}
 function celebrate(side){
- const clip=window.JAYOSportMotion?.celebration((side==='p'?p():e())?.athlete,'win',{last:lastCelebration[side]}),still=reduced();
+ const fighter=side==='p'?p():e(),still=reduced(),protectedWin=fighter.hp<65||Object.values(TurnEngine.injuryPenalties(fighter)).some(x=>x>0);
+ const clip=!still&&!protectedWin?{name:'Victory'}:window.JAYOSportMotion?.celebration(fighter.athlete,'win',{last:lastCelebration[side]});
  if(!clip||!window.JAYORigs.status(side).ready||!window.JAYORigs.play(side,clip.name,true,still?[[0,1.5],[1e6,1.5]]:null))return false;
  lastCelebration[side]=clip.name; $('#stage').dataset.win=still?'xp':'show';camera(side,'victory');if(still)window.JAYORigs.camera(side,'victory-xp');else winTimer=setTimeout(showXP,WIN_MS);return true;
 }

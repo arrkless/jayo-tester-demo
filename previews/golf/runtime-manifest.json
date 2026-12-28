@@ -650,5 +650,14 @@
     "maxBackgroundRequests": 1,
     "arena": "sunstone",
     "fullRigAssetsUnchanged": true
+  },
+  "selectorCelebration": {
+    "version": "victory-spotlight-1",
+    "onceOnSelection": true,
+    "clip": "Existing athlete-specific win; shared Victory fallback",
+    "light": "Single fading upper spotlight, no strobe",
+    "reducedMotion": "Static preview",
+    "rigAssetsUnchanged": true,
+    "battleLogicUnchanged": true
   }
 }

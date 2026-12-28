@@ -35,21 +35,36 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  };
  let arena=JAYO_ACTIVE_ARENA,step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 
- // Selecting a fighter plays their intro once on the pedestal, over the idle stance. w eases it in and out, so picking someone
- // else half way through settles the last one back to idle. It is only drawn: nothing ever waits for it.
- const EASE=140,intro={};
- function greet(id){greeted=id;if(!calm.matches)intro[id]={...intro[id],due:true};}
+ // Play the athlete's own winning move once when the selection settles. No gameplay wait.
+ const EASE=190,intro={};
+ const winClip=model=>{const name=window.JAYOSportMotion?.win(model.athlete)?.name;return name&&model.clips[name]?name:'Victory';};
+ function greet(id){greeted=id;if(!calm.matches)intro[id]={due:true,w:0};}
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
  function introNow(id,model,now){
-  if(model?.j?.extras?.jayoRetarget)return null; // Neutral model until fused-mesh weight repair passes visual QA.
-  const s=intro[id],name=model&&window.JAYOSportMotion?.intro(model.athlete)?.name,clip=name&&model.clips[name];if(!s||!clip||calm.matches){if(s)s.w=0;return null;}
-  const step=Math.min(100,now-(s.seen??now));s.seen=now;s.w??=0;
-  if(s.due&&id!==picked)s.due=false;
-  if(s.due&&s.w===0){s.due=false;s.from=now;}
-  const time=(now-(s.from??-1e9))/1000,on=id===picked&&!s.due&&time<clip.duration-EASE/1000;
-  s.w=Math.max(0,Math.min(1,s.w+(on?step:-step)/EASE));
-  return s.w>0?{clip:name,time:Math.min(time,clip.duration),w:s.w*s.w*(3-2*s.w)}:null;
+  const s=intro[id],name=model&&winClip(model),clip=name&&model.clips[name];
+  if(!s||!clip||calm.matches)return null;
+  const dt=Math.min(100,now-(s.seen??now));s.seen=now;
+  if(s.due&&id!==picked){s.due=false;return null;}
+  if(s.due){if(lift[id]<.85)return null;s.due=false;s.from=now;}
+  const time=(now-(s.from??-1e9))/1000,end=clip.duration+.20;
+  const on=id===picked&&time<end-EASE/1000;
+  s.w=Math.max(0,Math.min(1,s.w+(on?dt:-dt)/EASE));
+  const flash=id===picked?smooth(time/.10)*(1-smooth((time-.16)/.74)):0;
+  return s.w>0||flash>0?{clip:name,time:Math.min(time,clip.duration),w:smooth(s.w),flash}:null;
  }
- function standing(model,id,t,mix){if(model.j.extras?.jayoRetarget)return model.j.nodes.map(n=>({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]}));const idle=view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));return mix?view.blendPose(idle,view.pose(model,model.clips[mix.clip],mix.time),mix.w):idle;}
+ function standing(model,id,t,mix){
+  const golf=false;
+  const idle=golf||model.j.extras?.jayoRetarget?model.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...((n.rotation||[0,0,0,1]))],scale:[...(n.scale||[1,1,1])]})):view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));
+  if(!mix)return idle;
+  let victory=view.pose(model,model.clips[mix.clip],mix.time);
+  if(golf){
+   // Transfer the existing victory motion relative to its start onto Tiger's
+   // approved upright display pose; keep the club's local attachment unchanged.
+   const zero=view.pose(model,model.clips[mix.clip],0),mul=(a,b)=>{const [x,y,z,w]=a,[X,Y,Z,W]=b;return [w*X+x*W+y*Z-z*Y,w*Y-x*Z+y*W+z*X,w*Z+x*Y-y*X+z*W,w*W-x*X-y*Y-z*Z];};
+   victory=victory.map((p,i)=>{const b=idle[i],z=zero[i];if(model.j.nodes[i].name==='golf_club')return b;const q=z.rotation,r=mul(mul(p.rotation,[-q[0],-q[1],-q[2],q[3]]),b.rotation),n=Math.hypot(...r)||1;return {translation:b.translation.map((v,k)=>v+p.translation[k]-z.translation[k]),rotation:r.map(x=>x/n),scale:b.scale.map((v,k)=>v*p.scale[k]/(z.scale[k]||1))};});
+  }
+  return view.blendPose(idle,victory,mix.w);
+ }
 
  function paint(now){
   raf=requestAnimationFrame(paint);if(document.hidden||step!=='opponent'||now-last<(window.JAYOKeys?.on?14:31))return;last=now;
@@ -60,19 +75,20 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
    if(r.right<box.left-r.width||r.left>box.right+r.width)return null;
    let {unit,ped}=size(r,lift[id]);const model=models[id],t=calm.matches?0:now/1000,mix=introNow(id,model,now);let cx=r.left-box.left+r.width/2;
    pull[id]=(pull[id]??0)+((mix?1:0)-(pull[id]??0))*.2;
-   if(pull[id]>.002){const [lhs,rhs,up]=STAND[id].reach,edge=box.width-4;
+   if(pull[id]>.002){const [lhs,rhs,up]=WIN_REACH[id]||STAND[id].reach,edge=box.width-4;
     // Near the edge of a phone the fighter and pedestal also slide inward a little, so they need not shrink as much.
     const fit=Math.min(unit,(cx+SLIDE-4)/lhs,(edge+SLIDE-cx)/rhs,(r.bottom-box.top-top)/(up+ped*DECK)),to=Math.max(4+fit*lhs,Math.min(edge-fit*rhs,cx));
     unit+=(fit-unit)*pull[id];cx+=(to-cx)*pull[id];}
    fig.style.setProperty('--dx',cx-(r.left-box.left+r.width/2)+'px');
    fig.style.setProperty('--u',unit+'px');fig.style.setProperty('--ped',unit*ped+'px');
-   fig.style.setProperty('--preview-size',unit*512/120+'px');fig.style.setProperty('--preview-bottom',unit*(ped*DECK+(1-lift[id])*.3-48/120)+'px');fig.style.setProperty('--preview-bright',1-.55*(1-lift[id]));
-   return {id,model,ped,on,x:cx,y:r.bottom-box.top-unit*(ped*DECK+(1-lift[id])*.3),unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.55*(1-lift[id]),
+   fig.style.setProperty('--preview-size',unit*512/120+'px');fig.style.setProperty('--preview-bottom',unit*(ped*DECK+(1-lift[id])*.3-48/120)+'px');fig.style.setProperty('--preview-bright',1-.55*(1-lift[id]));fig.style.setProperty('--spot',mix?.flash||0);
+   return {id,model,ped,on,x:cx,y:r.bottom-box.top-unit*(ped*DECK+(1-lift[id])*.3),unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.55*(1-lift[id]),flash:mix?.flash||0,
     clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?STAND[id].feet:null,mix,pose:m=>standing(m,id,t,mix)};
   }).filter(Boolean).sort((p,q)=>lift[p.id]-lift[q.id]);
   if(view){view.draw(items,box.width,box.height,dpr,window.JAYOPedestal?.draw);if(!view.gl.isContextLost?.())for(const item of items)if(item.model)cardOf(item.id).classList.add('is-3d');}
  }
  // Sizes in model units: a fighter is 3.16 tall. The ones to the sides stand a little further back.
+ const WIN_REACH={"men-soccer-erling-haaland":[1.15,1.27,3.55],"men-soccer-virgil-van-dijk":[1.21,1.43,3.46],"men-soccer-gianluigi-donnarumma":[1.8,1.87,3.52],"men-cricket-virat-kohli":[2.52,1.25,4.74],"men-tennis-carlos-alcaraz":[1.53,0.96,4.62],"men-soccer-cristiano-ronaldo":[1.23,1.13,3.85],"women-tennis-coco-gauff":[1.04,1.48,3.3],"men-gridiron-saquon-barkley":[1.05,1.45,3.54],"men-tennis-rafael-nadal":[1.23,1.23,4.41],"men-basketball-lebron-james":[1.17,1.23,4.32],"women-basketball-aja-wilson":[1.04,1.02,3.8],"men-basketball-shaquille-oneal":[1.23,1.23,3.32],"men-baseball-shohei-ohtani":[0.92,0.92,3.67],"men-basketball-stephen-curry":[0.98,1.02,3.8],"men-soccer-lionel-messi":[1.33,1.39,3.75],"men-gridiron-tom-brady":[0.94,1.04,3.32],"women-track-shacarri-richardson":[1.15,1.27,3.52],"men-track-usain-bolt":[1.17,1.25,3.49]};
  const DECK=.215,SLIDE=26;
  function size(r,up){
   const phone=innerWidth<=760,ped=phone?2.1:2.6;
@@ -207,7 +223,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   if(resolve)return Promise.resolve(null);
   cancelable=!first;root.hidden=false;active='foe';document.documentElement.classList.add('sel-open');document.getElementById('battle-root').inert=true;
   if(!first){want.me=defaultIds[0];want.foe=rivals[0];arena=JAYO_ACTIVE_ARENA;}
-  spare=want.foe;show('opponent');pick(want.foe);center(false);lift={};pull={};
+  spare=want.foe;show('opponent');greet(want.foe);pick(want.foe);center(false);lift={};pull={};
   if(!view)ready();
   raf=requestAnimationFrame(paint);
   window.JAYOArena3D?.prepare(arena);

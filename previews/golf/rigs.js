@@ -147,7 +147,7 @@ void main(){mat4 sk=weight.x*bones[int(joint.x)]+weight.y*bones[int(joint.y)]+we
   for(int i=0;i<4;i++){int j=int(joint[i])-(k==0?6:10);if(j<0||j>2){at+=weight[i]*(bones[int(joint[i])]*vec4(q,1.)).xyz;face+=weight[i]*(mat3(bones[int(joint[i])])*normal);}}
  }
  vec4 w=vec4(at,1.);p=at;vRest=pos;vColor=pigment;vUV=uv;n=normalize(face);gl_Position=vp*w;}`);let f=compile(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 n;in vec3 p;in vec4 vColor;in vec2 vUV;in vec3 vRest;in float vUpperArm;in float vArm;uniform float dim;uniform bool haalandFace;uniform int masterKind;uniform highp int characterStyle;uniform vec4 color;uniform sampler2D baseMap;uniform sampler2D roughMap;uniform bool hasBase;uniform bool hasRough;uniform float roughness;uniform vec3 eye;out vec4 outColor;
+precision highp float;in vec3 n;in vec3 p;in vec4 vColor;in vec2 vUV;in vec3 vRest;in float vUpperArm;in float vArm;uniform float dim;uniform float topFlash;uniform bool haalandFace;uniform int masterKind;uniform highp int characterStyle;uniform vec4 color;uniform sampler2D baseMap;uniform sampler2D roughMap;uniform bool hasBase;uniform bool hasRough;uniform float roughness;uniform vec3 eye;out vec4 outColor;
 // Rest-space facial pigment: follows the original skinned model, not screen coordinates.
 vec3 linearPigment(vec3 c){c/=255.;return pow((c+.055)/1.055,vec3(2.4));}
 float oval(vec2 pt,vec2 center,vec2 radius,float slope,float soft){vec2 d=pt-center;d.y-=d.x*slope;d/=radius;return 1.-smoothstep(1.-soft,1.,dot(d,d));}
@@ -282,6 +282,9 @@ float coat=pow(max(dot(N,H),0.),75.)*.047 + pow(max(dot(N,H2),0.),28.)*.054;
 float edge=pow(1.-nv,3.)*max(dot(N,R),0.);
 vec3 irradiance=vec3(.39,.405,.43)+a*vec3(.68,.64,.56)+b*vec3(.18,.25,.31)+nv*.10;
 vec3 c=base*irradiance+vec3(1.,.96,.88)*soft+vec3(.86,.94,1.)*coat+vec3(.095,.15,.20)*edge;
+// Selection-only overhead softbox pulse; battle renderers retain the zero default.
+vec3 T=normalize(vec3(.03,.99,.12));float top=max(dot(N,T),0.),glint=pow(max(dot(N,normalize(T+V)),0.),17.);
+c+=topFlash*(base*vec3(.53,.60,.69)*top+vec3(.74,.85,1.)*.12*glint);
 c=c/(1.+max(c-vec3(.82),vec3(0.))*.7);
 outColor=vec4(pow(max(c,vec3(0.)),vec3(.4545))*(1.-dim),1.);}`);pg=gl.createProgram();gl.attachShader(pg,v);gl.attachShader(pg,f);gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg));locVP=gl.getUniformLocation(pg,'vp');locBone=gl.getUniformLocation(pg,'bones[0]');locColor=gl.getUniformLocation(pg,'color');locBase=gl.getUniformLocation(pg,'baseMap');locRough=gl.getUniformLocation(pg,'roughMap');locHasBase=gl.getUniformLocation(pg,'hasBase');locHasRough=gl.getUniformLocation(pg,'hasRough');locEye=gl.getUniformLocation(pg,'eye');locRoughness=gl.getUniformLocation(pg,'roughness');locHaalandFace=gl.getUniformLocation(pg,'haalandFace');locMasterKind=gl.getUniformLocation(pg,'masterKind');locCharacterStyle=gl.getUniformLocation(pg,'characterStyle');locLegacyArm=gl.getUniformLocation(pg,'legacyArm');locArms=['armRest','armAt','armTurn','armRoll'].map(k=>gl.getUniformLocation(pg,k+'[0]'));gl.enable(gl.DEPTH_TEST);}
 const types={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
@@ -2230,7 +2233,7 @@ function sampleBrakeDust(t) {
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   for(const item of items){
    const model=item.model,{eye,vp}=lineupView(item,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);before?.(gl,item,lineupView({...item,az:0},w,h).vp);if(!model)continue;
-   gl.useProgram(pg);gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,model.painted?0:model.hasBat?2:1);gl.uniform1f(gl.getUniformLocation(pg,'dim'),item.dim||0);
+   gl.useProgram(pg);gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,model.painted?0:model.hasBat?2:1);gl.uniform1f(gl.getUniformLocation(pg,'dim'),item.dim||0);gl.uniform1f(gl.getUniformLocation(pg,'topFlash'),item.flash||0);
    const c=item.center||[0,0,0],shift=I();shift[12]=-c[0];shift[13]=-c[1];shift[14]=-c[2];const m=mul(vp,shift);
    gl.uniformMatrix4fv(locVP,false,m);gl.uniform3fv(locEye,[eye[0]+c[0],eye[1]+c[1],eye[2]+c[2]]);setBones(model,skeleton(model,item.pose(model)));
    for(const p of model.primitives){

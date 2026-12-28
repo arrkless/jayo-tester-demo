@@ -112,3 +112,7 @@ html.sel-open{overflow:hidden}
 @media(max-width:420px){.vs-box{gap:5px;padding-right:5px}.vs-face{width:44px}.vs-text b{font-size:clamp(11px,3.6vw,14px)}.vs-text small{font-size:11px;letter-spacing:-.2px}}
 @media(max-width:760px){.sel-arrow.prev{left:15%}.sel-arrow.next{right:15%}}
 
+
+/* Single overhead spotlight pulse, anchored to the selected pedestal. */
+.sel-fig::before{content:"";position:absolute;pointer-events:none;left:calc(50% + var(--dx,0px));top:0;bottom:calc(var(--ped, 180px)*.16);width:calc(var(--u, 90px)*3.8);transform:translateX(-50%);opacity:var(--spot,0);background:radial-gradient(ellipse 16% 8% at 50% 0%,#effaffb0 0%,#a7d9ff50 55%,transparent 100%),conic-gradient(from 162deg at 50% 0%,transparent 0deg,#d8efff34 7deg,#e3f4ff70 18deg,#d8efff34 29deg,transparent 36deg);mask-image:linear-gradient(#000 0%,#000 34%,#000b 67%,transparent 100%);mix-blend-mode:screen}
+@media(prefers-reduced-motion:reduce){.sel-fig::before{display:none}}

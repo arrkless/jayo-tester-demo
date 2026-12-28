@@ -60,16 +60,16 @@ function teamHtml(team,idx,side){return team.map((f,i)=>{
 // Which circle an attack hits hardest from. The dot has that circle's color.
 function rangeTag(m){if(m.home===undefined)return trajectory(m);return '<i class="range-dot" style="--c:'+window.JAYORanges.COLORS[m.home]+'"></i>'+TurnEngine.rangeTuning.names[m.home]+(m.home===m.range?' · BEST':'');}
 function rangeAttrs(m){return Number.isInteger(m.home)?' data-home-range="'+m.home+'" data-best-range="'+String(m.home===m.range)+'"':'';}
-function arrangeAttackDeck(previousScroll){
+function arrangeAttackDeck(){
  const grid=$('#moves'),foot=$('#attackDeckInfo');
  const single=activeTab==='Attack'&&mode===1;
- foot.hidden=!single;
+ foot.hidden=true;
  if(!single)return;
  const cards=[...grid.querySelectorAll('.move:not(.recover-move)')],recover=grid.querySelector('.recover-move');
- const rail=document.createElement('div');rail.className='attack-scroll';rail.setAttribute('role','group');rail.setAttribute('aria-label','Attack moves; swipe horizontally for all moves');
- rail.append(...cards);if(recover)grid.prepend(recover);grid.append(rail);rail.scrollLeft=previousScroll;
+ const rail=document.createElement('div');rail.className='attack-scroll';rail.setAttribute('role','group');rail.setAttribute('aria-label','All four attack moves');
+ rail.append(...cards);if(recover)grid.prepend(recover);grid.append(rail);
  $('#availableAttackCount').textContent=cards.filter(card=>!card.disabled).length+' AVAILABLE';
- $('#attackSwipeHint').textContent=cards.length>0?'SWIPE FOR ALL '+cards.length+' MOVES ↔':'';
+ $('#attackSwipeHint').textContent='';
 }
 // Ultimate uses the same action path as a standard attack, and is the fourth attack slot.
 function ultimateCard(f,m,i){
@@ -84,9 +84,8 @@ function render(){let pf=planned()||state.p.at(-1),ef=e()||state.e.at(-1);const 
 $('#pTeam').innerHTML=teamHtml(state.p,state.pi,'p');$('#eTeam').innerHTML=teamHtml(state.e,state.ei,'e');$$('[data-switch]').forEach(b=>b.onclick=()=>playSwitch(+b.dataset.switch));$('#initiativeInfo').textContent=state.done?'': (state.order[0]==='p'?'YOU':'OPPONENT')+' FIRST · YOUR NEXT OPENER '+Math.round(TurnEngine.initiativeChance(pf.athlete,ef.athlete))+'%';$('#switchHelp').textContent=mode===3?(state.rules==='elimination'?'Withdrawal is permanent · uses your action':state.round-state.lastSwitch.p<2?'Switch available next round':'Switch tab or highlighted reserve · consumes your action'):'';$('#round').textContent='ROUND '+String(Math.min(state.round,TurnEngine.roundLimit(mode))).padStart(2,'0');$('#turnStatus').textContent=state.done?'MATCH COMPLETE':state.turn==='e'?'OPPONENT TURN':busy?'RESOLVING YOUR ACTION':'YOUR TURN';$('#stage').dataset.turn=state.done?'end':state.turn;$('#stage').dataset.teamSize=String(mode);$('.arena-shell').classList.toggle('team-battle',mode===3);$('#energyHelp').textContent=state.done?'Match complete':state.turn==='e'?'Opponent is acting':busy?'Resolving your action':needsRecover?'Out of energy · choose Recover':activeTab==='Switch'?(state.rules==='elimination'?'Withdraw permanently · uses turn':state.round-state.lastSwitch.p<2?'Switch available next round':'Switch consumes your turn'):'+2 energy after attack';$('#energyHelp').dataset.mobileStatus=String(state.done||state.turn==='e'||busy||needsRecover||activeTab==='Switch');$('#pHud').classList.toggle('active-turn',!state.done&&state.turn==='p');$('#eHud').classList.toggle('active-turn',!state.done&&state.turn==='e');
 $$('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===activeTab);if(b.dataset.tab==='Switch')b.hidden=mode!==3;});$$('[data-mode]').forEach(b=>{const on=+b.dataset.mode===mode&&(mode===1||b.dataset.rules===rules);b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});$('#modeRule').textContent=mode===3?(rules==='elimination'?'ELIMINATION · No return after withdrawal':'ROTATION · Healthy athletes can return'):'EXHIBITION · VS AI';
 $('#moves').classList.toggle('attack-grid',activeTab==='Attack');$('#moves').classList.toggle('switch-grid',activeTab==='Switch');$('.arena-shell').classList.toggle('four-attacks',activeTab==='Attack');
-const previousDeckScroll=$('#moves .attack-scroll')?.scrollLeft||0;
 $('#moves').innerHTML=activeTab==='Switch'?state.p.map((f,i)=>({f,i})).filter(({i})=>i!==state.pi).map(({f,i})=>'<button class="move reserve-move" data-switch="'+i+'" '+(busy||state.done||state.turn!=='p'||!TurnEngine.canSwitch(state.p,state.pi,i,state.round,state.lastSwitch.p,state.rules)?'disabled':'')+'><span class="type">'+(f.withdrawn?'WITHDRAWN · NO RETURN':f.hp<=0?'KNOCKED OUT':state.rules==='elimination'?'WITHDRAW & SWITCH':'SWITCH · USES ACTION')+'</span><b>'+f.athlete.name+'</b><span class="stats"><span>'+Math.ceil(f.hp)+' HP</span><span>'+f.energy+'/8 ENERGY</span><span>'+f.momentum+'% ULT</span></span></button>').join(''):pf.moves.map((m,i)=>({m:m.type==='Attack'?TurnEngine.attackContext(pf,ef,m).m:m,i})).filter(x=>x.m.type==='Attack'||x.m.kind==='recover').map(({m,i})=>m.kind==='recover'?recoverCard(p()||pf,m,i):m.ultimate?ultimateCard(pf,m,i):'<button class="move" data-move="'+i+'"'+rangeAttrs(m)+' '+(m.type==='Defense'?'title="Active success: +1 energy, denies attack charge and drains 10% momentum. Guard cooldown: two attacks." ':'')+(busy||state.done||state.turn!=='p'||!TurnEngine.canUse(pf,m)?'disabled':'')+'><span class="type">'+(m.type==='Attack'?rangeTag(m):(m.kind==='dodge'?'EVADE NEXT ATTACK · ':'BLOCK NEXT ATTACK · ')+m.strong.join(' / '))+'</span><b>'+m.name+'</b><span class="stats">'+(m.type==='Attack'?'<span><strong>'+formatDamage(m.damage)+'</strong> DMG</span>':(m.kind==='dodge'?'<span><strong>0</strong> DMG IF EVADED</span>':'<span><strong>'+Math.round(m.mit)+'%</strong> BLOCK</span>'))+'<span>'+Math.round(m.acc)+(m.kind==='dodge'?'% EVADE':'% ACC')+'</span><span>⚡ '+m.cost+'</span></span></button>').join('');
-arrangeAttackDeck(previousDeckScroll);
+arrangeAttackDeck();
 $$('[data-switch]').forEach(b=>b.onclick=()=>playSwitch(+b.dataset.switch));$$('[data-move]').forEach(b=>b.onclick=()=>{if(performance.now()>=moveTap.quiet)choosePlacement(+b.dataset.move);});if(moveTap.early&&!busy)setTimeout(takeEarlyTap,0);$('#mapBtn').disabled=busy;$('#rivalBtn').disabled=busy;$('#restart').disabled=busy;$('#pilotBtn').disabled=busy;$('#boxBtn').disabled=busy;$$('[data-mode]').forEach(b=>b.disabled=busy);
 const yours=!busy&&!state.done&&state.turn==='p'&&!!p()&&p().energy>0&&!window.JAYOGuide?.practicing;
  if(p()?.arenaPos&&e()?.arenaPos)window.JAYORanges?.sync(p(),e(),state.turn);

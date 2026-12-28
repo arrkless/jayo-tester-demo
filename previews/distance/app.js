@@ -14,11 +14,11 @@ const p=()=>state.p[state.pi], e=()=>state.e[state.ei];
 // Planning is not movement until a legal action commits it.
 let movementPlan=null,movementPace=1;
 const planned=()=>{const f=p();return f&&movementPlan&&!busy&&state.turn==='p'?TurnEngine.previewMovement(f,movementPlan):f;};
-function pickDirection(dx,dy){
+function pickDirection(dx,dy,pace=1){
  if(busy||state.done||state.turn!=='p')return;clearPlacement();
+ movementPace=pace===2&&p().energy>=2&&TurnEngine.maxSteps(p())>=2?2:1;
  movementPlan=dx||dy?TurnEngine.moveCandidate(p(),e(),dx,dy,movementPace):null;render();
 }
-function setPace(n){if(busy||state.done||state.turn!=='p')return;movementPace=n;const old=movementPlan;movementPlan=old?TurnEngine.moveCandidate(p(),e(),old.dx,old.dy,n):null;render();}
 async function playPosition(){
  clearPlacement();if(busy||state.done||state.turn!=='p'||!movementPlan)return;
  const plan=movementPlan,token=turnToken;window.JAYOMomentum?.remember(state,mode,{kind:'position',plan,name:'Reposition'});
@@ -76,7 +76,7 @@ $('#moves').innerHTML=activeTab==='Switch'?state.p.map((f,i)=>({f,i})).filter(({
 $$('[data-switch]').forEach(b=>b.onclick=()=>playSwitch(+b.dataset.switch));$$('[data-move]').forEach(b=>b.onclick=()=>{if(performance.now()>=moveTap.quiet)choosePlacement(+b.dataset.move);});if(moveTap.early&&!busy)setTimeout(takeEarlyTap,0);$('#mapBtn').disabled=busy;$('#rivalBtn').disabled=busy;$('#restart').disabled=busy;$('#pilotBtn').disabled=busy;$('#boxBtn').disabled=busy;$$('[data-mode]').forEach(b=>b.disabled=busy);
 const yours=!busy&&!state.done&&state.turn==='p'&&!!p()&&p().energy>0&&!window.JAYOGuide?.practicing;
  if(p()?.arenaPos&&e()?.arenaPos)window.JAYORanges?.sync(p(),e(),state.turn);
- window.JAYORanges?.open(yours?{actor:p(),target:e(),plan:movementPlan,pace:movementPace,pick:pickDirection,setPace,commit:playPosition}:null);}
+ window.JAYORanges?.open(yours?{actor:p(),target:e(),plan:movementPlan,pace:movementPace,pick:pickDirection,commit:playPosition}:null);}
 // Mobile perspective reserves the actual space used by the larger of the two HUDs.
 if(typeof ResizeObserver==='function'){
  const stage=$('#stage'),panels=[$('#pHud'),$('#eHud')];

@@ -7,7 +7,7 @@ window.JAYORanges=(()=>{
  const control=$('#evadeControl'),stick=$('#evadeStick'),status=$('#evadeStatus');
  canvas.id='rangeFloor';canvas.setAttribute('aria-hidden','true');$('.vignette').after(canvas);
  bar.id='rangeBar';bar.hidden=true;bar.setAttribute('role','group');bar.setAttribute('aria-label','Tactical movement');
- bar.innerHTML='<div class="range-readout"><b id="rangeCurrent"></b><small id="rangePreview"></small></div><div class="range-pace"><button type="button" data-pace="1" aria-pressed="true">STEP ⚡1</button><button type="button" data-pace="2" aria-pressed="false">SPRINT ⚡2</button></div>';
+ bar.innerHTML='<div class="range-readout"><b id="rangeCurrent"></b><small id="rangePreview"></small></div><div class="range-pace" aria-label="Joystick push distance"><span data-pace="1"><i></i> STEP ⚡1</span><span data-pace="2"><i></i> SPRINT ⚡2</span></div>';
  // Tactical controls are part of the existing joystick, not an additional movement pad.
  control.prepend(bar);
  const compass=document.createElement('span');compass.className='position-compass';compass.setAttribute('aria-hidden','true');
@@ -83,14 +83,14 @@ window.JAYORanges=(()=>{
   $('#rangeCurrent').textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+'u';$('#rangeCurrent').style.color=COLORS[z];
   $('#rangePreview').textContent=p?'→ '+TurnEngine.rangeTuning.names[zone(p.gap)]+' · '+p.cost+'⚡':'HOLD · 0⚡';
   $('#rangePreview').style.color=p?COLORS[zone(p.gap)]:'';
-  bar.querySelectorAll('[data-pace]').forEach(b=>{const n=+b.dataset.pace;b.disabled=n>a.energy||n>TurnEngine.maxSteps(a);b.classList.toggle('on',info.pace===n);b.setAttribute('aria-pressed',String(info.pace===n));});
+  bar.querySelectorAll('[data-pace]').forEach(b=>{const n=+b.dataset.pace,available=n<=a.energy&&n<=TurnEngine.maxSteps(a);b.classList.toggle('unavailable',!available);b.classList.toggle('on',p?.cost===n);b.setAttribute('aria-disabled',String(!available));});
   compass.querySelectorAll('[data-sector]').forEach(b=>{const [x,y]=b.dataset.sector.split(',').map(Number);b.classList.toggle('blocked',!TurnEngine.moveCandidate(a,info.target,x,y,info.pace));b.classList.toggle('on',!!p&&p.dx===x&&p.dy===y);});
-  control.dataset.planned=String(!!p);move.disabled=!p;
+  control.dataset.planned=String(!!p);control.dataset.movePace=String(p?.cost||0);move.disabled=!p;
   control.style.setProperty('--position-color',p?COLORS[zone(p.gap)]:COLORS[z]);
   if(control.dataset.defensePhase==='idle'){
    stick.setAttribute('aria-disabled','false');
-   stick.setAttribute('aria-label','Positioning joystick. Drag up to move closer, down to retreat, or sideways and diagonally. Tap the center or press Escape to hold. Use arrows or WASD on keyboard.');
-   status.textContent=p?'POSITION SELECTED':'POSITION';
+   stick.setAttribute('aria-label','Positioning joystick. Push slightly for a step (1 energy) or to the outer ring for a sprint (2 energy). Drag up to close in, down to retreat, or sideways and diagonally. Tap the center or press Escape to hold. Keyboard: arrows or WASD to step, hold Shift to sprint.');
+   status.textContent=p?(p.cost===2?'SPRINT SELECTED':'STEP SELECTED'):'POSITION';
   }
  }
  function open(state){
@@ -137,40 +137,47 @@ window.JAYORanges=(()=>{
   if(!home||!shown||dist(shown.p,shown.e)>2.55)return null;
   const a=flat(shown[side]),b=flat(shown[side==='p'?'e':'p']),dx=b.x-a.x,dy=(b.y-a.y)/.75,l=Math.hypot(dx,dy)||1;return {x:dx/l,y:dy/l};
  }
- bar.addEventListener('click',e=>{const b=e.target.closest('button[data-pace]');if(b&&!b.disabled&&tactical())info.setPace(+b.dataset.pace);});
  move.addEventListener('click',()=>{if(tactical()&&info.plan)info.commit();});
  cameraButton.onclick=()=>{auto=!auto;cameraButton.textContent='CAMERA · '+(auto?'AUTO':'FIXED');cameraButton.setAttribute('aria-pressed',String(auto));wake();};
  // Direction is opponent-relative, not screen-relative: up always closes the gap
  // and down always retreats, even after circling behind the opponent.
  let touch=null;
- const sector=(dx,dy,dead=10)=>{
-  if(Math.hypot(dx,dy)<dead)return [0,0];
+ // Fractions of the physical stick radius/diameter, never screen pixels.
+ // A modest push is a step, pushing past the marked ring is a sprint.
+ // Hysteresis prevents rapidly switching pace when hovering near that ring.
+ const PUSH={dead:.09,sprint:.26,release:.21,travel:.34};
+ const canSprint=()=>info.actor.energy>=2&&TurnEngine.maxSteps(info.actor)>=2;
+ const readPush=(dx,dy,width,wasSprint=false)=>{
+  const r=Math.hypot(dx,dy);
+  if(r<Math.max(7,width*PUSH.dead))return [0,0,1];
   const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;
-  return [Math.round(Math.cos(a)),Math.round(Math.sin(a))];
+  const pace=canSprint()&&r>=width*(wasSprint?PUSH.release:PUSH.sprint)?2:1;
+  return [Math.round(Math.cos(a)),Math.round(Math.sin(a)),pace];
  };
- const preview=([x,y])=>{
+ const preview=([x,y,requested=1])=>{
   if(!tactical())return;
-  const prev=info.plan;
-  if((prev?.dx||0)===x&&(prev?.dy||0)===y)return;
-  info.pick(x,y);
+  const pace=requested===2&&canSprint()?2:1,prev=info.plan;
+  if((prev?.dx||0)===x&&(prev?.dy||0)===y&&info.pace===pace)return;
+  // Direction and pace are applied atomically: no intermediate preview or cost.
+  info.pick(x,y,pace);
  };
  const setKnob=(x,y)=>{
-  const r=Math.hypot(x,y)||1,k=Math.min(stick.clientWidth*.27,r)/r;
+  const r=Math.hypot(x,y)||1,k=Math.min(stick.clientWidth*PUSH.travel,r)/r;
   stick.style.setProperty('--knob-x',x*k+'px');stick.style.setProperty('--knob-y',y*k+'px');
  };
  stick.addEventListener('pointerdown',e=>{
   if(!tactical()||touch||e.button!==0)return;
   const r=stick.getBoundingClientRect(),p=info.plan;
-  touch={id:e.pointerId,x:e.clientX,y:e.clientY,cx:r.left+r.width/2,cy:r.top+r.height/2,initial:[p?.dx||0,p?.dy||0],last:null,dragged:false};
+  touch={id:e.pointerId,x:e.clientX,y:e.clientY,cx:r.left+r.width/2,cy:r.top+r.height/2,width:Math.min(r.width,r.height),initial:[p?.dx||0,p?.dy||0,info.pace],last:null,dragged:false};
   stick.setPointerCapture?.(e.pointerId);e.preventDefault();e.stopImmediatePropagation();
  },true);
  stick.addEventListener('pointermove',e=>{
   if(touch?.id!==e.pointerId)return;
   e.preventDefault();e.stopImmediatePropagation();if(!tactical())return;
   const dx=e.clientX-touch.x,dy=e.clientY-touch.y;
-  if(!touch.dragged&&Math.hypot(dx,dy)<10)return;
-  touch.dragged=true;setKnob(dx,dy);const dir=sector(dx,dy);
-  if(!touch.last||dir[0]!==touch.last[0]||dir[1]!==touch.last[1]){touch.last=dir;preview(dir);}
+  if(!touch.dragged&&Math.hypot(dx,dy)<Math.max(7,touch.width*PUSH.dead))return;
+  touch.dragged=true;setKnob(dx,dy);const v=readPush(dx,dy,touch.width,touch.last?.[2]===2);
+  if(!touch.last||v.some((n,i)=>n!==touch.last[i])){touch.last=v;preview(v);}
  },true);
  const release=e=>{
   if(touch?.id!==e.pointerId)return;
@@ -179,15 +186,15 @@ window.JAYORanges=(()=>{
   setKnob(0,0);
   if(e.type!=='pointerup'){preview(t.initial);return;}
   const dx=e.clientX-t.x,dy=e.clientY-t.y;
-  if(t.dragged||Math.hypot(dx,dy)>=10)preview(sector(dx,dy));
-  else preview(sector(e.clientX-t.cx,e.clientY-t.cy,Math.max(17,stick.clientWidth*.22)));
+  if(t.dragged||Math.hypot(dx,dy)>=Math.max(7,t.width*PUSH.dead))preview(readPush(dx,dy,t.width,t.last?.[2]===2));
+  else preview(readPush(e.clientX-t.cx,e.clientY-t.cy,t.width));
  };
  for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,release,true);
  window.addEventListener('blur',()=>{if(!touch)return;const t=touch;touch=null;if(tactical()){setKnob(0,0);preview(t.initial);}});
  window.addEventListener('keydown',e=>{
   if(!tactical()||e.defaultPrevented||e.repeat||e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable)return;
   const dirs={q:[0,-1],e:[0,1],z:[-1,0],c:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0],escape:[0,0]};
-  const dir=dirs[e.key.toLowerCase()];if(dir){e.preventDefault();preview(dir);}
+  const dir=dirs[e.key.toLowerCase()];if(dir){e.preventDefault();preview([...dir,e.shiftKey&&dir.some(Boolean)?2:1]);}
  });
  return {COLORS,sync,layout,open,wall,duration:()=>ms,home:()=>home,get camera(){return {zoom,tx,ty}},project:q=>{const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
 })();

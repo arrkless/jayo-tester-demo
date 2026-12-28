@@ -27,27 +27,41 @@ const fighter=id=>{const a=T.profileAthlete({...R.find(a=>a.id===id),rating:8,ba
 const a=fighter('men-basketball-stephen-curry'),b=fighter('men-basketball-shaquille-oneal');T.startMovement([a,b]);
 const bar=control.children.find(e=>e.id==='rangeBar'),move=control.children.find(e=>e.id==='rangeMoveOnly');assert(bar&&move,'One shared joystick must own tactical controls');
 let plan=null,pace=1,picks=0,commits=0;
-const refresh=()=>window.JAYORanges.open({actor:a,target:b,plan,pace,pick(x,y){picks++;plan=T.moveCandidate(a,b,x,y,pace);refresh();},setPace(n){pace=n;plan=plan?T.moveCandidate(a,b,plan.dx,plan.dy,n):null;refresh();},commit(){commits++;T.commitMovement(a,b,plan);plan=null;refresh();}});
-const changePace=n=>bar.dispatch('click',{target:{closest:()=>paces[n-1]}});
+const refresh=()=>window.JAYORanges.open({actor:a,target:b,plan,pace,pick(x,y,n=1){picks++;pace=n;plan=T.moveCandidate(a,b,x,y,pace);refresh();},commit(){commits++;T.commitMovement(a,b,plan);plan=null;refresh();}});
 const touch=(x,y,kind='pointermove')=>stick.dispatch(kind,{clientX:50+x,clientY:50+y});
 const gesture=(x,y,cancel=false)=>{assert(touch(0,0,'pointerdown'));touch(x,y);touch(x,y,cancel?'pointercancel':'pointerup');};
 refresh();assert.equal(move.disabled,true);assert.equal(control.dataset.positioning,'true');
-for(const [x,y] of [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]]){gesture(x*34,y*34);assert.equal(plan.dx,x);assert.equal(plan.dy,y);}
-// Direct tap on the compass rim also selects that direction.
-touch(0,43,'pointerdown');touch(0,43,'pointerup');assert.equal(plan.dy,1);
-changePace(2);gesture(0,34);assert(plan.gap>7.5);assert.equal(plan.cost,2);assert.equal(a.energy,6);assert.equal(T.previewMovement(a,plan).energy,4);
-assert.match(next.textContent,/FAR/);assert(!move.disabled);
-gesture(0,-33,true);assert.equal(plan.dy,1);
+for(const [x,y] of [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]]){
+ gesture(x*13,y*13);assert.equal(plan.dx,x);assert.equal(plan.dy,y);assert.equal(plan.cost,1);
+ gesture(x*34,y*34);assert.equal(plan.dx,x);assert.equal(plan.dy,y);assert.equal(plan.cost,2);
+}
+// Direct taps select pace by distance from the center too.
+touch(0,16,'pointerdown');touch(0,16,'pointerup');assert.equal(plan.cost,1);
+touch(0,43,'pointerdown');touch(0,43,'pointerup');assert.equal(plan.dy,1);assert.equal(plan.cost,2);
+gesture(0,34);assert(plan.gap>7.5);assert.equal(plan.cost,2);assert.equal(a.energy,6);assert.equal(T.previewMovement(a,plan).energy,4);
+assert.match(next.textContent,/FAR/);assert(!move.disabled);assert.equal(control.dataset.movePace,'2');
+// Ease in and out: the same direction changes cost without a new gesture.
+touch(0,0,'pointerdown');touch(0,14);assert.equal(plan.cost,1);touch(0,30);assert.equal(plan.cost,2);
+touch(0,24);assert.equal(plan.cost,2,'Hysteresis keeps sprint around the threshold');
+touch(0,19);assert.equal(plan.cost,1);touch(0,24);assert.equal(plan.cost,1);
+touch(0,0);assert.equal(plan,null);touch(0,0,'pointerup');assert(move.disabled);
+gesture(0,34);gesture(0,-15,true);assert.equal(plan.dy,1);assert.equal(plan.cost,2,'Cancel restores prior pace and direction');
 gesture(34,-34);assert.equal(plan.dx,1);assert.equal(plan.dy,-1);
 gesture(0,0);assert.equal(plan,null);assert(move.disabled);
 gesture(0,-34);assert(plan.gap<4);const saved=plan;
 for(const phase of ['aim','return-aim','evade','counter']){
  control.dataset.defensePhase=phase;
- assert.equal(touch(0,0,'pointerdown'),false);window.dispatch('keydown',{key:'ArrowDown'});changePace(1);move.dispatch('click');assert.equal(plan,saved);assert.equal(pace,2);assert.equal(commits,0);
+ assert.equal(touch(0,0,'pointerdown'),false);window.dispatch('keydown',{key:'ArrowDown'});move.dispatch('click');assert.equal(plan,saved);assert.equal(pace,2);assert.equal(commits,0);
 }
 control.dataset.defensePhase='idle';window.dispatch('keydown',{key:'Escape',defaultPrevented:true});assert.equal(plan,saved);window.dispatch('keydown',{key:'Escape'});assert.equal(plan,null);
-window.dispatch('keydown',{key:'ArrowDown'});assert.equal(plan.dy,1);changePace(1);assert.equal(plan.cost,1);
-const prior=picks;touch(0,0,'pointerdown');touch(0,-35);touch(0,-36);assert.equal(picks,prior+1,'Repeated events in same sector should not rebuild attack UI');touch(0,-36,'pointerup');
+window.dispatch('keydown',{key:'ArrowDown',shiftKey:true});assert.equal(plan.cost,2);
+window.dispatch('keydown',{key:'ArrowDown'});assert.equal(plan.dy,1);assert.equal(plan.cost,1);
+// Sprint is automatically capped at step for low energy/limp restrictions.
+a.energy=1;refresh();gesture(0,34);assert.equal(plan.cost,1);assert.equal(a.energy,1);
+a.energy=6;T.applyInjury(a,'leg',30);refresh();gesture(0,34);assert.equal(plan.cost,1);assert.equal(a.energy,6);
+// Recover the test fighter's untouched healthy stats for the remaining checks.
+const fresh=fighter('men-basketball-stephen-curry');Object.assign(a,fresh);T.startMovement([a,b]);plan=null;pace=1;refresh();
+const prior=picks;touch(0,0,'pointerdown');touch(0,-35);touch(0,-36);assert.equal(picks,prior+1,'Repeated events in the same sector and pace should not rebuild attack UI');touch(0,-36,'pointerup');
 window.dispatch('keydown',{key:'ArrowDown'});const dest=plan.pos;move.dispatch('click');assert.equal(commits,1);assert.equal(a.energy,5);assert.deepEqual(a.arenaPos,dest);assert.equal(move.disabled,true);
 window.JAYORanges.open(null);assert.equal(control.dataset.positioning,'false');assert.equal(stick.attrs['aria-disabled'],'true');
-console.log('Joystick: preview and pace, 8-way steering, center hold, cancellation, keyboard, no premature energy spend, commit and exclusive combat phase ownership passed.');
+console.log('Pressure joystick: step/sprint by push depth, 8-way steering, hysteresis, low-energy and injury fallback, hold, cancel, Shift sprint, no premature energy cost, commit and combat isolation passed.');

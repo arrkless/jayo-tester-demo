@@ -73,7 +73,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   const items=cards.map(card=>{
    const id=card.dataset.id,on=id===picked,fig=card.querySelector('.sel-fig'),r=fig.getBoundingClientRect();lift[id]=near(r);
    if(r.right<box.left-r.width||r.left>box.right+r.width)return null;
-   let {unit,ped}=size(r,lift[id]);const model=models[id],t=calm.matches?0:now/1000,mix=introNow(id,model,now);let cx=r.left-box.left+r.width/2;
+   let {unit,ped}=size(r,lift[id]);const model=models[id],t=calm.matches?0:now/1000,mix=introNow(id,model,now);let cx=r.left-box.left+r.width/2+dragOffset;
    pull[id]=(pull[id]??0)+((mix?1:0)-(pull[id]??0))*.2;
    if(pull[id]>.002){const [lhs,rhs,up]=WIN_REACH[id]||STAND[id].reach,edge=box.width-4;
     // Near the edge of a phone the fighter and pedestal also slide inward a little, so they need not shrink as much.
@@ -101,11 +101,47 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  const near=r=>{const w=row.getBoundingClientRect();return Math.max(0,1-Math.abs(r.left+r.width/2-w.left-w.width/2)/r.width);};
  // Exact, not offsetWidth: that is rounded, and ten cards along the row would be a few pixels out.
  const wide=()=>cards[0].getBoundingClientRect().width,at=i=>i*wide();
- let going=null,timer=0,held=false,was=0; // going: where the row is being taken, null when a finger or wheel moves it. held: a finger is on it. was: card width when last centered.
+ let going=null,timer=0,held=false,was=0,dragOffset=0; // going: where the row is being taken, null when a finger or wheel moves it. held: a finger is on it. was: card width when last centered.
  function center(smooth,tries=0){const to=at(index());going=to;was=wide();row.scrollTo({left:to,behavior:smooth&&!calm.matches?'smooth':'instant'});settle(tries);}
  const under=()=>cards[Math.max(0,Math.min(cards.length-1,Math.round(row.scrollLeft/wide())))].dataset.id;
- for(const t of ['pointerdown','touchstart','wheel'])row.addEventListener(t,()=>{going=null;if(t==='touchstart')held=true;},{passive:true});
- for(const t of ['touchend','touchcancel'])row.addEventListener(t,e=>{held=e.touches?.length>0;if(!held)settle();},{passive:true});
+ // A long, deliberate swipe moves one sport. Short drags stay within the current
+ // athlete carousel; the single-athlete sports also respond to a shorter sport swipe.
+ function swipeKind(dx,dy,width,count){
+  const x=Math.abs(dx),y=Math.abs(dy);
+  if(x<Math.max(32,Math.min(52,width*.10))||x<y*1.45)return null;
+  const big=Math.max(88,Math.min(220,width*(count===1?.25:.36)));
+  return x>=big?'sport':count>1?'athlete':null;
+ }
+ const stage=row.parentElement;let swipe=null,suppressClick=0;
+ function clearSwipe(){const g=swipe;swipe=null;held=false;dragOffset=0;row.classList.remove('sport-drag');if(g&&stage.hasPointerCapture?.(g.pointer))stage.releasePointerCapture(g.pointer);}
+ stage.addEventListener('pointerdown',e=>{
+  if(!resolve||step!=='opponent'||!['touch','pen'].includes(e.pointerType)||!e.isPrimary||e.target.closest?.('.sel-arrow'))return;
+  suppressClick=0;clearTimeout(timer);going=null;held=true;
+  swipe={pointer:e.pointerId,x:e.clientX,y:e.clientY,left:row.scrollLeft,from:picked,dragging:false};
+ });
+ stage.addEventListener('pointermove',e=>{
+  const g=swipe;if(!g||e.pointerId!==g.pointer)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.dragging){if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(dy)*1.15)return;g.dragging=true;row.classList.add('sport-drag');stage.setPointerCapture?.(e.pointerId);}
+  if(e.cancelable)e.preventDefault();
+  const goal=g.left-dx,max=Math.max(0,row.scrollWidth-row.clientWidth),left=Math.min(max,Math.max(0,goal));row.scrollLeft=left;
+  dragOffset=Math.max(-38,Math.min(38,(left-goal)*.22));
+ },{passive:false});
+ stage.addEventListener('pointerup',e=>{
+  const g=swipe;if(!g||e.pointerId!==g.pointer)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y,dir=dx<0?1:-1,kind=swipeKind(dx,dy,row.clientWidth, cards.filter(c=>sportOf(c.dataset.id)===sportOf(g.from)).length),didDrag=g.dragging;
+  clearSwipe();
+  if(didDrag||kind){suppressClick=performance.now()+450;if(e.cancelable)e.preventDefault();}
+  if(kind==='sport'&&nextSport(sportOf(g.from),dir))return;
+  if(kind==='athlete'){
+   const list=cards.filter(c=>sportOf(c.dataset.id)===sportOf(g.from)),i=list.findIndex(c=>c.dataset.id===g.from),target=list[Math.max(0,Math.min(list.length-1,i+dir))];if(target&&target.dataset.id!==g.from){pick(target.dataset.id);return;}
+  }
+  if(didDrag||kind)center(true);else settle();
+ });
+ function cancelSwipe(e){if(!swipe||e.pointerId!==swipe.pointer)return;clearSwipe();center(false);}
+ stage.addEventListener('pointercancel',cancelSwipe);stage.addEventListener('lostpointercapture',cancelSwipe);
+ stage.addEventListener('click',e=>{if(e.detail&&performance.now()<suppressClick){e.preventDefault();e.stopImmediatePropagation();}},true);
+ row.addEventListener('wheel',()=>{if(!swipe)going=null;},{passive:true});
  // A swipe picks the fighter it stops on. A tap is the other way round: the pick stands, and the row must get there. On a page that
  // stutters, a row that has not moved yet looks just like one that has stopped, so send it again, and the last time without the slide.
  function settle(tries=0){
@@ -118,7 +154,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   },going===null?140:260);
  }
  row.addEventListener('scroll',()=>{
-  if(!resolve||step!=='opponent')return;
+  if(!resolve||step!=='opponent'||held)return;
   if(Math.abs(wide()-was)>.5){center(false);return;} // the screen was turned or resized
   if(going===null&&under()!==picked)choose(under()); // names follow the finger
   settle();
@@ -136,9 +172,15 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  const want={me:HAALAND,foe:VIRAT};let active='foe',spare=VIRAT,picked=VIRAT,greeted=null;
  const holds=slot=>slot!==active&&want[slot]===want[active]?spare:want[slot];
  const cardOf=id=>cards.find(c=>c.dataset.id===id),sportOf=id=>SPORTS.findIndex(s=>s[1].includes(athlete(id)?.sport));
+ function pickSport(i){
+  if(i===sportOf(picked))return false;
+  const all=cards.map(c=>c.dataset.id).filter(id=>sportOf(id)===i);if(!all.length)return false;
+  pick(all.find(id=>id!==holds(active==='me'?'foe':'me'))||all[0]);return true;
+ }
+ function nextSport(from,dir){for(let i=from+dir;i>=0&&i<SPORTS.length;i+=dir)if(pickSport(i))return true;return false;}
  for(const [i,[name]] of SPORTS.entries()){
   const b=document.createElement('button'),empty=!cards.some(c=>sportOf(c.dataset.id)===i);b.type='button';b.textContent=name;b.disabled=empty;if(empty)b.insertAdjacentHTML('beforeend','<small>Soon</small>');
-  b.onclick=()=>{if(sportOf(picked)===i)return;const all=cards.map(c=>c.dataset.id).filter(id=>sportOf(id)===i);pick(all.find(id=>id!==holds(active==='me'?'foe':'me'))||all[0]);};tabs.append(b);
+  b.onclick=()=>pickSport(i);tabs.append(b);
  }
  dots.innerHTML='<i></i>'.repeat(cards.length);
  // Show a fighter as picked, everywhere but the slider itself.
@@ -167,7 +209,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function show(){step='opponent';root.dataset.step='opponent';title.textContent='Choose your battle';start.firstElementChild.textContent='Start battle';back.hidden=!cancelable;back.setAttribute('aria-label','Back to battle');root.scrollTop=0;window.JAYOArena3D?.stopPreview();}
  let cancelable=false;
  function done(id){
-  cancelAnimationFrame(raf);window.JAYOPedestal?.reset?.();view?.free();view=null;models={};root.hidden=true;document.documentElement.classList.remove('sel-open');document.getElementById('battle-root').inert=false;
+  clearSwipe();clearTimeout(timer);cancelAnimationFrame(raf);window.JAYOPedestal?.reset?.();view?.free();view=null;models={};root.hidden=true;document.documentElement.classList.remove('sel-open');document.getElementById('battle-root').inert=false;
   const r=resolve;resolve=null;r?.(id);
  }
  start.onclick=()=>{

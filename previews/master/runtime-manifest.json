@@ -622,5 +622,16 @@
     "reducedMotion": "Static preview",
     "rigAssetsUnchanged": true,
     "battleLogicUnchanged": true
+  },
+  "selectorSportSwipe": {
+    "version": "sport-swipe-1",
+    "stage": "athlete carousel",
+    "longHorizontalSwipe": "next/previous nonempty sport",
+    "shortHorizontalSwipe": "next/previous athlete within sport",
+    "singleAthleteSport": "lower sport-swipe threshold",
+    "direction": "left next; right previous",
+    "noWrap": true,
+    "preservesExistingSelectionSwapRules": true,
+    "characterAssetsUnchanged": true
   }
 }

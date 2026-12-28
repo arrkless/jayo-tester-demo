@@ -116,3 +116,8 @@ html.sel-open{overflow:hidden}
 /* Single overhead spotlight pulse, anchored to the selected pedestal. */
 .sel-fig::before{content:"";position:absolute;pointer-events:none;left:calc(50% + var(--dx,0px));top:0;bottom:calc(var(--ped, 180px)*.16);width:calc(var(--u, 90px)*3.8);transform:translateX(-50%);opacity:var(--spot,0);background:radial-gradient(ellipse 16% 8% at 50% 0%,#effaffb0 0%,#a7d9ff50 55%,transparent 100%),conic-gradient(from 162deg at 50% 0%,transparent 0deg,#d8efff34 7deg,#e3f4ff70 18deg,#d8efff34 29deg,transparent 36deg);mask-image:linear-gradient(#000 0%,#000 34%,#000b 67%,transparent 100%);mix-blend-mode:screen}
 @media(prefers-reduced-motion:reduce){.sel-fig::before{display:none}}
+
+/* Entire athlete stage accepts horizontal swipe gestures. Sport tabs keep native scrolling. */
+#opponentSelect .rig-canvas{pointer-events:none}
+.sel-stage,.sel-row{touch-action:pan-y pinch-zoom}
+.sel-row.sport-drag{scroll-snap-type:none;scroll-behavior:auto}

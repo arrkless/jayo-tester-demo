@@ -244,9 +244,17 @@ const TurnEngine=(()=>{
    if(d*Math.cos(angle/2)>=movement.MIN+1e-7){vx=q.x-a.x;vz=q.z-a.z;}
   }
   let pos=boundedPosition(a,b,vx,vz);
-  // Slide along the outer wall when a held stick has a tangential component.
-  const x=a.x+vx,z=a.z+vz,r=Math.hypot(x,z);
-  if(r>movement.R&&Math.hypot(a.x,a.z)>movement.R-.20){
+  // Near the outer wall, lateral input follows the FLOOR's tangent instead of
+  // the opponent's orbit. This keeps full sideways speed even with an off-center
+  // opponent. The arc stays on the current radius and its chord is swept against
+  // the opponent, so there is no teleport, wall penetration, or collision bypass.
+  const rad=Math.hypot(a.x,a.z),x=a.x+vx,z=a.z+vz,r=Math.hypot(x,z),lateral=dx/n,retreat=dy/n;
+  const wallStrafe=(Math.abs(retreat)<1e-6&&rad>=movement.R-.12)||
+   (retreat>=0&&rad>=movement.R-1e-5&&r>movement.R&&Math.abs(lateral)>1e-6);
+  if(wallStrafe){
+   const angle=-lateral*len/rad,c=Math.cos(angle),s=Math.sin(angle);
+   pos=boundedPosition(a,b,a.x*c-a.z*s-a.x,a.x*s+a.z*c-a.z);
+  }else if(r>movement.R&&rad>movement.R-.20){
    const q={x:x*movement.R/r,z:z*movement.R/r},slide=boundedPosition(a,b,q.x-a.x,q.z-a.z);
    if(distance(a,slide)>distance(a,pos))pos=slide;
   }

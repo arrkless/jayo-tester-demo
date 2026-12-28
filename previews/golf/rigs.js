@@ -1,0 +1,2232 @@
+'use strict';
+/* JAYO Meshy 7.5-derived preview combat rigs: fitted shared skeleton and textured toy surfaces. */
+let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
+window.JAYORigs = (() => {
+const manifest={
+  "men-soccer-cristiano-ronaldo": "assets/rigs/Cristiano_Ronaldo.glb.pack?v=meshy75-jayo18-r1",
+  "men-soccer-erling-haaland": "assets/rigs/Erling_Haaland.glb.pack?v=meshy75-jayo18-r2-ball-free",
+  "men-soccer-gianluigi-donnarumma": "assets/rigs/Gianluigi_Donnarumma.glb.pack?v=meshy75-jayo18-r1",
+  "men-soccer-lionel-messi": "assets/rigs/Lionel_Messi.glb.pack?v=meshy75-jayo18-r1",
+  "men-soccer-virgil-van-dijk": "assets/rigs/Virgil_van_Dijk.glb.pack?v=meshy75-jayo18-r2-ball-free",
+  "men-cricket-virat-kohli": "assets/rigs/Virat_Kohli.glb.pack?v=meshy75-jayo18-r1",
+  "women-basketball-aja-wilson": "assets/rigs/Aja_Wilson.glb.pack?v=meshy75-jayo18-r1",
+  "men-basketball-lebron-james": "assets/rigs/LeBron_James.glb.pack?v=meshy75-jayo18-r1",
+  "men-basketball-shaquille-oneal": "assets/rigs/Shaquille_ONeal.glb.pack?v=meshy75-jayo18-r1",
+  "men-basketball-stephen-curry": "assets/rigs/Stephen_Curry.glb.pack?v=meshy75-jayo18-r1",
+  "men-tennis-carlos-alcaraz": "assets/rigs/Carlos_Alcaraz.glb.pack?v=meshy75-jayo18-r1",
+  "women-tennis-coco-gauff": "assets/rigs/Coco_Gauff.glb.pack?v=meshy75-jayo18-r1",
+  "men-tennis-rafael-nadal": "assets/rigs/Rafael_Nadal.glb.pack?v=meshy75-jayo18-r1",
+  "men-gridiron-saquon-barkley": "assets/rigs/Saquon_Barkley.glb.pack?v=meshy75-jayo18-r1",
+  "men-gridiron-tom-brady": "assets/rigs/Tom_Brady.glb.pack?v=meshy75-jayo18-r1",
+  "men-baseball-shohei-ohtani": "assets/rigs/Shohei_Ohtani.glb.pack?v=meshy75-jayo18-r1",
+  "women-track-shacarri-richardson": "assets/rigs/Shacarri_Richardson.glb.pack?v=meshy75-jayo18-r1",
+  "men-track-usain-bolt": "assets/rigs/Usain_Bolt.glb.pack?v=meshy75-jayo18-r1",
+  "men-golf-tiger-woods":"assets/rigs/Tiger_Woods.glb.pack?v=meshy75-jayo18-golf-v3"
+};
+const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',MESSI='men-soccer-lionel-messi';
+// Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis, basketball, baseball and American football player is one.
+const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===MESSI||/-(tennis|basketball|baseball|gridiron|track|golf)-/.test(id);
+const frontal=id=>id===HAALAND||custom(id)||manifest[id]?.includes('meshy75-jayo18');
+const battleBase=(side,id)=>side==='p'?(frontal(id)?-.38:-2.31):.52;
+// The neutral pose reads like a collectible photographed from slightly above:
+// 60° front-three-quarter with an elevated view on both fighters.
+const neutralAngle=side=>side==='p'?-1.04:1.04;
+const neutralOffset=(side,id)=>frontal(id)?neutralAngle(side)-battleBase(side,id):(side==='p'?-.63:.58);
+const neutralPitch=.36;
+// Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares. A baseball bat is held the same way.
+const BAT_TIP=[-.38159606,.19295758,.53507179],RACKET_TIP=[-.5607,1.3963,1.2513],RACKET_HEAD=[-.5753,1.4255,.9601];
+// One download per file, shared by the opponent screen and the battle. A dropped connection is tried again.
+const downloads=new Map(),filesOf=url=>url?.includes('meshy75-jayo18')?[url]:[url,url.replace('.glb.','.jcm.')];
+// Undo source/pack-rig.py: gunzip, put like bytes back together, and turn steps back into vertex numbers.
+function join(bytes,n){const count=bytes.length/n,out=new Uint8Array(bytes.length);for(let k=0;k<n;k++)for(let i=0,o=k,q=k*count;i<count;i++,o+=n,q++)out[o]=bytes[q];bytes.set(out);}
+function sum(u32){for(let i=1;i<u32.length;i++)u32[i]+=u32[i-1];}
+async function unpack(r){
+ const b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),dv=new DataView(b),text=(o,l)=>JSON.parse(new TextDecoder().decode(new Uint8Array(b,o,l)));
+ if(dv.getUint32(0,false)===0x4a434d31){
+  const l=dv.getUint32(4,true),seen=new Set();
+  for(const c of Object.values(text(8,l).clips))for(const f of c.frames){if(!f.count||seen.has(f.offset))continue;seen.add(f.offset);const o=8+l+f.offset,n=f.count;join(new Uint8Array(b,o,4*n),4);sum(new Uint32Array(b,o,n));join(new Uint8Array(b,o+4*n,6*n),6);}
+ }else{const l=dv.getUint32(12,true);for(const v of text(20,l).bufferViews){const o=28+l+v.byteOffset;if(v.planes)join(new Uint8Array(b,o,v.byteLength),v.planes);if(v.delta)sum(new Uint32Array(b,o,v.byteLength/4));}}
+ return b;
+}
+function download(url){
+ if(!downloads.has(url))downloads.set(url,(async()=>{
+  for(let n=0;;n++)try{const r=await fetch(url,{priority:'low'});if(!r.ok)throw Error('Download failed: '+r.status);return await unpack(r);}
+  catch(e){if(n===3)throw e;await new Promise(r=>setTimeout(r,500*2**n));}
+ })().catch(e=>{downloads.delete(url);throw e;}));
+ return downloads.get(url);
+}
+const preload=ids=>ids.forEach(id=>filesOf(manifest[id]).forEach(u=>download(u).catch(()=>{})));
+// Forget the fighters that were not picked.
+const keepOnly=ids=>{const keep=new Set(ids.flatMap(id=>filesOf(manifest[id])));for(const u of downloads.keys())if(!keep.has(u))downloads.delete(u);};
+function makeRenderer(host,side) {
+ const canvas=document.createElement('canvas'); canvas.className='rig-canvas'; canvas.setAttribute('aria-hidden','true'); host.append(canvas);
+ const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true});
+ if(!gl)return {set:()=>{},play:()=>{},reset:()=>{},camera:()=>{}};
+ const I=()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+function mul(a,b){let c=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)c[j*4+i]+=a[k*4+i]*b[j*4+k];return c;}
+function trs(t,q,s){let [x,y,z,w]=q,[a,b,c]=s;return new Float32Array([(1-2*y*y-2*z*z)*a,(2*x*y+2*w*z)*a,(2*x*z-2*w*y)*a,0,(2*x*y-2*w*z)*b,(1-2*x*x-2*z*z)*b,(2*y*z+2*w*x)*b,0,(2*x*z+2*w*y)*c,(2*y*z-2*w*x)*c,(1-2*x*x-2*y*y)*c,0,...t,1]);}
+const sub=(a,b)=>a.map((v,i)=>v-b[i]), dot=(a,b)=>a.reduce((x,v,i)=>x+v*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a)||1;return a.map(x=>x/l)};
+function view(e,t){let z=norm(sub(e,t)),x=norm(cross([0,1,0],z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]);}
+function persp(f,a,n,far){let t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]);}
+function compile(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+// What the vertex shader needs to bend each arm: elbow and wrist, at rest and now, how the upper arm, forearm and hand are turned, and how far
+// the forearm is rolled against the upper arm, the hand against the forearm, and the upper arm has to roll to face the bend.
+function armBend(model,bones){
+ const rest=model.armRest??=[7,8,11,12,6,10].map(k=>{const b=model.ibm.slice(k*16,k*16+16);return [0,1,2].map(i=>-(b[i*4]*b[12]+b[i*4+1]*b[13]+b[i*4+2]*b[14]));});
+ const quat=k=>{const b=bones.subarray(k*16,k*16+16),t=[b[0]-b[5]-b[10],b[5]-b[0]-b[10],b[10]-b[0]-b[5],b[0]+b[5]+b[10]],i=t.indexOf(Math.max(...t)),r=[b[6]-b[9],b[8]-b[2],b[1]-b[4]],m=[[0,b[1]+b[4],b[8]+b[2]],[b[1]+b[4],0,b[6]+b[9]],[b[8]+b[2],b[6]+b[9],0]],q=i===3?[...r,1+t[3]]:[0,1,2].map(n=>n===i?1+t[i]:m[i][n]).concat(r[i]),l=Math.hypot(...q);return q.map(x=>x/l);};
+ const roll=(a,b,axis)=>{const v=cross(a,b).map((x,i)=>a[3]*b[i]-b[3]*a[i]-x),w=a[3]*b[3]+a[0]*b[0]+a[1]*b[1]+a[2]*b[2],r=2*Math.atan2(dot(v,axis),w);return r>Math.PI?r-2*Math.PI:r<-Math.PI?r+2*Math.PI:r;};
+ const at=rest.slice(0,4).map((v,n)=>{const k=[7,8,11,12][n]*16;return [0,1,2].map(i=>bones[k+i]*v[0]+bones[k+4+i]*v[1]+bones[k+8+i]*v[2]+bones[k+12+i]);}),turns=[6,7,8,10,11,12].map(quat);
+ const rolls=[0,1].map(k=>{const axis=norm(sub(rest[k*2+1],rest[k*2]));
+  // Which way the forearm leaves the upper arm: 0 is straight ahead, the way an elbow folds. Past a right angle to that, ease off again.
+  const spin=(q,v,s=1)=>{const u=q.slice(0,3).map(x=>x*s),t=cross(u,v).map((x,i)=>x+q[3]*v[i]),c=cross(u,t);return v.map((x,i)=>x+2*c[i]);};
+  const above=norm(sub(rest[k*2],rest[4+k])),ahead=norm([0,0,1].map((x,i)=>x-above[2]*above[i])),to=spin(turns[k*3],spin(turns[k*3+1],axis),-1),bend=Math.acos(Math.max(-1,Math.min(1,dot(to,above)))),way=Math.atan2(dot(to,cross(above,ahead)),dot(to,ahead)),x=Math.max(0,Math.min(1,(bend-.25)/.8));
+  const fold=(Math.abs(way)>Math.PI/2?Math.sign(way)*Math.PI-way:way)*x*x*(3-2*x);
+  return [roll(turns[k*3],turns[k*3+1],axis),roll(turns[k*3+1],turns[k*3+2],axis),fold];});
+ return {rest:rest.flat(),at:at.flat(),turns:turns.flat(),rolls:rolls.flat()};
+}
+function setBones(model,bones){
+ gl.uniformMatrix4fv(locBone,false,bones);const legacy=!model.j.extras?.jayoRetarget;gl.uniform1i(locLegacyArm,legacy?1:0);if(!legacy)return;const a=armBend(model,bones);
+ gl.uniform3fv(locArms[0],a.rest);gl.uniform3fv(locArms[1],a.at);gl.uniform4fv(locArms[2],a.turns);gl.uniform3fv(locArms[3],a.rolls);
+}
+let pg,loc,locVP,locBone,locColor,locBase,locRough,locHasBase,locHasRough,locEye,locRoughness,locHaalandFace,locMasterKind,locCharacterStyle,locArms,locLegacyArm;
+function setup(){let v=compile(gl.VERTEX_SHADER,`#version 300 es
+precision highp float;
+layout(location=0)in vec3 pos;layout(location=1)in vec3 normal;layout(location=2)in vec4 joint;layout(location=3)in vec4 weight;layout(location=4)in vec4 pigment;layout(location=5)in vec2 uv;layout(location=6)in vec3 correction;
+uniform mat4 vp;uniform mat4 bones[24];uniform highp int characterStyle;
+uniform bool legacyArm;uniform vec3 armRest[6];uniform vec3 armAt[4];uniform vec4 armTurn[6];uniform vec3 armRoll[2];
+vec3 turn(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+vec4 both(vec4 a,vec4 b){return vec4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w*b.w-dot(a.xyz,b.xyz));}
+vec4 between(vec4 a,vec4 b,float t){return normalize(mix(a,dot(a,b)<0.?-b:b,t));}
+out vec3 n;out vec3 p;out vec4 vColor;out vec2 vUV;out vec3 vRest;out float vUpperArm;out float vArm;
+void main(){mat4 sk=weight.x*bones[int(joint.x)]+weight.y*bones[int(joint.y)]+weight.z*bones[int(joint.z)]+weight.w*bones[int(joint.w)];vec3 shaped=pos;
+ // Derive material-region weights from the actual retained skeleton, not the screen.
+ vUpperArm=0.;vArm=0.;
+ for(int k=0;k<4;k++){
+  int j=int(joint[k]);
+  if(j==6||j==10){vUpperArm+=weight[k];vArm+=weight[k];}
+  else if(j==7||j==11)vArm+=weight[k];
+ }
+ // Local calf silhouette: broaden the molded sock only, not the knee or shoe.
+ if(characterStyle==1){
+  float calf=smoothstep(.30,.48,pos.y)*(1.-smoothstep(.73,.94,pos.y));
+  float axis=.46-.15*clamp((pos.y-.34)/.64,0.,1.);
+  shaped.x+=(pos.x-sign(pos.x)*axis)*.20*calf;
+  shaped.z+=(pos.z+.045)*.14*calf;
+ }
+ vec3 q=shaped+correction,at=(sk*vec4(q,1.)).xyz,face=mat3(sk)*normal;
+ // Elbows and wrists. Averaging bone matrices, as everywhere else, squeezes a joint that turns far. Here the surface goes round the joint
+ // instead, and the roll of the hand is spread along the forearm, as in a real arm, not wrung at one end.
+ // The upper arm rolls too, so that the inside of the elbow is on the side it bends to.
+ if(legacyArm)for(int k=0;k<2;k++){
+  float up=0.,fore=0.,hand=0.;
+  for(int i=0;i<4;i++){int j=int(joint[i])-(k==0?6:10);if(j==0)up+=weight[i];else if(j==1)fore+=weight[i];else if(j==2)hand+=weight[i];}
+  if(up+fore+hand<=0.)continue;
+  vec3 elbow=armRest[k*2],wrist=armRest[k*2+1],axis=wrist-elbow,above=elbow-armRest[4+k];float along=clamp(dot(pos-elbow,axis)/dot(axis,axis),0.,1.),roll=.5*mix(armRoll[k].z-armRoll[k].x,armRoll[k].y,along),lift=.5*armRoll[k].z*smoothstep(.15,.85,1.+dot(pos-elbow,above)/dot(above,above));
+  vec4 f=both(armTurn[k*3+1],vec4(normalize(axis)*sin(roll),cos(roll))),e=between(both(armTurn[k*3],vec4(normalize(above)*sin(lift),cos(lift))),f,(fore+hand)/(up+fore+hand)),h=between(f,armTurn[k*3+2],hand/(up+fore+hand));
+  float near=smoothstep(.35,.65,along),all=up+fore+hand;
+  vec3 bent=mix(armAt[k*2]+turn(e,q-elbow),armAt[k*2+1]+turn(h,q-wrist),near),facing=mix(turn(e,normal),turn(h,normal),near);
+  at=bent*all;face=facing*all;
+  for(int i=0;i<4;i++){int j=int(joint[i])-(k==0?6:10);if(j<0||j>2){at+=weight[i]*(bones[int(joint[i])]*vec4(q,1.)).xyz;face+=weight[i]*(mat3(bones[int(joint[i])])*normal);}}
+ }
+ vec4 w=vec4(at,1.);p=at;vRest=pos;vColor=pigment;vUV=uv;n=normalize(face);gl_Position=vp*w;}`);let f=compile(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 n;in vec3 p;in vec4 vColor;in vec2 vUV;in vec3 vRest;in float vUpperArm;in float vArm;uniform float dim;uniform bool haalandFace;uniform int masterKind;uniform highp int characterStyle;uniform vec4 color;uniform sampler2D baseMap;uniform sampler2D roughMap;uniform bool hasBase;uniform bool hasRough;uniform float roughness;uniform vec3 eye;out vec4 outColor;
+// Rest-space facial pigment: follows the original skinned model, not screen coordinates.
+vec3 linearPigment(vec3 c){c/=255.;return pow((c+.055)/1.055,vec3(2.4));}
+float oval(vec2 pt,vec2 center,vec2 radius,float slope,float soft){vec2 d=pt-center;d.y-=d.x*slope;d/=radius;return 1.-smoothstep(1.-soft,1.,dot(d,d));}
+vec3 facePigment(vec3 base,vec3 model){
+ float x=model.x,y=-model.z,z=model.y;
+ vec2 q=vec2(x,z);
+ float face=(1.-smoothstep(-.10,.045,y))*smoothstep(2.70,2.78,z)*(1.-smoothstep(3.008,3.05,z))*(1.-smoothstep(.125,.163,abs(x)));
+ base=mix(base,linearPigment(vec3(213,155,111)),face);
+ float front=1.-smoothstep(-.122,-.068,y);
+ for(int j=0;j<2;j++){
+  float side=j==0?-1.:1.;
+  float cx=side*.044,cz=j==0?2.971:2.980,sl=side*.12;
+  base=mix(base,linearPigment(vec3(223,153,119)),front*.32*oval(q,vec2(side*.075,2.913),vec2(.032,.028),0.,.8));
+  base=mix(base,linearPigment(vec3(166,108,77)),front*.39*oval(q,vec2(side*.023,2.904),vec2(.010,.0045),side*.13,.7));
+  base=mix(base,linearPigment(vec3(169,118,85)),front*.40*oval(q,vec2(cx,cz),vec2(.037,.013),sl,.65));
+  base=mix(base,linearPigment(vec3(79,52,35)),front*.97*oval(q,vec2(cx,cz),vec2(.027,.0078),sl,.28));
+  base=mix(base,linearPigment(vec3(236,224,203)),front*oval(q,vec2(cx,cz-.0008),vec2(.024,.0055),sl,.3));
+  base=mix(base,linearPigment(vec3(72,107,119)),front*oval(q,vec2(cx+.001,cz-.0003),vec2(.0065,.006),0.,.25));
+  base=mix(base,linearPigment(vec3(28,38,43)),front*oval(q,vec2(cx+.001,cz-.0003),vec2(.0033,.0047),0.,.28));
+  base=mix(base,linearPigment(vec3(251,243,225)),front*.95*oval(q,vec2(cx-.001,cz+.0019),vec2(.0017,.0016),0.,.5));
+  base=mix(base,linearPigment(vec3(130,87,48)),front*.98*oval(q,vec2(cx,cz+.013),vec2(.032,.0038),sl*.85,.4));
+  base=mix(base,linearPigment(vec3(179,126,67)),front*.65*oval(q,vec2(cx,cz+.0147),vec2(.025,.0018),sl*.85,.45));
+ }
+ base=mix(base,linearPigment(vec3(194,133,101)),front*.86*oval(q,vec2(0.,2.864),vec2(.038,.009),.02,.65));
+ base=mix(base,linearPigment(vec3(126,79,57)),front*.92*oval(q,vec2(0.,2.867),vec2(.036,.0032),.015,.6));
+ base=mix(base,linearPigment(vec3(229,174,136)),front*.55*oval(q,vec2(0.,2.858),vec2(.026,.0035),.02,.7));
+ return base;
+}
+// Material refinement on the rest-space mesh. Keep the existing rear lettering,
+// glove/bat and face textures; repaint only defined garment zones and trim.
+float band(float v,float lo,float hi,float edge){return smoothstep(lo-edge,lo+edge,v)*(1.-smoothstep(hi-edge,hi+edge,v));}
+vec3 toyFinish(vec3 base,vec3 q){
+ float y=q.y,x=abs(q.x-(masterKind==2?.135:0.)),front=smoothstep(-.015,.095,q.z);
+ vec3 blue=linearPigment(masterKind==1?vec3(111,171,220):vec3(28,70,163));
+ vec3 trim=linearPigment(masterKind==1?vec3(21,38,73):vec3(243,111,22));
+ float blueGate=smoothstep(.018,.10,base.b-base.r);
+ float torso=band(y,1.92,2.54,.04)*(1.-smoothstep(.30,.37,x));
+ // Broad fabric fills preserve subtle sculpted shading and define clean seams.
+ vec3 pigment=blue*(.88+.17*clamp(dot(base,vec3(.3,.55,.15))/.35,0.,1.));
+ base=mix(base,pigment,torso*front*.88);
+ float sideStripe=band(x,masterKind==1?.292:.215,masterKind==1?.318:.254,.006)*torso*front;
+ base=mix(base,trim,sideStripe*.97);
+ // Collar is a narrow curved edge on the upper chest, not a broad texture smear.
+ float collarY=2.60+.075*pow(clamp(x/.29,0.,1.),1.3);
+ float collar=band(y-collarY,-.044,-.013,.006)*(1.-smoothstep(.23,.29,x))*front;
+ base=mix(base,trim,collar*.92);
+ if(masterKind==1){
+  // The baked original sleeve edge is above the old procedural stripe.
+  // Fit one continuous rest-space cuff to the actual upper-arm geometry.
+  // Replace both the old navy pigment and its halo; keep the arm/torso mesh intact.
+  float sleeveEdge=2.245+.20*(x-.385);
+  float t=y-sleeveEdge;
+  float armZone=smoothstep(.321,.347,x)*(1.-smoothstep(.585,.615,x));
+  float sleeveZone=armZone*band(t,-.055,.175,.022);
+  vec3 cleanSkin=linearPigment(vec3(218,158,112));
+  vec3 cleanBlue=linearPigment(vec3(113,175,222));
+  vec3 cuffPigment=linearPigment(vec3(24,43,74));
+  // Preserve the molded volume through real lighting, not baked dark speckles.
+  vec3 clean=mix(cleanSkin,cuffPigment,smoothstep(.044,.049,t));
+  clean=mix(clean,cleanBlue,smoothstep(.081,.086,t));
+  base=mix(base,clean,sleeveZone);
+  float wrist=band(x,.56,.78,.018)*band(y,1.59,1.71,.006);
+  base=mix(base,blue,wrist*.96);
+  float shorts=band(y,1.36,1.83,.035)*(1.-smoothstep(.41,.47,x))*blueGate;
+  base=mix(base,pigment,shorts*.75);
+  float hem=1.286+.065*smoothstep(.28,.43,x);
+  base=mix(base,trim,band(y-hem,-.004,.024,.005)*(1.-smoothstep(.42,.47,x))*.89);
+  float socks=band(y,.78,1.00,.013)*(1.-smoothstep(.51,.60,x))*blueGate;
+  base=mix(base,blue,socks*.92);
+  base=mix(base,trim,band(y-.902,-.018,.023,.004)*(1.-smoothstep(.51,.60,x))*.90);
+ }else{
+  float sleeveEdge=2.245+.46*(x-.38);
+  float cuff=band(x,.35,.58,.014)*band(y-sleeveEdge,-.005,.025,.006);
+  base=mix(base,trim,cuff*.94);
+  float sleeve=band(x,.35,.57,.024)*band(y-sleeveEdge,.035,.145,.012);
+  base=mix(base,pigment,sleeve*.72);
+  float pants=band(y,1.15,1.83,.035)*(1.-smoothstep(.46,.52,x))*blueGate;
+  base=mix(base,pigment,pants*.72);
+  // Leg pad shell polishing preserves the original blue raised ribs and straps.
+  float pad=band(y,.23,1.08,.02)*blueGate*(1.-smoothstep(.46,.56,x));
+  base=mix(base,pigment,pad*.55);
+ }
+ return base;
+}
+// V66: fit the blue/navy/skin transitions to the actual skinned Haaland upper
+// arm. A narrow continuous 3D plane follows the arm around its circumference.
+// Skin is lightly de-textured to remove baked blotches; geometry provides shading.
+vec3 sleeveAndArmFinish(vec3 base,vec3 q){
+ if(characterStyle!=1)return base;
+ float x=abs(q.x);
+ float arm=smoothstep(.25,.75,vArm)*smoothstep(.28,.36,x);
+ float skinGate=smoothstep(.014,.09,base.r-base.b);
+ float skinRegion=band(q.y,1.73,2.32,.035)*arm*skinGate;
+ vec3 skin=linearPigment(vec3(218,158,112));
+ float lum=dot(base,vec3(.2126,.7152,.0722));
+ float reference=dot(skin,vec3(.2126,.7152,.0722));
+ vec3 smoothSkin=skin*mix(.98,1.02,clamp(lum/max(.01,reference)-.5,0.,1.));
+ base=mix(base,smoothSkin,.80*skinRegion);
+ float plane=2.143+.367*x-.022*q.z;
+ float t=q.y-plane;
+ float cuffMask=smoothstep(.12,.58,vUpperArm)*smoothstep(.285,.34,x)*band(t,-.077,.100,.021);
+ vec3 navy=linearPigment(vec3(24,43,74));
+ vec3 jersey=linearPigment(vec3(113,175,222));
+ // Sleeve begins after the molded navy cuff, not after a second baked stripe.
+ vec3 paint=mix(smoothSkin,navy,smoothstep(-.005,.002,t));
+ paint=mix(paint,jersey,smoothstep(.030,.037,t));
+ base=mix(base,paint,cuffMask);
+ return base;
+}
+// Stylize the baked UV materials without applying the retired face overlays.
+vec3 articulatedFinish(vec3 base,vec3 q){
+ float centre=characterStyle==2?.055:0.;
+ float x=abs(q.x-centre);
+ float blue=smoothstep(.015,.075,base.b-base.r);
+ // Curved, narrow chest / lower torso articulation seam, on the jersey only.
+ float seamY=(characterStyle==1?1.985:1.975)+.045*(1.-clamp(x/.29,0.,1.));
+ float torso=(1.-smoothstep(.29,.35,x))*blue;
+ float front=smoothstep(.005,.115,q.z);
+ float seam=band(q.y-seamY,-.014,.008,.005)*torso*front;
+ float highlight=band(q.y-seamY,-.026,-.016,.004)*torso*front;
+ base=mix(base,base*.25,seam*.90);
+ base=mix(base,base*1.17,highlight*.70);
+ return base;
+}
+void main(){vec3 N=normalize(n),V=normalize(eye-p),L=normalize(vec3(-.45,.75,.85)),F=normalize(vec3(.8,.4,-.45));vec3 base=color.rgb*vColor.rgb*(hasBase?texture(baseMap,vUV).rgb:vec3(1.));if(characterStyle>0)base=articulatedFinish(base,vRest);base=sleeveAndArmFinish(base,vRest);if(masterKind>0&&vRest.y<2.70&&vRest.y>.20)base=toyFinish(base,vRest);if(haalandFace&&vRest.y>2.70&&vRest.y<3.05&&vRest.z>-.045)base=facePigment(base,vRest);// Satin vinyl: keep painted identity and varied roughness, add broad softbox reflections.
+float rawR=hasRough?texture(roughMap,vUV).g:roughness;
+float r=clamp(mix(rawR,.43,.67),.29,.65);
+float a=max(dot(N,L),0.),b=max(dot(N,F),0.),nv=max(dot(N,V),0.);
+vec3 H=normalize(L+V),H2=normalize(F+V),R=normalize(vec3(.30,.38,-.88));
+float soft=pow(max(dot(N,H),0.),mix(36.,9.,r))*(.17+.14*(1.-r));
+float coat=pow(max(dot(N,H),0.),75.)*.047 + pow(max(dot(N,H2),0.),28.)*.054;
+float edge=pow(1.-nv,3.)*max(dot(N,R),0.);
+vec3 irradiance=vec3(.39,.405,.43)+a*vec3(.68,.64,.56)+b*vec3(.18,.25,.31)+nv*.10;
+vec3 c=base*irradiance+vec3(1.,.96,.88)*soft+vec3(.86,.94,1.)*coat+vec3(.095,.15,.20)*edge;
+c=c/(1.+max(c-vec3(.82),vec3(0.))*.7);
+outColor=vec4(pow(max(c,vec3(0.)),vec3(.4545))*(1.-dim),1.);}`);pg=gl.createProgram();gl.attachShader(pg,v);gl.attachShader(pg,f);gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg));locVP=gl.getUniformLocation(pg,'vp');locBone=gl.getUniformLocation(pg,'bones[0]');locColor=gl.getUniformLocation(pg,'color');locBase=gl.getUniformLocation(pg,'baseMap');locRough=gl.getUniformLocation(pg,'roughMap');locHasBase=gl.getUniformLocation(pg,'hasBase');locHasRough=gl.getUniformLocation(pg,'hasRough');locEye=gl.getUniformLocation(pg,'eye');locRoughness=gl.getUniformLocation(pg,'roughness');locHaalandFace=gl.getUniformLocation(pg,'haalandFace');locMasterKind=gl.getUniformLocation(pg,'masterKind');locCharacterStyle=gl.getUniformLocation(pg,'characterStyle');locLegacyArm=gl.getUniformLocation(pg,'legacyArm');locArms=['armRest','armAt','armTurn','armRoll'].map(k=>gl.getUniformLocation(pg,k+'[0]'));gl.enable(gl.DEPTH_TEST);}
+const types={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
+async function loadCorrectives(url,count){
+ const b=await download(filesOf(url)[1]),dv=new DataView(b);if(b.byteLength<8||dv.getUint32(0,false)!==0x4a434d31)throw Error('bad JCM header');
+ const l=dv.getUint32(4,true), data=8+l;if(data>b.byteLength||data%4)throw Error('bad JCM metadata length');
+ const h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,l)));
+ if(h.vertexCount!==count||h.format!=='JCM1'||!Number.isFinite(h.fps)||h.fps<1)throw Error('JCM vertex mismatch');
+ for(const clip of Object.values(h.clips))for(const f of clip.frames){
+  const off=data+f.offset;if(off%4||off< data||f.count<0||off+f.count*10>b.byteLength||!Number.isFinite(f.scale))throw Error('bad JCM sample');
+  f.indices=new Uint32Array(b,off,f.count);f.deltas=new Int16Array(b,off+f.count*4,f.count*3);
+  for(const index of f.indices)if(index>=count)throw Error('JCM vertex out of range');
+ }
+ return h;
+}
+// Keep the original mesh, UVs and animation curves. Reconcile UV-split skin
+// vertices and diffuse isolated abrupt changes along the actual triangle
+// surface, never across spatially close but disconnected limbs.
+// Props are baked into five meshes; keep their authored joint assignments
+// except at coincident seams, so a racket/bat cannot be softened into a limb.
+function repairRetargetWeights(pos, joints, weights, indices, jointCount, hasEquipment) {
+ const count=pos.length/3, inv=new Uint32Array(count), groups=new Map(), locations=[], counts=[], sums=[];
+ for(let i=0;i<count;i++){
+  const x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2],key=[x,y,z].map(v=>Math.round(v*1e5)).join(',');
+  let g=groups.get(key);
+  if(g===undefined){g=locations.length/3;groups.set(key,g);locations.push(x,y,z);counts.push(0);for(let k=0;k<jointCount;k++)sums.push(0);}
+  inv[i]=g;counts[g]++;
+  for(let k=0;k<4;k++)sums[g*jointCount+joints[4*i+k]]+=weights[4*i+k]/255;
+ }
+ const n=counts.length, size=n*jointCount,base=new Float32Array(size);
+ for(let g=0;g<n;g++)for(let k=0;k<jointCount;k++)base[g*jointCount+k]=sums[g*jointCount+k]/counts[g];
+ let corrected=base;
+ if(!hasEquipment){
+  const adjacency=Array.from({length:n},()=>new Map()), stress=new Float32Array(n);
+  function add(i,j){
+   i=inv[i];j=inv[j];if(i===j||adjacency[i].has(j))return;
+   const d=Math.hypot(locations[3*i]-locations[3*j],locations[3*i+1]-locations[3*j+1],locations[3*i+2]-locations[3*j+2]);
+   const value=1/Math.max(d,.002);adjacency[i].set(j,value);adjacency[j].set(i,value);
+   let sharp=0;for(let k=0;k<jointCount;k++)sharp+=Math.abs(base[i*jointCount+k]-base[j*jointCount+k]);
+   stress[i]=Math.max(stress[i],sharp);stress[j]=Math.max(stress[j],sharp);
+  }
+  for(let i=0;i<indices.length;i+=3){add(indices[i],indices[i+1]);add(indices[i+1],indices[i+2]);add(indices[i+2],indices[i]);}
+  const alpha=new Float32Array(n), rowSum=new Float32Array(n);
+  for(let i=0;i<n;i++){let avg=new Float32Array(jointCount),total=0;
+   for(const [j,w] of adjacency[i]){total+=w;for(let k=0;k<jointCount;k++)avg[k]+=w*base[j*jointCount+k];}
+   if(total){rowSum[i]=total;let delta=0;for(let k=0;k<jointCount;k++)delta+=Math.abs(avg[k]/total-base[i*jointCount+k]);alpha[i]=Math.min(.76,.19+1.6*delta+.5*stress[i]);}
+  }
+  corrected=base.slice();let next=new Float32Array(size);
+  for(let it=0;it<8;it++){
+   for(let i=0;i<n;i++){const a=alpha[i]*(it<3?1:Math.min(1,stress[i]/.45));const o=i*jointCount;
+    if(!a){for(let k=0;k<jointCount;k++)next[o+k]=corrected[o+k];continue;}
+    for(let k=0;k<jointCount;k++)next[o+k]=(1-a)*corrected[o+k];
+    for(const [j,w] of adjacency[i]){const f=a*w/rowSum[i];for(let k=0;k<jointCount;k++)next[o+k]+=f*corrected[j*jointCount+k];}
+   }
+   [corrected,next]=[next,corrected];
+  }
+ }
+ // Top four normalized influences, encoded with 16-bit precision to avoid
+ // reintroducing 8-bit quantization steps. Compute once per welded position.
+ const groupJoints=new Uint8Array(n*4),groupWeights=new Uint16Array(n*4),rank=Array.from({length:jointCount},(_,i)=>i);
+ for(let i=0;i<n;i++){
+  const o=i*jointCount;rank.sort((a,b)=>corrected[o+b]-corrected[o+a]||a-b);
+  let total=0;for(let k=0;k<4;k++)total+=corrected[o+rank[k]];
+  let remaining=65535;
+  for(let k=0;k<4;k++){groupJoints[4*i+k]=rank[k];const q=k===3?remaining:Math.min(remaining,Math.round(65535*corrected[o+rank[k]]/Math.max(total,1e-8)));groupWeights[4*i+k]=q;remaining-=q;}
+ }
+ const outJoints=new Uint8Array(count*4),outWeights=new Uint16Array(count*4);
+ for(let i=0;i<count;i++){const g=inv[i]*4;for(let k=0;k<4;k++){outJoints[4*i+k]=groupJoints[g+k];outWeights[4*i+k]=groupWeights[g+k];}}
+ return {joints:outJoints,weights:outWeights};
+}
+
+// Versioned offline surface repair. The source GLB (textures, animations and
+// all original vertices) is immutable; the supplement holds fitted weights
+// and the two small cut-and-cap surface patches. CRC binds it to that mesh.
+const repairDownloads=new Map();
+const repairURL=url=>url.split('?')[0].replace('.glb.pack','.repair-v3.pack')+'?v=3';
+function downloadRepair(url){
+ const key=repairURL(url);
+ if(!repairDownloads.has(key))repairDownloads.set(key,(async()=>{
+  const r=await fetch(key,{priority:'low'});if(!r.ok)throw Error('Rig repair download '+r.status);
+  return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ })().catch(e=>{repairDownloads.delete(key);throw e;}));
+ return repairDownloads.get(key);
+}
+const repairCRCtable=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0;});
+function repairCRC(...arrays){
+ let c=0xffffffff;
+ for(const a of arrays)for(const byte of new Uint8Array(a.buffer,a.byteOffset,a.byteLength))c=(c>>>8)^repairCRCtable[(c^byte)&255];
+ return (c^0xffffffff)>>>0;
+}
+function parseRigRepair(buffer,pos,normal,uv,sourceIndices,jointCount){
+ const d=new DataView(buffer),base=pos.length/3;
+ if(buffer.byteLength<28||d.getUint32(0,false)!==0x4a525033||d.getUint32(4,true)!==base||d.getUint32(8,true)!==sourceIndices.length||d.getUint32(24,true)!==repairCRC(pos,sourceIndices))throw Error('Rig repair source mismatch');
+ const count=d.getUint32(12,true),removed=d.getUint32(16,true),added=d.getUint32(20,true),extra=count-base;
+ if(extra<0||extra>5000||removed>sourceIndices.length/3||added%3||added>50000)throw Error('Rig repair count invalid');
+ let o=28;
+ const take=(Type,n)=>{const a=new Type(buffer,o,n);o+=a.byteLength;return a;};
+ const joints=take(Uint8Array,count*4),weights=take(Uint16Array,count*4);
+ for(let i=0;i<count;i++){
+  let sum=0;for(let k=0;k<4;k++){if(joints[4*i+k]>=jointCount)throw Error('Rig repair joint range');sum+=weights[4*i+k];}
+  if(sum!==65535)throw Error('Rig repair non-normalized weights');
+ }
+ function extend(base,extra){const a=new base.constructor(base.length+extra.length);a.set(base);a.set(extra,base.length);return a;}
+ let positions=pos,normals=normal,uvs=uv,indices=sourceIndices;
+ if(extra){positions=extend(pos,take(Float32Array,extra*3));normals=extend(normal,take(Int8Array,extra*3));o=(o+3)&~3;uvs=extend(uv,take(Uint16Array,extra*2));}
+ const remove=take(Uint32Array,removed),append=take(Uint32Array,added);
+ if(o!==buffer.byteLength)throw Error('Rig repair byte count');
+ if(removed||added){
+  const del=new Set(remove);if(del.size!==removed||remove.some(i=>i>=sourceIndices.length/3)||append.some(i=>i>=count))throw Error('Rig repair triangle range');
+  indices=new Uint32Array(sourceIndices.length-removed*3+added);let p=0;
+  for(let i=0;i<sourceIndices.length;i+=3)if(!del.has(i/3)){indices[p++]=sourceIndices[i];indices[p++]=sourceIndices[i+1];indices[p++]=sourceIndices[i+2];}
+  indices.set(append,p);
+ }
+ return {joints,weights,positions,normals,uvs,indices,count,topology:extra>0,v3:true};
+}
+// Ronaldo's supplied bind places upper_arm.R one unit above its matching
+// shoulder. Move that joint down to the left shoulder's height, keeping
+// forearm/wrist rest world coordinates, local rotations, all clip timing and
+// every other bind joint unchanged. Update the inverse bind, not the mesh.
+function repairRonaldoShoulder(j,acc,athlete){
+ if(!j.extras?.jayoRetarget||athlete?.id!==RONALDO)return false;
+ const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0],L=6,R=10,F=11,chest=3;
+ const arm=skin.joints[R],elbow=skin.joints[F];
+ if(j.nodes[arm].name!=='upper_arm.R'||j.nodes[elbow].name!=='forearm.R')return false;
+ const height=k=>{const o=k*16;return -(ibm[o+4]*ibm[o+12]+ibm[o+5]*ibm[o+13]+ibm[o+6]*ibm[o+14]);};
+ const dy=height(L)-height(R);
+ if(Math.abs(dy)<.5||Math.abs(dy)>1.5)return false;
+ const vector=k=>{const o=k*16;return [ibm[o+4]*dy,ibm[o+5]*dy,ibm[o+6]*dy];};
+ const a=vector(chest),b=vector(R),deltas=new Map([[arm,a],[elbow,b.map(x=>-x)]]);
+ for(const [node,delta] of deltas)j.nodes[node].translation=j.nodes[node].translation.map((x,i)=>x+delta[i]);
+ const patched=new Set();
+ for(const clip of j.animations)for(const ch of clip.channels){
+  const delta=deltas.get(ch.target.node);if(!delta||ch.target.path!=='translation')continue;
+  const id=clip.samplers[ch.sampler].output;if(patched.has(id))continue;patched.add(id);
+  const [arr]=acc(id);for(let i=0;i<arr.length;i++)arr[i]+=delta[i%3];
+ }
+ for(let i=0;i<3;i++)ibm[R*16+12+i]-=b[i];
+ j.extras.jayoShoulderAnchorRepair=true;return true;
+}
+
+async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo18")&&athlete?.sport!=="golf"?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
+ function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
+ const repairBuffer=await supplement;
+ repairRonaldoShoulder(j,acc,athlete);
+ const textureCache=new Map();async function tex(index,srgb){if(index===undefined)return null;const key=index+':'+srgb;if(textureCache.has(key))return textureCache.get(key);let im=j.images[j.textures[index].source],bv=j.bufferViews[im.bufferView];let bm=await createImageBitmap(new Blob([buffer.slice(bin+(bv.byteOffset||0),bin+(bv.byteOffset||0)+bv.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.generateMipmap(gl.TEXTURE_2D);const an=gl.getExtension("EXT_texture_filter_anisotropic");if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();textureCache.set(key,t);return t;}
+ const buffers=[],keepBuffer=()=>{const b=gl.createBuffer();buffers.push(b);return b;};
+ let primitives=[];for(let mesh of j.meshes)for(let prim of mesh.primitives){
+ let repaired=null;
+ const attr=prim.attributes;
+ if(j.extras?.jayoRetarget&&attr.POSITION!==undefined&&attr.JOINTS_0!==undefined&&attr.WEIGHTS_0!==undefined){
+  const [weights,wa]=acc(attr.WEIGHTS_0),[joints,ja]=acc(attr.JOINTS_0);
+  if(wa.componentType===5121&&wa.normalized&&ja.componentType===5121){
+   if(repairBuffer)try{repaired=parseRigRepair(repairBuffer,acc(attr.POSITION)[0],acc(attr.NORMAL)[0],acc(attr.TEXCOORD_0)[0],acc(prim.indices)[0],j.skins[0].joints.length);}catch(e){console.warn('JAYO rig repair fallback',e);}
+   if(!repaired)repaired=repairRetargetWeights(acc(attr.POSITION)[0],joints,weights,acc(prim.indices)[0],j.skins[0].joints.length,['cricket','tennis','baseball'].includes(athlete?.sport));
+  }
+ }
+ let vao=gl.createVertexArray();gl.bindVertexArray(vao);for(let [attr,idx]of [['POSITION',0],['NORMAL',1],['JOINTS_0',2],['WEIGHTS_0',3],['COLOR_0',4],['TEXCOORD_0',5]]){if(prim.attributes[attr]===undefined){gl.disableVertexAttribArray(idx);gl.vertexAttrib4f(idx,idx===4?1:0,idx===4?1:0,idx===4?1:0,1);continue;}let [arr,a,n]=acc(prim.attributes[attr]);
+ if(repaired?.v3&&attr==='POSITION')arr=repaired.positions;
+ if(repaired?.v3&&attr==='NORMAL')arr=repaired.normals;
+ if(repaired?.v3&&attr==='TEXCOORD_0')arr=repaired.uvs;
+ if(repaired&&attr==='JOINTS_0'){arr=repaired.joints;}
+ if(repaired&&attr==='WEIGHTS_0'){arr=repaired.weights;a={...a,componentType:5123,normalized:true};}
+ let b=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
+ const vertexCount=repaired?.count||j.accessors[prim.attributes.POSITION].count;
+ let correctionBuffer=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
+ let [indices,a]=acc(prim.indices),ib=keepBuffer();if(repaired?.v3){indices=repaired.indices;a={...a,count:indices.length,componentType:5125};}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,skinRepair:!!repaired,surfaceRepair:!!repaired?.v3,topologyRepair:!!repaired?.topology,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
+ const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
+ // Haaland's idle is a continuous three-beat timeline instead of restarting
+ // at the last authored frame (whose chest/head keys are not loop-closed).
+ if((athlete?.id===HAALAND||j.extras?.jayoRetarget)&&clips.Idle?.duration>0){
+  clips.Idle.idleBeat=clips.Idle.duration;
+  clips.Idle.duration=3*clips.Idle.idleBeat;
+ }
+ try{if(!j.extras?.jayoRetarget&&primitives.length===1)corrections=await loadCorrectives(url,primitives[0].vertexCount);}catch(err){console.warn('JAYO corrective load fallback:',err);}
+ for(const name of ['Sidestep_Dodge','Duck_Dodge','Jump_Dodge'])clips[name]={procedural:name,duration:1,channels:[]};
+ // A racket is carried, lowered and kept clear of the head the same way as a bat.
+ const baseball=athlete?.sport==='baseball',racket=baseball||athlete?.sport==='tennis',lefty=racket&&window.JAYOSportMotion?.preferredSide(athlete)==='left',hasBat=racket||athlete?.sport==='golf'||url.includes('Virat_Kohli');
+ // V108 original bone-space production clips. Shared rig names, distinct
+ // sport-specific posing; authored attack contact is retained exactly.
+ const newDur={Forward_Run:1,Backpedal:1,Pivot_Plant:.42,Brake_Stop:.36,Backward_Dodge:.65,
+   Capture_Ready:.35,Capture_Control:.46,Failed_Rally:.55,Light_Fatigue:1.4,Recover_Energy:.50,
+   Arena_Entrance:.46,Switch_Out:.35,Switch_In:.45,Victory:1.5,Defeat:1.25};
+ // These fighters ship their own keyframed clips. Keep those, and mark the ones that are pure
+ // presentation so a sustained injury still shows through them exactly as it does for Haaland.
+ const defender=url.includes('Virgil'),hoops=athlete?.sport==='basketball',back=url.includes('Barkley'),passer=!hoops&&!!clips.Quick_Release,keeper=defender||racket||hoops||back||passer||url.includes('Donnarumma');
+ if(keeper){for(const n of ['Capture_Ready','Arena_Entrance','Wingspan','Victory'])if(clips[n])clips[n].cosmetic=true;}
+ for(const [name,duration] of Object.entries(newDur))if(!keeper||!clips[name]||(j.extras?.jayoRetarget&&['Forward_Run','Backpedal','Brake_Stop'].includes(name)))clips[name]={procedural:name,choreo:true,duration,channels:[]};
+ if(j.extras?.jayoRetarget){
+  for(const [name,duration] of Object.entries({Backward_Dodge:.65,Capture_Ready:.35,Capture_Control:.46,Failed_Rally:.55,Light_Fatigue:1.4,Arena_Entrance:2.55,Switch_Out:1.20,Switch_In:1.55,Victory:2.5,Defeat:2.5})){
+   // Preserve existing authored sport-specific alternatives and reduced-motion clips.
+   const legacy=clips[name];clips[name]={procedural:name,choreo:true,duration,channels:[],retargetRevision:true,legacy};
+  }
+ }
+ if(useRecoverEnergy({j,athlete}))clips.Recover_Energy={procedural:'Recover_Energy',choreo:true,duration:3.2,channels:[]};
+ if(j.extras?.jayoGolf){
+  clips.Cannon_Shot=clips.Golf_Drive;clips.Cover_Drive=clips.Golf_Drive;clips.Six_Smash=clips.Golf_Drive;clips.Rally_Return=clips.Golf_Drive;clips.Ultimate_Attack=clips.Golf_Drive;
+  for(const [name,duration] of Object.entries({Body_Shield:.7,Head_Clutch:1.1,Arm_Grab:1.1,Limp:1.1,Body_Recoil:1.1}))clips[name]={procedural:name,choreo:true,duration,channels:[]};
+ }
+ const bases={Rally_Return:hasBat?'Cover_Drive':'Cannon_Shot',Ultimate_Attack:hasBat?'Six_Smash':'Cannon_Shot',Glancing_Deflect:hasBat?'Forward_Block':'Body_Shield'};
+ if(j.extras?.jayoGolf)bases.Glancing_Deflect='Body_Shield';
+ for(const [region,base] of Object.entries({Head:'Head_Clutch',Arm:'Arm_Grab',Leg:'Limp',Body:'Body_Recoil'})){
+   bases['Deflect_'+region]=base;bases['Failed_Rally_'+region]=base;
+ }
+ if(baseball){clips.Rally_Return=clips.Line_Drive;clips.Ultimate_Attack=clips.Two_Way_Blast||clips.Home_Run;clips.Glancing_Deflect=clips.Bunt;}
+ else if(racket){clips.Rally_Return=clips.Backhand_Return;clips.Ultimate_Attack=clips.Nice_Slice||clips.Lasso_Whip||clips.Backhand_Blast||clips.Backhand_Return;clips.Glancing_Deflect=clips.Defensive_Slice;}
+ else if(hoops){clips.Ultimate_Attack=clips.Royal_Tomahawk||clips.Ace_High||clips.Earthshaker_Dunk||clips.Splash_Barrage||clips.Power_Dunk||clips.Drop_Step||clips.Deep_Three;clips.Glancing_Deflect=clips.Swat_Aside;}
+ else if(back){
+  clips.Rally_Return=clips.Goal_Line_Smash;clips.Ultimate_Attack=clips.Reverse_Hurdle;clips.Glancing_Deflect=clips.Stiff_Arm;
+  // His hurdle is his dodge, whatever the ball does. It leans as far as the other dodges, so it scales the same way near a screen edge.
+  clips.Hurdle_Dodge.hurdle=clips.Hurdle_Dodge_R.hurdle=true;
+ }else if(passer){clips.Rally_Return=clips.Quick_Release;clips.Ultimate_Attack=clips.Perfect_Spiral||clips.Deep_Bomb;clips.Glancing_Deflect=clips.Bat_Down;}
+ else if(keeper){clips.Ultimate_Attack=defender?clips.Super_Slide||clips.Tower_Header:clips.Golden_Glove;clips.Glancing_Deflect=defender?clips.Slide_Block:clips.Derby_Stretch;}
+ for(const [name,base] of Object.entries(bases))if(!clips[name])clips[name]={procedural:name,choreo:true,base,duration:clips[base].duration,channels:[]};
+ const sport=athlete?.sport==='golf'?'golf':hasBat&&!racket?'cricket':athlete?.sport||'soccer';
+ // Named sport families exist only on the appropriate rig. Shared legacy
+ // clips stay available for production QA and non-sport-specific actions.
+ for(const spec of window.JAYOSportMotion?.library(sport)||[]){
+   if(spec.base&&!clips[spec.base])continue;
+   clips[spec.name]={procedural:spec.name,choreo:true,sportSpec:spec,base:spec.base,duration:spec.base?clips[spec.base].duration:spec.duration,channels:[]};
+ }
+ // Intros: the player's own, their sport's, and the lead-in to a signature attack.
+ for(const c of window.JAYOSportMotion?.introClips(athlete)||[])clips[c.name]=c.authored&&clips[c.authored]?{...clips[c.authored],base:c.authored,cosmetic:true}:{procedural:c.name,choreo:true,intro:true,duration:c.duration,channels:[]};
+ // Celebrations: whole for a win, and cut short, ending in the idle stance, around a signature attack (part: the whole one it is cut from).
+ for(const c of window.JAYOSportMotion?.allCelebrations(athlete)||[]){
+  const whole=clips[c.name]=c.authored&&clips[c.authored]?{...clips[c.authored],base:c.authored,cosmetic:true,win:true,camera:c.camera,loop:c.loop,duration:c.duration}:{procedural:c.name,choreo:true,win:true,camera:c.camera,loop:c.loop,duration:c.duration,channels:[]};
+  const short=window.JAYOSportMotion.shortOf(c);clips[short.name]={celebration:true,choreo:true,part:whole,duration:short.seconds,channels:[]};
+ }
+ // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
+ // Retarget joint motion without flipping the mesh, then transfer sparse
+ // pre-skin corrective deltas to nearby reflected rest vertices.
+ const mirrored=window.JAYOSportMotion?.preferredSide(athlete)==='left'&&athlete?.sport==='soccer';
+ const mirrorMap=!j.extras?.jayoRetarget&&mirrored&&primitives.length===1?reflectVertexMap(acc(j.meshes[0].primitives[0].attributes.POSITION)[0]):null;
+ const free=()=>{for(const p of primitives)gl.deleteVertexArray(p.vao);buffers.forEach(b=>gl.deleteBuffer(b));textureCache.forEach(t=>gl.deleteTexture(t));};
+ return{free,j,primitives,skin,ibm,clips,center,corrections,athlete,mirrorMap,mirrorScratch:mirrorMap?new Float32Array(mirrorMap.length*3):null,hasBat,racket,keeper,lefty,painted:!!j.extras?.jayoRetarget||keeper||/Ronaldo|Messi/.test(url),evadeDir:(side==='p'?-1:1)*(lefty?-1:1)};}
+function reflectVertexMap(pos){
+ // Destination -> nearest reflected source; bound distance so unmatched
+ // asymmetric details do not inherit unrelated corrections.
+ const cell=.025,maxDist=.045,maxSq=maxDist*maxDist,bins=new Map(),n=pos.length/3;
+ const key=(x,y,z)=>((x+128)*512+(y+128))*512+(z+128);
+ for(let i=0;i<n;i++){let k=key(Math.floor(pos[3*i]/cell),Math.floor(pos[3*i+1]/cell),Math.floor(pos[3*i+2]/cell));if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i);}
+ const map=new Int32Array(n);map.fill(-1);
+ for(let i=0;i<n;i++){
+  const x=-pos[3*i],y=pos[3*i+1],z=pos[3*i+2],ix=Math.floor(x/cell),iy=Math.floor(y/cell),iz=Math.floor(z/cell);let best=maxSq,which=-1;
+  // A 3x3x3 neighborhood normally contains the opposite point; use
+  // the wider neighborhood only when no nearby result exists.
+  for(let radius=1;radius<=2;radius++){
+   for(let dx=-radius;dx<=radius;dx++)for(let dy=-radius;dy<=radius;dy++)for(let dz=-radius;dz<=radius;dz++){
+    if(radius===2&&Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz))!==2)continue;
+    for(const j of bins.get(key(ix+dx,iy+dy,iz+dz))||[]){let d=(x-pos[j*3])**2+(y-pos[j*3+1])**2+(z-pos[j*3+2])**2;if(d<best){best=d;which=j;}}
+   }if(best<cell*cell)break;
+  }map[i]=which;
+ }return map;
+}
+// Left-handed tennis players and hitters hold the racket or bat in the left hand and their own clips are left-handed. Every pose in this file is worked out
+// for a right-hander, so their clips are turned round when read and the finished pose is turned back in skeleton().
+function flip(model,values){
+ const twin=model.twin??=(()=>{const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i]));return model.j.nodes.map(n=>ids.get((n.name||'').replace(/\.([LR])$/,(_,s)=>'.'+(s==='L'?'R':'L'))));})();
+ if(model.j.extras?.jayoRetarget){
+  const qmul=(a,b)=>norm([a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]);
+  return values.map((v,i)=>{const k=twin[i]??i, a=model.j.nodes[i],b=model.j.nodes[k],src=values[k],at=a.translation||[0,0,0],bt=b.translation||[0,0,0],ar=a.rotation||[0,0,0,1],br=b.rotation||[0,0,0,1],delta=src.translation.map((x,j)=>x-bt[j]),q=qmul([-br[0],-br[1],-br[2],br[3]],src.rotation);return {translation:at.map((x,j)=>x+delta[j]*(j===0?-1:1)),rotation:qmul(ar,[q[0],-q[1],-q[2],q[3]]),scale:src.scale.map((x,j)=>x*(a.scale||[1,1,1])[j]/(b.scale||[1,1,1])[j])};});
+ }
+ return values.map((v,i)=>{const {translation:t,rotation:r,scale}=values[twin[i]??i];return {translation:[-t[0],t[1],t[2]],rotation:[r[0],-r[1],-r[2],r[3]],scale};});
+}
+function mirrorClip(model,name){return !!window.JAYOSportMotion?.mirrorSoccer(model.athlete,name);}
+// Smooth periodic interpolation of the authored neutral, upper and lower
+// idle poses. At every beat boundary the base pose and velocity are continuous.
+function idleLoopKeys(model,t){
+ const beat=model.clips.Idle.idleBeat;let phase=((t/beat)%1+1)%1;
+ if(phase<1e-8||1-phase<1e-8)return [0,0,0];
+ const q=phase*4,k=Math.min(3,Math.floor(q)),x=q-k,w=x*x*(3-2*x),keys=[0,beat*.48,0,beat,0];
+ return [keys[k],keys[k+1],w];
+}
+function sampleCorrectives(model,clip,t,out){
+ out.fill(0);
+ const desc=model.clips[clip],base=desc?.base||(desc?.procedural?'Idle':clip);const frames=model.corrections?.clips?.[base]?.frames; if(desc?.procedural&&!desc.base)t=0;if(!frames?.length)return false;
+ function add(s,w){if(w<=0)return;const fac=s.scale*w;for(let i=0;i<s.count;i++){let p=s.indices[i]*3,q=i*3;out[p]+=s.deltas[q]*fac;out[p+1]+=s.deltas[q+1]*fac;out[p+2]+=s.deltas[q+2]*fac;}}
+ function addAt(time,mix){
+  if(mix<=0)return;const f=1+time*model.corrections.fps;let k=0;while(k<frames.length-1&&frames[k+1].frame<=f)k++;
+  const a=frames[k],b=frames[Math.min(k+1,frames.length-1)],w=a===b?0:Math.max(0,Math.min(1,(f-a.frame)/(b.frame-a.frame)));
+  add(a,(1-w)*mix);if(b!==a)add(b,w*mix);
+ }
+ if(clip==='Idle'&&desc.idleBeat){const [a,b,w]=idleLoopKeys(model,t);addAt(a,1-w);addAt(b,w);}else addAt(t,1);
+ if(mirrorClip(model,clip)&&model.mirrorMap){const src=model.mirrorScratch;src.set(out);for(let i=0;i<model.mirrorMap.length;i++){const j=model.mirrorMap[i]*3,k=i*3;if(j<0){out[k]=out[k+1]=out[k+2]=0;}else{out[k]=-src[j];out[k+1]=src[j+1];out[k+2]=src[j+2];}}}
+ return true;
+}
+function sample(c,t){let x=c.input,y=c.output,n=c.n;let i=0;while(i<x.length-1&&x[i+1]<=t)i++;if(i===x.length-1||c.kind==='STEP')return Array.from(y.slice(i*n,i*n+n));let f=(t-x[i])/(x[i+1]-x[i]);f=Math.max(0,Math.min(1,f));let a=Array.from(y.slice(i*n,i*n+n)),b=Array.from(y.slice((i+1)*n,(i+2)*n));if(c.path==='rotation'){if(dot(a,b)<0)b=b.map(v=>-v);return norm(a.map((v,k)=>v+(b[k]-v)*f));}return a.map((v,k)=>v+(b[k]-v)*f);}
+// Original reusable bone-space evade clips: larger silhouette, identical root travel.
+// A slimmer fighter's shoulders are closer together, and the racket moves in with the hand. How far, against the shared body.
+function gripShift(model){
+ if(model.gripShift===undefined){const k=model.skin.joints.findIndex(j=>model.j.nodes[j].name==='hand.R'),b=model.ibm.slice(k*16,k*16+16);model.gripShift=model.racket?.655-(b[0]*b[12]+b[1]*b[13]+b[2]*b[14]):0;}
+ return model.gripShift;
+}
+// Which way the bat or racket points from the right hand, when the hand is turned by q.
+function batReach(model,q){
+ if(!model.batReach){
+  const k=model.skin.joints.findIndex(j=>model.j.nodes[j].name==='hand.R'),b=model.ibm.slice(k*16,k*16+16),[x,y,z]=model.racket?RACKET_TIP:BAT_TIP;
+  const sx=x+gripShift(model);model.batReach=[0,1,2].map(i=>b[i]*sx+b[4+i]*y+b[8+i]*z+b[12+i]);
+ }
+ const p=model.batReach,u=q.slice(0,3),c=cross(u,p),d=cross(u,c);return p.map((v,i)=>v+2*q[3]*c[i]+2*d[i]);
+}
+function evadePose(model,name,t){
+ const values=pose(model,model.clips.Idle,0),dir=model.evadeDir;
+ const curve=(a,b,x)=>{let z=Math.max(0,Math.min(1,(x-a)/(b-a)));return z*z*(3-2*z)};
+ const up=curve(.06,.37,t),down=1-curve(.66,1,t),a=up*down,anticipate=curve(0,.09,t)*(1-curve(.09,.24,t));
+ const bone=n=>values[model.j.nodes.findIndex(x=>x.name===n)];
+ const mulQ=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function rot(n,x,y,z){let v=bone(n);if(!v)return;for(let [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mulQ(v.rotation,q)}}
+ function translate(n,x,y,z){let v=bone(n);if(v)v.translation=v.translation.map((k,i)=>k+[x,y,z][i]);}
+ if(name==='Sidestep_Dodge'&&useRetargetMotion(model)){
+  return explosiveSidestep(model,values,t,dir);
+ }else if(name==='Sidestep_Dodge'){
+  translate('pelvis',dir*.57*a,-.095*a-.07*anticipate,.22*a);
+  rot('pelvis',0,.18*dir*a,-.22*dir*a);rot('spine',.17*a,0,-.29*dir*a);rot('chest',0,-.30*dir*a,.22*dir*a);
+  rot('thigh.L',-.27*a,0,.24*dir*a);rot('thigh.R',.20*a,0,.23*dir*a);
+  rot('shin.L',.34*a,0,0);rot('shin.R',.26*a,0,0);
+  rot('upper_arm.L',.15*a,0,.20*a);rot('upper_arm.R',-.16*a,0,-.18*a);
+ }else if(name==='Duck_Dodge'){
+  // V116: a fast, grounded slip under the incoming high shot. The defending
+  // athlete compresses through the knees, tucks the head, holds through the
+  // existing .48 pass key, then recovers; neither ankle leaves its rest anchor.
+  // Here the hips also travel as far to the side, and lean away from the ball, as in every other two-way dodge.
+  const d=curve(.035,.275,t)*(1-curve(.65,1,t));if(d<1e-8)return values;
+  const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+  model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+  const add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+  const rotate=(q,p)=>{const u=q.slice(0,3),v=cross(u,p);return add(p,add(scale(v,2*q[3]),scale(cross(u,v),2)));};
+  function world(name){let i=ids.get(name),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mulQ(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+  const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+  function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;bone(name).rotation=parent?mulQ(inv(world(parent).q),q):q;}
+  function aim(n,child,target){const A=world(n),B=world(child);orient(n,mulQ(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+  function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+  const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R','hand.L','hand.R','forearm.L','forearm.R'])rest[n]=world(n);
+  translate('pelvis',dir*.36*d,-.54*d,-.13*d);rot('pelvis',.15*d,0,0);
+  rot('spine',.63*d,0,-.20*dir*d);rot('chest',.37*d,.035*dir*d,0);rot('neck',.14*d,0,0);rot('head',-.08*d,0,0);
+  // Two-bone IK anchors both feet in world space; restore boot orientations so
+  // the action reads as a squat rather than sinking the character below ground.
+  for(const side of ['L','R']){
+   const foot='foot.'+side,shin='shin.'+side,thigh='thigh.'+side,sign=side==='L'?1:-1;
+   solve(thigh,shin,foot,rest[foot].p,add(rest[shin].p,[sign*.18*d,0,.75*d]));orient(foot,rest[foot].q);
+  }
+  if(useRetargetMotion(model)){
+   // New rigs have different elbow axes; avoid antiparallel wrist IK flips.
+   // Shoulder-led symmetrical brace, fixed wrist, equipment stays carried.
+   for(const side of ['L','R']){
+    if(recoverEquipmentHand(model)===side)continue;
+    const sign=side==='L'?1:-1;
+    rot('upper_arm.'+side,-.72*d,0,sign*.32*d);
+    rot('forearm.'+side,-.46*d,0,0);
+   }
+  }else{
+  // Brace hands in front of the body. Cricket keeps the bat on its dominant
+  // hand and rotates the blade up and outward to clear both the floor and head.
+  for(const side of ['L','R']){
+   const hand='hand.'+side,fore='forearm.'+side,upper='upper_arm.'+side,sign=side==='L'?1:-1;
+   const bat=model.hasBat&&side==='R';const delta=bat?[-.14*d,-.12*d,.34*d]:[-sign*.20*d,.06*d,.40*d];
+   const target=add(rest[hand].p,delta),pole=add(rest[fore].p,[sign*.34*d,-.10*d,.32*d]);
+   solve(upper,fore,hand,target,pole);
+   if(bat){const old=norm(batReach(model,rest[hand].q)),out=norm([-.95,.28,.72]);const direction=norm(add(scale(old,1-d),scale(out,d)));orient(hand,mulQ(swing(old,direction),rest[hand].q));}
+   else orient(hand,mulQ(swing([0,-1,0],[0,-1,.65*d]),rest[hand].q));
+  }
+  // Haaland duck V2: match the extended-arm brace on the right of the review
+  // camera (the athlete's left) across both arms and wrists. Fade the correction in and out so the
+  // original ready stance and timing remain intact.
+  if(useRetargetMotion(model)&&!recoverEquipmentHand(model)){
+   const mix=d*d*(3-2*d);
+   for(const name of ['upper_arm','forearm','hand']){
+    const right=bone(name+'.R'),left=bone(name+'.L'),q=left.rotation;
+    let reflected=[q[0],-q[1],-q[2],q[3]];
+    if(dot(right.rotation,reflected)<0)reflected=reflected.map(x=>-x);
+    right.rotation=norm(right.rotation.map((x,i)=>x+(reflected[i]-x)*mix));
+   }
+  }
+  }
+ }else {
+  let jump=Math.sin(Math.PI*curve(.12,.86,t));translate('pelvis',dir*.40*a,.60*jump-.16*anticipate,-.04*a);
+  rot('spine',.13*a,0,-.16*dir*a);rot('thigh.L',-.48*a,0,0);rot('thigh.R',-.37*a,0,0);
+  rot('shin.L',.55*a,0,0);rot('shin.R',.47*a,0,0);rot('foot.L',-.16*a,0,0);rot('foot.R',-.16*a,0,0);
+  if(name==='Jump_Dodge'&&useRetargetMotion(model)){
+   // Knee tuck accent during flight only, with the existing hip trajectory and landing clock.
+   for(const side of ['L','R']){
+    rot('thigh.'+side,-.60*jump,0,0);rot('shin.'+side,.65*jump,0,0);rot('foot.'+side,-.05*jump,0,0);
+   }
+  }
+  rot('upper_arm.L',.17*a,0,.23*a);rot('upper_arm.R',.17*a,0,-.23*a);
+  if(name==='Jump_Dodge'&&useRetargetMotion(model)){
+   // Simple shoulder-led overhead lift. Keep the elbow and wrist local
+   // rotations fixed to the baseline throughout the entire dodge.
+   const lift=curve(.075,.36,t)*(1-curve(.60,.90,t));
+   for(const side of ['L','R']){
+    if(recoverEquipmentHand(model)===side)continue;
+    const sign=side==='L'?1:-1,arm=bone('upper_arm.'+side),angle=sign*2.70*lift;
+    const q=[0,0,Math.sin(angle/2),Math.cos(angle/2)];
+    arm.rotation=mulQ(q,arm.rotation);
+   }
+   // Bring the raised fists slightly inward toward a narrow overhead guard.
+   // Turn the entire arm at its shoulder; the elbow and wrist are untouched.
+   const align=curve(.56,1,lift);
+   if(align>1e-8){
+    const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+    model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+    function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mulQ(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+    const inv=q=>[-q[0],-q[1],-q[2],q[3]],head=world('head').p;
+    for(const side of ['L','R']){
+     if(recoverEquipmentHand(model)===side)continue;
+     const upper='upper_arm.'+side,hand='hand.'+side,sign=side==='L'?1:-1,A=world(upper),B=world(hand);
+     const from=norm(sub(B.p,A.p)),to=norm(sub([head[0]+sign*.44,head[1]+.56,head[2]+.11],A.p));
+     const d=Math.max(-1,Math.min(1,dot(from,to)));if(d<-.999)continue;
+     const swing=norm([...cross(from,to),1+d]),mixed=norm([swing[0]*align,swing[1]*align,swing[2]*align,1+(swing[3]-1)*align]);
+     const parent=world(model.j.nodes[parents.get(ids.get(upper))].name).q;
+     bone(upper).rotation=mulQ(inv(parent),mulQ(mixed,A.q));
+    }
+    // Keep the fists directed in toward the center rather than splayed
+    // outward. The wrist is aligned to the forearm with only a slight inward
+    // bias; no shoulder, elbow or grip choreography is added.
+    for(const side of ['L','R']){
+     if(recoverEquipmentHand(model)===side||!ids.has('grip.'+side))continue;
+     const hand='hand.'+side,fore='forearm.'+side,grip='grip.'+side,sign=side==='L'?1:-1;
+     const A=world(fore),B=world(hand),C=world(grip);
+     const from=norm(sub(C.p,B.p)),armAxis=norm(sub(B.p,A.p));
+     const to=norm([-sign*.10,armAxis[1],armAxis[2]]);
+     const d=Math.max(-1,Math.min(1,dot(from,to)));if(d<-.999)continue;
+     const swing=norm([...cross(from,to),1+d]),mixed=norm([swing[0]*align,swing[1]*align,swing[2]*align,1+(swing[3]-1)*align]);
+     bone(hand).rotation=mulQ(inv(A.q),mulQ(mixed,B.q));
+    }
+   }
+  }
+
+ }
+ return values;
+}
+// Pose-only choreography. No lateral root translation, collision or timing changes.
+// Intros are posed by pointing each arm, and the bat, in a direction: x is the fighter's left, y up, z forward.
+// Every one starts and ends exactly in the idle pose.
+function introPose(model,name,u){
+ const v=poseRaw(model,model.clips.Idle,0),ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),up=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>up.set(k,i)));
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const world=n=>{let i=typeof n==='number'?n:ids.get(n),chain=[],m=I(),q=[0,0,0,1];while(i!==undefined){chain.unshift(i);i=up.get(i);}for(const k of chain){const a=v[k];m=mul(m,trs(a.translation,a.rotation,a.scale));q=mq(q,a.rotation);}return {m,q,p:[m[12],m[13],m[14]]};};
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},hold=(a,b,c,d)=>ease((u-a)/(b-a))*(1-ease((u-c)/(d-c)));
+ function rot(n,x,y,z){const a=v[ids.get(n)];if(!a)return;for(const [i,k] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ // Turn bone n in the world so that `from` moves k of the way to `to`.
+ function turn(n,from,to,k){
+  const a=norm(from),b=norm(to),c=Math.max(-1,Math.min(1,dot(a,b)));let x=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];if(Math.hypot(...x)<1e-5)return;x=norm(x);
+  const half=Math.acos(c)*k/2,q=[...x.map(e=>e*Math.sin(half)),Math.cos(half)],bone=v[ids.get(n)],p=world(up.get(ids.get(n))).q;bone.rotation=mq(mq(mq(inv(p),q),p),bone.rotation);
+ }
+ const aim=(n,child,to,k)=>{const a=world(n).p,b=world(child).p;turn(n,b.map((x,i)=>x-a[i]),to,k);};
+ const arm=(s,upper,fore,k)=>{aim('upper_arm.'+s,'forearm.'+s,upper,k);aim('forearm.'+s,'hand.'+s,fore,k);};
+ // The bat or racket is fixed to the right hand.
+ const bat=(to,k)=>{if(model.hasBat)turn('hand.R',batReach(model,world('hand.R').q),to,k);};
+ // Roll a bone about its own length.
+ const twist=(n,child,angle)=>{const a=world(n),b=world(child).p,x=norm(b.map((e,i)=>e-a.p[i])),q=[...x.map(e=>e*Math.sin(angle/2)),Math.cos(angle/2)],bone=v[ids.get(n)],p=world(up.get(ids.get(n))).q;bone.rotation=mq(mq(mq(inv(p),q),p),bone.rotation);};
+ const beat=(at,w)=>Math.max(0,1-Math.abs(u-at)/w);
+ if(name.endsWith('_Win')){
+  // Up in a third of a second, then two pumps per loop, so the end meets the start of the loop.
+  const k=ease((u-.02)/.20),pump=u>1/3?.5-.5*Math.cos((u-1/3)*Math.PI*6):0,jump=Math.sin(Math.PI*Math.max(0,Math.min(1,(u-.05)/.22))),hip=v[ids.get('pelvis')];
+  hip.translation=[hip.translation[0],hip.translation[1]+.30*jump+.03*pump,hip.translation[2]];
+  for(const s of ['L','R']){rot('thigh.'+s,-.35*jump,0,0);rot('shin.'+s,.75*jump,0,0);}
+  rot('spine',-.07*k,0,0);rot('chest',-.09*k-.04*pump,0,0);
+  if(name==='Kohli_Win'){
+   rot('head',-.12*k,.10*k,0);arm('R',[-.62,.78,.12],[-.12,1,.10],k);bat([-.18,1,.05],k);arm('L',[.86,.42+.30*pump,.22],[.12,1,.18],k);
+  }else if(name==='Van_Dijk_Win'){
+   rot('head',-.14*k-.06*pump,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.90,.02+.14*pump,.22],[x*.42,.88+.16*pump,.30],k);
+  }else if(name==='Alcaraz_Win'){
+   // Racket up in one hand, the other cupped at his ear to hear the crowd.
+   rot('head',-.08*k,.10*k,(.07+.05*pump)*k);arm('R',[-.62,.70+.12*pump,.16],[.06,1,.16],k);bat([.62,.80,.10],k);arm('L',[.90,.34,.26],[-.62,.72-.06*pump,-.06],k);
+  }else if(name==='Ronaldo_Win'){
+   // Leans toward the crowd with his right hand at his ear, listening; his left fist beats in front of his shoulder.
+   rot('head',-.05*k,-.20*k,-.16*k-.04*pump);arm('R',[-.80,.16,.30],[.60,.80,-.02],k);arm('L',[.72,-.50+.12*pump,.36],[-.22,.86,.40],k);
+  }else if(name==='James_Win'){
+   // Lowers a crown onto his own head, then holds it there. The hands stay beside the face, never in front of it.
+   const set=ease((u-.12)/.20);rot('head',-.10*k,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*(.86+.06*set),.62-.34*set+.08*pump,.02],[-x*(.10+.42*set),1,.06],k);
+  }else if(name==='Barkley_Win'){
+   // Right fist up, arm bent. Then his end zone dance from the snow game: bent low, knees high, arms swinging wide, a step every quarter second.
+   // Three swings per loop, and back to the raised fist.
+   const s=u*3,d=ease((s-1)/.16)*(1-ease((s-2.52)/.18)),f=((s-1)/.52+2)%1,step=Math.sin(2*Math.PI*f),up=k*(1-d);
+   const swing=keys=>{const i=Math.floor(f*3)%3,q=ease(f*3-Math.floor(f*3)),a=keys[i],b=keys[(i+1)%3];return a.map((x,j)=>x.map((y,n)=>y+(b[j][n]-y)*q));};
+   const mix=(a,b)=>a.map((x,i)=>x+(b[i]-x)*d);
+   hip.translation=[hip.translation[0],hip.translation[1]+d*(.07*Math.abs(step)-.02),hip.translation[2]];
+   for(const [n,l] of [['L',Math.max(0,step)],['R',Math.max(0,-step)]]){rot('thigh.'+n,-1.05*l*d,0,0);rot('shin.'+n,1.35*l*d,0,0);rot('foot.'+n,.25*l*d,0,0);}
+   rot('spine',.30*d,.16*step*d,-.06*d);rot('chest',.28*d,.22*step*d,-.08*d-.05*step*d);rot('head',-.16*up-.34*d,-.18*step*d,.06*d);
+   // Each swing: both arms wide, then right elbow back and left hand in front, then right arm down and left arm flung out.
+   const R=swing([[[-.74,-.60,.05],[-.26,-.55,.70]],[[-.72,-.22,-.55],[-.20,.12,.95]],[[-.42,-.85,.20],[-.05,-.92,.38]]]),L=swing([[[.74,-.55,.30],[.22,-.62,.70]],[[.66,-.28,.66],[-.62,.16,.70]],[[.72,.18,.62],[.34,.66,.60]]]);
+   arm('R',mix([-.72,.70+.06*pump,.10],R[0]),mix([-.10,1,.10],R[1]),k);arm('L',mix([.80,-.52,.36],L[0]),mix([-.88,.34,.46-.34*pump],L[1]),k);
+  }else if(name==='Nadal_Win'){
+   // Leans back and roars, racket hand and free fist both pumping beside his head. Written right-handed, like every pose here.
+   rot('spine',-.10*k,0,0);rot('head',-.10*k,0,-.06*pump*k);arm('R',[-.66,.24+.12*pump,.20],[.02,1,.18],k);bat([.80,.62,.10],k);arm('L',[.76,.08+.34*pump,.34],[-.16,1,.20],k);
+  }else if(name==='Donnarumma_Win'){
+   rot('head',-.12*k,0,0);for(const [s,x] of [['L',1],['R',-1]])arm(s,[x*.86,.50+.22*pump,.12],[x*.34,1,.14],k);
+  }else{
+   rot('head',-.10*k,0,0);for(const [s,x] of [['L',1],['R',-1]]){arm(s,[x*.88,.42+.34*pump,.12],[x*.16,1,.14],k);twist('forearm.'+s,'hand.'+s,-x*.95*k);twist('hand.'+s,'grip.'+s,-x*.62*k);}
+  }
+ }else if(name==='Haaland_Flex'){
+  const k=hold(.02,.24,.80,.98),pump=ease(beat(.42,.13))+ease(beat(.66,.13));
+  rot('spine',-.10*k-.05*pump,0,0);rot('chest',-.10*k-.08*pump,0,0);rot('head',.05*k,.30*hold(.30,.44,.56,.70)-.30*hold(.56,.70,.80,.96),0);
+  for(const [s,x] of [['L',1],['R',-1]]){arm(s,[x*.95,.18+.22*pump,.10],[-x*(.22+.26*pump),1,.12],k);twist('forearm.'+s,'hand.'+s,-x*.95*k);twist('hand.'+s,'grip.'+s,-x*.62*k);aim('hand.'+s,'grip.'+s,[-x*.75,.66,0],.6*k);} // fists curl in toward the head
+ }else if(name==='Kohli_Bat_Raise'){
+  const k=hold(.02,.28,.80,.98),pump=ease(beat(.46,.12))+ease(beat(.68,.12));
+  rot('spine',-.08*k,0,0);rot('chest',-.08*k,0,0);rot('head',-.22*k,0,0);
+  arm('R',[-.62,.76,.16],[-.02,1,.12],k);bat([.97,.22,.05],k);arm('L',[.80,-.30+.30*pump,.35],[.20,1,.30],k);
+ }else if(name==='Van_Dijk_Arms_Folded'){
+  const k=hold(.02,.26,.82,.98),nod=ease(beat(.52,.12))+.6*ease(beat(.72,.09));
+  rot('spine',-.05*k,0,0);rot('chest',-.06*k,0,0);rot('head',-.10*k+.30*nod,0,0);
+  arm('L',[.42,-.78,.50],[-.93,.16,.36],k);arm('R',[-.42,-.86,.40],[.93,.22,.30],k);
+ }else if(name==='Tennis_Intro'||name==='Baseball_Intro'){
+  // Swings the racket or bat loose, left and right, then points it at the opponent.
+  const k=hold(.02,.24,.80,.98),point=ease((u-.50)/.14)*(1-ease((u-.80)/.16)),swing=(ease(beat(.20,.12))-ease(beat(.38,.12)))*(1-point);
+  rot('spine',.06*k,.10*point+.14*swing,0);rot('head',-.05*k,-.10*swing,0);arm('R',[-.42-.16*swing,-.72+.50*point,.42+.45*point],[.10-.45*swing,-.05+.10*point,1],k);bat([.10-.85*swing,.72-.50*point,.60+.40*point],k);arm('L',[.72,-.62,.20],[-.30,-.10,.85],k*.7);
+ }else if(name==='Track_Intro'){
+  const k=hold(.02,.23,.78,.98),drive=ease(beat(.48,.20));
+  rot('spine',.25*k,0,0);rot('chest',.14*k,0,0);rot('head',-.12*k,0,0);
+  for(const s of ['L','R']){rot('thigh.'+s,-.22*k,0,0);rot('shin.'+s,.40*k,0,0);}
+  arm('R',[-.28,-.65,-.52],[.08,.18,.98],k);arm('L',[.26,-.62,.60],[.12,.70,.60],k);
+  rot('chest',-.12*drive,.17*drive,0);
+ }else if(name==='Soccer_Intro'){
+  const k=hold(.02,.24,.80,.98),wave=Math.sin((u-.24)*Math.PI*6)*hold(.22,.32,.70,.82);
+  rot('chest',-.05*k,.10*k,0);rot('head',-.05*k,0,.05*k);arm('L',[.70,.68,.15],[.10+.45*wave,1,.10],k);
+ }else if(name==='Basketball_Intro'){
+  // Right fist to the heart twice, then one arm straight up.
+  const k=hold(.02,.18,.82,.98),up=ease((u-.50)/.14),thump=ease(beat(.27,.06))+ease(beat(.41,.06));
+  rot('spine',-.05*k*up,0,0);rot('chest',-.06*k*up+.05*thump,0,0);rot('head',(-.22*up+.08*thump)*k,0,0);
+  arm('R',[-.45*(1-up)-.30*up,-.80*(1-up)+.92*up,.42+.16*thump-.30*up],[.80*(1-up)-.02*up,.44*(1-up)+up,.42+.30*(1-thump)*(1-up)-.34*up],k);arm('L',[.55,-.82,.12],[.10,-.90,.45],k*.7);
+ }else if(name==='Cricket_Intro'){
+  const k=hold(.02,.28,.74,.98);
+  rot('spine',.05*k,.10*k,0);arm('R',[-.35,-.25,.95],[.05,.06,1],k);bat([.05,.22,1],k);rot('head',-.04*k,0,0);
+ }else if(name==='Gridiron_Intro'){
+  // The first down signal: the arm comes up, then chops down to point straight ahead.
+  const k=hold(.02,.22,.80,.98),chop=ease((u-.38)/.10);
+  rot('spine',.06*k*chop,.12*k*chop,0);rot('head',-.05*k,-.08*k*chop,0);arm('R',[-.42+.24*chop,.62-.62*chop,.30+.66*chop],[.02,1-.98*chop,.10+.90*chop],k);arm('L',[.72,-.66,.20],[-.55,-.30,.62],k*.6);
+ }else if(name==='Kohli_Bat_Twirl'){
+  // One full turn of the bat beside him, clear of his face, then it stops dead, pointing at the opponent.
+  const k=hold(.0,.18,.84,1),spin=ease((u-.14)/.44)*Math.PI*2,point=ease((u-.54)/.12);
+  rot('chest',-.05*k,-.10*k,0);arm('R',[-.80+.35*point,-.30+.20*point,.50+.35*point],[-.25+.25*point,.55-.40*point,.80+.20*point],k);
+  const a=Math.PI/2+spin,ring=[-.50*Math.cos(a),Math.sin(a),.86*Math.cos(a)];bat(ring.map((x,i)=>x*(1-point)+[.05,.30,1][i]*point),k);arm('L',[.70,-.55,.10],[-.55,-.35,.60],k*.8);
+ }
+ return v;
+}
+function choreoPose(model,c,t){
+ if(c.intro||c.win)return introPose(model,c.procedural,Math.max(0,Math.min(1,t/c.duration)));
+ const name=c.procedural,u=Math.max(0,Math.min(1,t/(c.duration||1))),wave=Math.sin(Math.PI*2*u),ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const env=Math.sin(Math.PI*u),entry=1-ease(u),ready=ease(u),contact=15/24;
+ let v=c.base?pose(model,model.clips[c.base],Math.min(t,model.clips[c.base].duration),true):poseRaw(model,model.clips.Idle,0);
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function rot(n,x,y,z){const a=get(n);if(!a)return;for(const [i,k] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ function jointY(n){let k=ids.get(n),chain=[];while(k!==undefined){chain.unshift(k);k=parents.get(k);}let m=I();for(const i of chain){const a=v[i];m=mul(m,trs(a.translation,a.rotation,a.scale));}return m[13];}
+ const floor=Math.min(jointY('foot.L'),jointY('foot.R')),hip=get('pelvis');
+ const crouch=(a)=>{for(const side of ['L','R']){rot('thigh.'+side,-.28*a,0,0);rot('shin.'+side,.51*a,0,0);rot('foot.'+side,-.20*a,0,0);}rot('spine',.34*a,0,0);rot('chest',.12*a,0,0);};
+ const batCarry=(a,w=0)=>{if(model.hasBat){rot('upper_arm.R',(.38-.22*w)*a,0,-.38*a);rot('forearm.R',-.16*a,0,0);rot('hand.R',(.25-.12*w)*a,0,-.46*a);}};
+ const arms=(a,w=0)=>{rot('upper_arm.L',(-.54+.35*w)*a,0,.16*a);rot('forearm.L',-.52*a,0,0);if(!model.hasBat){rot('upper_arm.R',(-.50-.35*w)*a,0,-.16*a);rot('forearm.R',-.48*a,0,0);}else batCarry(a,w);};
+ // The approved shared motions use each Meshy rig's joint lengths and actual foot anchors.
+ if(c.retargetRevision&&useRetargetMotion(model)){
+  if(name==='Backward_Dodge')return backwardSpringPose(model,v,u);
+  if(name==='Capture_Ready')return plantedCaptureReady(model,v,u);
+  if(name==='Capture_Control'){const r=model.clips.Capture_Ready;return plantedCaptureControl(model,pose(model,r,r.duration,true),u);}
+  if(name==='Failed_Rally')return desperateRallyReach(model,v,u);
+  if(name==='Arena_Entrance')return confidentArenaEntrance(model,v,t,c.duration);
+  if(name==='Switch_Out'||name==='Switch_In')return explosiveSwitchPose(model,v,t,c.duration,name);
+  if(name==='Victory')return explosiveVictory(model,v,t,c.duration);
+  if(name==='Defeat')return emotionalDefeat(model,v,t,c.duration);
+ }
+ // Track athletes use sprint biomechanics and a JAYO kinetic impulse, never a soccer kick.
+ if(c.sportSpec?.sport==='track'){
+   const st=c.sportSpec.style,prep=st==='ready'||st==='control',dodge=['flash','afterimage','recovery'].includes(st);
+   const rich=model.athlete?.id==='women-track-shacarri-richardson',ult=['cyclone','nitro'].includes(st);
+   const far=['topSpeed','finish'].includes(st),close=['velocity','mirage'].includes(st);
+   const phase=prep?ready:Math.sin(Math.PI*u),s=Math.sin(2*Math.PI*(u*(rich?2.35:1.8)-.12));
+   const load=Math.sin(Math.PI*Math.min(1,u/.38))*(u<.38?1:0);
+   const release=Math.max(0,1-Math.abs(u-contact)/.19),bounce=(.04+.04*Math.abs(s))*phase;
+   const stride=(far?1.10:close?.62:ult?1.0:.89)*phase;
+   const dir=(st==='mirage'||st==='afterimage'||st==='nitro')?-1:1;
+   rot('spine',(.35*phase+.18*load)-.22*release,0,dir*(dodge?.24:.10)*phase);
+   rot('chest',.15*phase,(ult?.70:.26)*dir*release+(rich?.18:.10)*s*phase,dir*.08*phase);
+   rot('neck',-.11*phase,0,0);rot('head',-.09*phase,.07*s*phase,0);
+   if(dodge){rot('pelvis',0,dir*.24*phase,dir*.13*phase);rot('chest',-.18*phase,dir*.30*phase,0);}
+   for(const [side,k] of [['L',s],['R',-s]]){
+     const sign=side==='L'?1:-1,front=Math.max(0,k),back=Math.max(0,-k);
+     rot('thigh.'+side,(-1.10*front+.58*back)*stride-.22*load,0,dodge?sign*.24*phase:sign*.04*phase);
+     rot('shin.'+side,(.16+1.0*front+.30*back)*stride+.38*load,0,0);rot('foot.'+side,-.23*front*stride,0,0);
+     rot('upper_arm.'+side,(.85*k-.32*release)*stride,sign*(ult?.45:.10)*release,sign*(.14+.35*release)*phase);
+     rot('forearm.'+side,-(.56+.28*back)*phase+.32*release,0,0);
+   }
+   if(prep){crouch(.45*phase);arms(.65*phase);}
+   if(hip){const lowest=Math.min(jointY('foot.L'),jointY('foot.R'));hip.translation=[hip.translation[0],hip.translation[1]+Math.max(-.35,Math.min(.35,floor-lowest+bounce)),hip.translation[2]];}
+   return v;
+ }
+ // Sport-separated windup and rally choreography. Arm/bat and foot contact
+ // at the authored keyframe are never changed; only the loading and recovery
+ // silhouettes receive extra motion. No change to root X/Z, target or clock.
+ if(c.sportSpec){
+   const spec=c.sportSpec,cricket=spec.sport==='cricket';
+   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   if(c.base){
+    if(reduced||Math.abs(t-contact)<1e-7)return v;
+    const before=t<contact,p=before?t/contact:(t-contact)/Math.max(.001,c.duration-contact);
+    const a=Math.sin(Math.PI*Math.max(0,Math.min(1,p)));
+    const power=spec.style==='ultimate'?1.28:spec.style==='power'?1.08:spec.style==='return'?.78:.86,k=power*a;
+    if(cricket){
+      // Bat is bound to the right-hand joint. Preserve arm/wrist grip geometry
+      // from the authored stroke, and coil the whole upper body as one unit.
+      const low=spec.style==='sweep',drive=spec.style==='drive'||spec.style==='return';
+      rot('pelvis',low?.13*k:.04*k,(before?-.20:.18)*k,0);
+      rot('spine',(before?(low?.32:.11):.15)*k,(before?-.18:.20)*k,0);
+      rot('chest',(before?-.10:.12)*k,(before?-.32:.36)*k,(before?-.13:.11)*k);
+      if(low){rot('thigh.L',-.24*k,0,.08*k);rot('shin.L',.30*k,0,0);}
+      else if(!drive){rot('thigh.R',.13*k,0,-.05*k);rot('shin.R',.18*k,0,0);}
+      // A composed head and balanced lead leg read as a real batting setup.
+      rot('neck',-.06*k,(before?.10:-.08)*k,0);
+    }else{
+      const header=spec.style==='header',curve=spec.style==='curve';
+      rot('pelvis',0,(before?-.29:.31)*k,(before?-.11:.10)*k);
+      rot('spine',(before?(header?-.31:-.16):.20)*k,(curve?.20:.10)*k,0);
+      rot('chest',(before?-.13:.17)*k,(before?-.23:.24)*k,.08*k);
+      if(header){rot('thigh.L',-.19*k,0,0);rot('thigh.R',-.19*k,0,0);rot('shin.L',.25*k,0,0);rot('shin.R',.23*k,0,0);}
+      else{rot('thigh.R',(before?.30:-.18)*k,0,0);rot('shin.R',(before?.34:.12)*k,0,0);rot('foot.R',-.10*k,0,0);}
+      rot('upper_arm.L',(before?-.32:.18)*k,0,.27*k);rot('upper_arm.R',(before?.24:-.20)*k,0,-.22*k);
+    }
+   }else{
+    if(reduced)return v;
+    const a=spec.phase==='ready'?ready:Math.min(1,ease(u*3.7));
+    if(cricket){
+      // Receive with the compact authored drive preparation rather than
+      // the generic hand catch. The bat never detaches from its grip.
+      const loaded=pose(model,model.clips.Cover_Drive,spec.phase==='ready'?.18:.27);
+      v=blendPose(v,loaded,(spec.phase==='ready'?.68:.90)*a);
+      rot('spine',.07*a,-.12*a,0);rot('chest',.09*a,-.14*a,0);
+      rot('thigh.L',-.09*a,0,0);rot('shin.L',.15*a,0,0);
+    }else{
+      // One planted leg and a light elevated trapping foot, arms as balance.
+      rot('thigh.L',-.16*a,0,.04*a);rot('shin.L',.28*a,0,0);
+      rot('thigh.R',-(spec.phase==='ready'?.36:.67)*a,0,-.12*a);
+      rot('shin.R',.36*a,0,0);rot('foot.R',-.22*a,0,0);
+      rot('pelvis',0,-.18*a,-.08*a);rot('spine',.20*a,0,.11*a);
+      rot('upper_arm.L',-.24*a,0,.42*a);rot('upper_arm.R',.18*a,0,-.39*a);
+      rot('forearm.L',-.24*a,0,0);rot('forearm.R',-.29*a,0,0);
+    }
+   }
+   // Restore original support height (including original header jump height).
+   const h=get('pelvis'),lowest=Math.min(jointY('foot.L'),jointY('foot.R'));
+   if(h)h.translation=[h.translation[0],h.translation[1]+Math.max(-.35,Math.min(.30,floor-lowest)),h.translation[2]];
+   return v;
+ }
+ // Exact authored release for both derived attacks. Only the anticipatory
+ // silhouette and follow-through differ from the underlying attack.
+ if(name==='Rally_Return'||name==='Ultimate_Attack'){
+   if(Math.abs(t-contact)<1e-7||matchMedia('(prefers-reduced-motion: reduce)').matches)return v;
+   const phase=t<contact?t/contact:(t-contact)/Math.max(.001,c.duration-contact),a=Math.sin(Math.PI*Math.max(0,Math.min(1,phase)));
+   const big=name==='Ultimate_Attack',f=big?1:.65;
+   rot('spine',(t<contact?-.27:.20)*a*f,.20*a*f,0);rot('chest',(t<contact?-.20:.12)*a*f,-.30*a*f,.13*a*f);
+   rot('upper_arm.L',-(big?.68:.48)*a,0,.18*a);rot('forearm.L',-.25*a,0,0);
+   if(!model.hasBat)rot('upper_arm.R',.25*a,0,-.12*a);
+   return v;
+ }
+ // Glancing and failed returns that cause damage preserve the exact
+ // region-specific reaction and its corrective frames, adding only an
+ // early flinch or a defensive recoil accent.
+ if(c.base){
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return v;
+   const a=Math.sin(Math.PI*Math.min(1,u/.35))*.65;
+   rot('spine',(name.startsWith('Deflect')||name==='Glancing_Deflect'?-.18:.22)*a,0,.12*model.evadeDir*a);
+   rot('chest',.13*a,-.25*model.evadeDir*a,0);
+   if(!model.hasBat)rot('upper_arm.L',-.22*a,0,.18*a);
+   return v;
+ }
+ if(name==='Forward_Run'||name==='Backpedal'||name==='Arena_Entrance'||name==='Switch_In'||name==='Switch_Out'){
+   const walking=name==='Arena_Entrance'||name==='Switch_In'||name==='Switch_Out',a=walking?env:.88,back=name==='Backpedal',w=walking?Math.sin(4*Math.PI*u):wave;
+   rot('spine',(back?-.20:.32)*a,0,.045*w*a);rot('chest',.07*a,.13*w*a,0);
+   // Haaland backpedal: head and neck briefly recoil on alternate steps.
+   // The pulse resolves to the original pose between steps without changing
+   // footwork, root travel, cadence, or attack/defense timing.
+   if(back&&(model.athlete?.id===HAALAND||model.j.extras?.jayoRetarget)){const bob=Math.pow(Math.abs(w),1.35);rot('neck',-.12*bob,0,0);rot('head',-.15*bob,0,0);}
+
+   for(const [side,k] of [['L',w],['R',-w]]){const highKnee=name==='Forward_Run'&&(model.athlete?.id===HAALAND||model.j.extras?.jayoRetarget),f=Math.max(0,k),b=Math.max(0,-k);rot('thigh.'+side,(back?.58:highKnee?-1.58:-1.02)*f*a+(back?-.62:.56)*b*a,0,0);rot('shin.'+side,(.10+(highKnee?1.15:.84)*f+.42*b)*a,0,0);rot('foot.'+side,-.24*f*a,0,0);
+    if(side==='L'||!model.hasBat){rot('upper_arm.'+side,(highKnee?1.00:.62)*k*a,0,(side==='L'?.09:-.09)*a);rot('forearm.'+side,-(highKnee?.57+.17*b:.48)*a,0,0);}}
+   batCarry(a,-w);
+ }else if(name==='Brake_Stop'&&(model.athlete?.id===HAALAND||model.j.extras?.jayoRetarget)){
+   // Both heels plant at once, feet close and toes up. The motion resolves to
+   // the ready stance without changing the original brake clock.
+   const a=Math.sin(Math.PI*u),plant=Math.sin(Math.PI*Math.min(1,u*1.2));
+   brakeHeelPose(model,v,plant);
+   rot('spine',-.38*a,0,0);rot('chest',-.32*a,.035*a,0);
+   rot('neck',.12*a,0,0);rot('head',.06*a,0,0);
+   rot('upper_arm.L',-.55*a,0,.40*a);rot('upper_arm.R',-.40*a,0,-.40*a);
+   rot('forearm.L',-.55*a,0,0);rot('forearm.R',-.48*a,0,0);
+   return v;
+ }else if(name==='Pivot_Plant'||name==='Brake_Stop'||name==='Backward_Dodge'){
+   const a=name==='Backward_Dodge'?env:Math.sin(Math.PI*Math.min(1,u*1.35));crouch(.70*a);
+   const k=name==='Pivot_Plant'?1:name==='Backward_Dodge'?.8:0;
+   rot('pelvis',0,.33*model.evadeDir*a*k,-.10*model.evadeDir*a*k);rot('chest',name==='Backward_Dodge'?-.56*a:-.23*a,-.18*model.evadeDir*a*k,0);
+   rot('thigh.L',-.28*a,0,.16*a);rot('thigh.R',.16*a,0,-.12*a);arms(.66*a);
+ }else if(name==='Capture_Ready'||name==='Capture_Control'){
+   const a=name==='Capture_Ready'?ready:Math.min(1,ease(u*4));crouch(.60*a);
+   rot('chest',.16*a,0,0);arms(a);if(!model.hasBat){rot('upper_arm.L',-.22*a,0,-.15*a);rot('upper_arm.R',-.22*a,0,.15*a);}
+   if(name==='Capture_Control'){rot('spine',-.18*a,0,0);rot('forearm.L',-.40*a,0,0);if(!model.hasBat)rot('forearm.R',-.40*a,0,0);}
+ }else if(model.j.extras?.jayoGolf&&["Head_Clutch","Arm_Grab","Limp","Body_Recoil","Body_Shield"].includes(name)){
+  crouch(.5*env);rot("spine",.35*env,0,.22*env);rot("chest",.18*env,0,0);if(name==="Head_Clutch"){rot("upper_arm.L",-1.3*env,0,.35*env);rot("forearm.L",-1.2*env,0,0);}else if(name==="Arm_Grab"){rot("upper_arm.L",-.9*env,0,.5*env);rot("forearm.L",-1.1*env,0,0);}else if(name==="Limp"){rot("thigh.L",-.32*env,0,0);rot("shin.L",.65*env,0,0);}else arms(.5*env);
+ }else if(name==='Failed_Rally'){
+   crouch(.65*env);rot('spine',.38*env,0,.18*env*model.evadeDir);arms(.75*env,wave);
+ }else if(name==='Recover_Energy'&&useRecoverEnergy(model)){
+   return recoverEnergyPose(model,v,t,c.duration);
+ }else if(name==='Light_Fatigue'||name==='Recover_Energy'){
+   const a=name==='Light_Fatigue'?.18*(.6+.4*Math.sin(Math.PI*2*u)):.80*env;
+   crouch(a);rot('neck',.18*a,0,0);rot('upper_arm.L',.18*a,0,.20*a);if(!model.hasBat)rot('upper_arm.R',.18*a,0,-.20*a);else batCarry(.40*a);
+   if(name==='Light_Fatigue'&&useRetargetMotion(model)){
+    // One smooth breath per established 1.4-second beat. Chest rises on
+    // inhale, shoulders follow, then head nods slightly later on exhale.
+    // Upper body only: keep the original athletic base, feet and cadence.
+    const air=.5-.5*wave,late=.5-.5*Math.sin(2*Math.PI*(u-.09));
+    const chest=get('chest');chest.translation=[...chest.translation];
+    chest.translation[1]+=.14*air-.035;chest.translation[2]+=.035*(air-.5);
+    rot('spine',.065*(1-air)-.035*air,0,0);
+    rot('chest',.075*(1-air)-.13*air,0,0);
+    for(const side of ['L','R']){
+     if(recoverEquipmentHand(model)===side)continue;
+     const sign=side==='L'?1:-1,shoulder=get('upper_arm.'+side);
+     shoulder.translation=[...shoulder.translation];shoulder.translation[1]+=.025*air;
+     rot('upper_arm.'+side,.065*(1-air)-.028*air,0,sign*(.045+.055*air));
+     rot('forearm.'+side,.13+.055*(1-air),0,0);
+    }
+    rot('neck',.055*(1-late)-.04*late,0,0);
+    rot('head',.09*(1-late)-.04*late,0,0);
+   }
+ }else if(name==='Victory'){
+   const a=Math.min(1,ease(u*3)),pump=.15*Math.sin(u*Math.PI*5);
+   rot('spine',-.13*a,0,0);rot('upper_arm.L',(-1.7+pump)*a,0,.28*a);rot('forearm.L',-.68*a,0,0);
+   if(!model.hasBat){rot('upper_arm.R',(-1.48-pump)*a,0,-.27*a);rot('forearm.R',-.68*a,0,0);}else batCarry(.9*a,-.7);
+ }else if(name==='Defeat'){
+   crouch(.78*ready);rot('neck',.42*ready,0,0);rot('head',.22*ready,0,0);rot('upper_arm.L',.18*ready,0,.08*ready);batCarry(.4*ready);
+ }
+ if(hip){const lowest=Math.min(jointY('foot.L'),jointY('foot.R'));hip.translation=[hip.translation[0],hip.translation[1]+Math.max(-.5,Math.min(.35,floor-lowest)),hip.translation[2]];}
+ return v;
+}
+
+// Review candidate: a compact, athletic soccer ready stance. Preserve the
+// original boot locations and boot orientation using two-bone IK.
+// Recover V3: original approved two-breath choreography, adapted to shared Meshy bones.
+// No legacy vertex-index palm morphs are applied to a different mesh.
+function recoverEquipmentHand(model){
+ const sport=model.athlete?.sport;
+ if(model.hasBat||model.racket||['cricket','tennis','baseball','golf'].includes(sport))return 'R'; // canonical right grip; skeleton() mirrors left-handers
+ return null;
+}
+function useRecoverEnergy(model){return !!model.j?.extras?.jayoRetarget&&!matchMedia('(prefers-reduced-motion: reduce)').matches;}
+function recoverEnergyAmount(t,d){const u=Math.max(0,Math.min(1,t/d)),e=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};return e(u/.14)*(1-e((u-.86)/.14));}
+
+function recoverEnergyPose(model,idle,t,duration){
+ const amount=recoverEnergyAmount(t,duration);if(amount<1e-7)return idle;
+ const values=poseRaw(model,model.clips.Idle,0).map(v=>({translation:[...v.translation],rotation:[...v.rotation],scale:[...v.scale]}));
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n,poseValues=values){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=poseValues[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+
+
+
+
+
+
+
+ const rotate=(q,p)=>{const x=q.slice(0,3),v=cross(x,p);return add(p,add(scale(v,2*q[3]),scale(cross(x,v),2)));};
+ function rot(n,x,y,z){const v=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mq(v.rotation,q);}}
+ const u=t/duration,p=Math.max(0,Math.min(1,(u-.14)/.72)),air=Math.sin(2*Math.PI*p)**2;
+ // Stand taller and expand through the chest on the breath. Resolve both
+ // original foot anchors so the visual never moves the battle position.
+ // Retargeted rigs have different leg and mesh proportions. Leave pelvis and both feet untouched.
+ rot('spine',-.16-.035*air,0,0);rot('chest',-.10-.07*air,0,0);
+ get('chest').translation[1]+=.12*air;
+ rot('neck',-.045-.025*air,0,0);rot('head',-.045+.025*air,0,0);
+ const head=world('head'),width=Math.hypot(...sub(world('upper_arm.L').p,world('upper_arm.R').p)),proportion=Math.max(.78,Math.min(1.28,width/.66)),point=p=>add(head.p,rotate(head.q,scale(p,proportion)));
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,upper='upper_arm.'+side,fore='forearm.'+side,hand='hand.'+side;
+  // Keep the equipment-bearing hand down. Retargeted props are fused to the hand.
+  if(recoverEquipmentHand(model)===side)continue;
+  get(upper).translation[1]+=.018*air;
+  // Each palm rests at the side/back of the skull; elbows point wide.
+  const wrist=point([sign*.255,.15,-.12]),pole=point([sign*.90,-.10,.03]);
+  // A mismatched bind skeleton can be unable to fold an arm toward the head
+  // (e.g. an anomalously long upper-arm joint). Preserve its rest arm instead
+  // of forcing an extreme elbow angle. The other arm and both breaths still run.
+  const A=world(upper).p,B=world(fore).p,C=world(hand).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B)),reach=Math.hypot(...sub(wrist,A));
+  if(Math.abs(L1-L2)>.55||reach<Math.abs(L1-L2)+.03){get(upper).translation[1]-=.018*air;continue;}
+  solve(upper,fore,hand,wrist,pole);
+  const axis=norm(sub(world(hand).p,world(fore).p)),ideal=norm(rotate(head.q,[-sign*.70,.53,-.25])),y=norm(add(scale(axis,.67),scale(ideal,.33)));
+  const out=norm(rotate(head.q,[sign*.48,.24,-.84])),z=norm(sub(out,scale(y,dot(out,y))));
+  let q=world(hand).q;q=mq(swing(rotate(q,[0,1,0]),y),q);
+  const from=rotate(q,[sign,0,0]),roll=Math.atan2(dot(cross(from,z),y),Math.max(-1,Math.min(1,dot(from,z))));
+  q=mq([...scale(y,Math.sin(roll/2)),Math.cos(roll/2)],q);
+  const rest=model.j.nodes[ids.get(hand)].rotation||[0,0,0,1],desiredFore=mq(q,inv(rest));
+  orient(fore,mq(swing(rotate(desiredFore,[0,1,0]),axis),desiredFore));orient(hand,q);
+  const v=get(hand),deg=2*Math.acos(Math.min(1,Math.abs(dot(rest,v.rotation))))*180/Math.PI;
+  if(deg>28){const r=dot(rest,v.rotation)<0?v.rotation.map(x=>-x):v.rotation;v.rotation=norm(rest.map((x,i)=>x+(r[i]-x)*28/deg));}
+ }
+ return blendPose(idle,values,amount);
+}
+
+function explosiveSidestep(model,values,t,dir){
+ if(t<=0||t>=1)return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+ // Step-touch: lead boot fires out, trailing boot pushes off and follows.
+ // Preserve the original one-second duration and mid-dodge 0.57-unit hip offset.
+ const ease=(a,b)=>{let q=Math.max(0,Math.min(1,(t-a)/(b-a)));return q*q*(3-2*q);};
+ const arc=(a,b)=>t>a&&t<b?Math.sin(Math.PI*(t-a)/(b-a)):0;
+ const anticipate=ease(0,.065)*(1-ease(.065,.16));
+ const shifted=ease(.075,.29)*(1-ease(.65,.94));
+ const leadOut=.77*ease(.07,.22)-.20*ease(.22,.40)-.57*ease(.78,.97);
+ const trailOut=.57*ease(.19,.35)-.57*ease(.64,.80);
+ const leadLift=.48*arc(.07,.22)+.42*arc(.78,.97);
+ const trailLift=.40*arc(.19,.35)+.47*arc(.64,.80);
+ const outEffort=arc(.065,.29),inEffort=arc(.64,.94),effort=Math.max(outEffort,inEffort),sink=.13*anticipate+.11*shifted+.115*effort;
+ function rot(n,x,y,z){let v=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mq(v.rotation,q);}}
+ const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R'])rest[n]=world(n);
+ const hip=get('pelvis');hip.translation=add(hip.translation,[dir*(.57*shifted-.09*anticipate),-sink,.22*shifted]);
+ const lean=shifted*.11+outEffort*.27-inEffort*.35-anticipate*.13;
+ rot('pelvis',0,.12*dir*shifted,-.10*dir*(outEffort-inEffort));rot('spine',.11*shifted,0,-dir*lean);
+ rot('chest',0,-.10*dir*shifted,-.07*dir*(outEffort-inEffort));rot('neck',-.06*shifted,0,.08*dir*lean);
+ const lead=dir>0?'L':'R',trail=dir>0?'R':'L';
+ for(const [sd,step,lift] of [[lead,leadOut,leadLift],[trail,trailOut,trailLift]]){
+  const sign=sd==='L'?1:-1,foot='foot.'+sd,shin='shin.'+sd,thigh='thigh.'+sd,p=rest[foot].p;
+  const goal=[p[0]+dir*step,p[1]+lift,p[2]+.22*Math.max(0,step/.57)];
+  solve(thigh,shin,foot,goal,add(rest[shin].p,[sign*.03,0,.62]));
+  const pitch=-.20*(lift/.48),q=[Math.sin(pitch/2),0,0,Math.cos(pitch/2)];orient(foot,mq(q,rest[foot].q));
+ }
+ rot('upper_arm.'+lead,-.50*outEffort+.37*inEffort,0,(lead==='L'?.24:-.24)*effort);
+ rot('upper_arm.'+trail,.37*outEffort-.50*inEffort,0,(trail==='L'?.26:-.26)*effort);
+ rot('forearm.'+lead,-.35*effort,0,0);rot('forearm.'+trail,-.28*effort,0,0);
+ return values;
+}
+
+function brakeHeelPose(model,values,plant){
+ if(!(model.athlete?.id===HAALAND||model.j.extras?.jayoRetarget)||plant<1e-7)return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+ const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R'])rest[n]=world(n);
+ const hip=get('pelvis');hip.translation=add(hip.translation,[0,-.025*plant,-.065*plant]);
+ const lift=-.48*plant,q=[Math.sin(lift/2),0,0,Math.cos(lift/2)];
+ for(const sd of ['L','R']){
+  const sign=sd==='L'?1:-1,foot='foot.'+sd,shin='shin.'+sd,thigh='thigh.'+sd;
+  const p=rest[foot].p,target=[p[0]+(sign*.22-p[0])*plant,p[1]+.055*plant,p[2]+.30*plant];
+  solve(thigh,shin,foot,target,add(rest[shin].p,[sign*.02,0,.65]));
+  orient(foot,mq(q,rest[foot].q));
+ }
+ return values;
+}
+function athleticIdleCandidate(model,values,t){
+ if(model.j.extras?.jayoGolf||!(model.athlete?.id===HAALAND||model.j.extras?.jayoRetarget))return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+ function rot(n,x,y,z){let v=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mq(v.rotation,q);}}
+ const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R'])rest[n]=world(n);
+ const beat=model.clips.Idle.idleBeat||model.clips.Idle.duration||1;
+ const variation=model.clips.Idle.idleBeat ? .94+.06*Math.cos(Math.PI*2*t/(3*beat)) : 1;
+ const breath=Math.sin(Math.PI*2*t/beat)*variation;
+ const hip=get('pelvis');hip.translation=add(hip.translation,[0,-.115-.012*breath,-.045]);
+ rot('pelvis',.035,0,0);rot('spine',.12+.015*breath,0,0);rot('chest',.065,0,0);rot('neck',-.065,0,0);rot('head',-.045,0,0);
+ for(const sd of ['L','R']){
+  const sign=sd==='L'?1:-1,foot='foot.'+sd,shin='shin.'+sd,thigh='thigh.'+sd;
+  solve(thigh,shin,foot,rest[foot].p,add(rest[shin].p,[sign*.10,0,.53]));orient(foot,rest[foot].q);
+  if(!model.hasBat){rot('upper_arm.'+sd,-.16,0,sign*.065);rot('forearm.'+sd,-.38-.018*breath,0,0);}
+ }
+ return values;
+}
+function poseRaw(model,sourceClip,t){if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
+ if(!idleKeys)values[i][c.path]=sample(c,t);
+ else{const [a,b,w]=idleKeys,p=sample(c,a);if(w<=0)values[i][c.path]=p;else{let q=sample(c,b);if(c.path==='rotation'&&dot(p,q)<0)q=q.map(x=>-x);const v=p.map((x,k)=>x+(q[k]-x)*w);values[i][c.path]=c.path==='rotation'?norm(v):v;}}
+ }}if(sourceClip===model.clips.Idle)values=athleticIdleCandidate(model,values,t);return model.lefty?flip(model,values):values;}
+// Anatomical two-bone cradle: wrists land high across the torso, elbows
+// point down/out instead of curling both fists toward the hips.
+function chestCradle(model,values,idle,amount,kind='arm'){
+ if(amount<=0)return;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
+ const v=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,f)=>a.map(x=>x*f),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ const rotate=(q,p)=>{const u=q.slice(0,3),a=cross(u,p);return add(p,add(scale(a,2*q[3]),scale(cross(u,a),2)));};
+ function world(n,arr=values){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const j of chain){const a=arr[j];m=mul(m,trs(a.translation,a.rotation,a.scale));q=mq(q,a.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const d=Math.max(-1,Math.min(1,dot(a,b)));if(d<-.999){let x=norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0]));return [...x,0];}return norm([...cross(a,b),1+d]);};
+ const chest=world('chest'),point=p=>add(chest.p,rotate(chest.q,p));
+ const names=['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'];
+ // Start arms from the relaxed bind-aligned idle rather than the curled
+ // legacy clip. Use an eased mix of the new solution for every joint.
+ const original=names.map(n=>[...v(n).rotation]);
+ for(const n of names)v(n).rotation=[...idle[ids.get(n)].rotation];
+ function aim(n,child,target){const a=world(n),b=world(child),parent=model.j.nodes[parents.get(ids.get(n))]?.name;const q=mq(swing(sub(b.p,a.p),sub(target,a.p)),a.q);v(n).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function arm(side,targetLocal,poleLocal){
+  const upper='upper_arm.'+side,fore='forearm.'+side,hand='hand.'+side;
+  const S=world(upper).p,E=world(fore).p,W=world(hand).p,L1=Math.hypot(...sub(E,S)),L2=Math.hypot(...sub(W,E)),target=point(targetLocal),delta=sub(target,S),d=Math.max(.08,Math.min(L1+L2-.025,Math.hypot(...delta))),axis=norm(delta);
+  const D=add(S,scale(axis,d)),pole=sub(point(poleLocal),S),perp=norm(sub(pole,scale(axis,dot(pole,axis)))),a=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-a*a)),elbow=add(S,add(scale(axis,a),scale(perp,h)));
+  aim(upper,fore,elbow);aim(fore,hand,D);
+  // Align the fist with the forearm, without inheriting extreme wrist curl.
+  const palm=world(hand),foreWorld=world(fore),direction=norm(sub(palm.p,foreWorld.p)),handQ=mq(swing(rotate(palm.q,[0,1,0]),direction),palm.q);
+  const local=mq(inv(foreWorld.q),handQ),old=v(hand).rotation,q=dot(old,local)<0?local.map(x=>-x):local;v(hand).rotation=norm(old.map((x,i)=>x+(q[i]-x)*.65));
+ }
+ // Forward/outward elbow poles keep the entire joint clear of the vinyl torso.
+ // Different wrist heights/depths keep the two fists apart at midline.
+ arm('L',[-.10,.31,.45],[1.1,-.42,.65]);
+ if(!model.hasBat)arm('R',[.06,.20,.50],[-1.1,-.46,.66]);
+ else{const base=world('hand.R',idle),parent=world('forearm.R');v('hand.R').rotation=mq(inv(parent.q),base.q);}
+ names.forEach((n,i)=>{const a=original[i],b=v(n).rotation,q=dot(a,b)<0?b.map(x=>-x):b;v(n).rotation=norm(a.map((x,k)=>x+(q[k]-x)*amount));});
+}
+// Anime accent poses: amplify the authored anticipation and follow-through,
+ // but keep the exact release/contact keyframe, root position, timing and scale.
+ const attackNames=['Cannon_Shot','Curve_Shot','Rocket_Header','Six_Smash','Cover_Drive','Sweep_Strike'];
+ function animeAttackPose(model,sourceClip,raw,t){
+ if(model.j.extras?.jayoGolf)return raw;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!attackNames.some(n=>sourceClip===model.clips[n]))return raw;
+  const dur=sourceClip.duration||1,contact=15/24;
+  const phase=t<=contact?t/contact:(t-contact)/Math.max(.001,dur-contact);
+  const accent=Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,phase))),.72);
+  if(accent<.00001)return raw;
+  const neutral=poseRaw(model,sourceClip,0);
+  for(let i=0;i<model.j.nodes.length;i++){
+   const name=model.j.nodes[i].name||'',torso=/^(pelvis|spine|chest|neck)$/.test(name),limb=/^(upper_arm|forearm|thigh|shin)\.[LR]$/.test(name);
+   if(!torso&&!limb)continue;
+   let q=raw[i].rotation,b=neutral[i].rotation;
+   if(dot(q,b)<0)b=b.map(x=>-x);
+   const angle=2*Math.acos(Math.min(1,Math.abs(dot(q,b))));
+   if(angle<.0001)continue;
+   // 65% stronger torso shaping; 30% stronger limb follow-through, with modest anatomical limits.
+   const extra=accent*Math.min(torso?.65:.30,(torso?.34:.22)/angle);
+   raw[i].rotation=norm(q.map((v,k)=>v+(v-b[k])*extra));
+  }
+  return raw;
+ }
+ function pose(model,sourceClip,t,canonical=false){
+ if(sourceClip.part){const v=pose(model,sourceClip.part,t,canonical),k=Math.min(1,(sourceClip.duration-t)/.24);return k>=1?v:blendPose(poseRaw(model,model.clips.Idle,0),v,k<=0?0:k*k*(3-2*k));}
+ const raw=poseRaw(model,sourceClip,t);
+ const arm=sourceClip===model.clips.Arm_Grab,limp=sourceClip===model.clips.Limp;
+ if(arm||limp){const f=Math.max(0,Math.min(1,t/(sourceClip.duration||1))),envelope=Math.min(1,f/.22,(1-f)/.22),idle=poseRaw(model,model.clips.Idle,0);chestCradle(model,raw,idle,envelope*envelope*(3-2*envelope),arm?'arm':'leg');}
+ const values=animeAttackPose(model,sourceClip,raw,t);
+ if(sourceClip.hurdle){const i=model.j.nodes.findIndex(n=>n.name==='pelvis'),rest=model.j.nodes[i].translation[0],p=values[i].translation,high=model.j.nodes[i].translation[1],up=p[1]-high;values[i].translation=[rest+(p[0]-rest)*Math.min(1,Math.abs(model.evadeDir)),high+(up>0?up*(model.hurdleRise??1):up),p[2]];}
+ const name=sourceClip.procedural||Object.keys(model.clips).find(n=>model.clips[n]===sourceClip);
+ return !canonical&&mirrorClip(model,name)?(model.j.extras?.jayoRetarget?flip(model,values):window.JAYOSportMotion.mirrorPose(model.j.nodes,values)):values;
+}
+function blendPose(a,b,f){return b.map((v,i)=>{let u=a[i];let q=v.rotation;if(dot(u.rotation,q)<0)q=q.map(x=>-x);return{translation:u.translation.map((x,k)=>x+(v.translation[k]-x)*f),rotation:norm(u.rotation.map((x,k)=>x+(q[k]-x)*f)),scale:u.scale.map((x,k)=>x+(v.scale[k]-x)*f)}});}
+// Sustained fatigue is presentation only: preserve the authored reactions and use a
+// compact, grounded single-leg hop built on the same shared bone hierarchy.
+// How much a fighter favours one leg, 0 to 1. A leg injury shows from the first hit; anyone low on health ends up on one leg,
+// wherever they were hit, and still holds their arm, head or side.
+const limpOf=(region,hp,floor=0)=>{const low=Math.min(1,Math.max(0,(48-hp)/16));return hp<=0?0:region==='leg'?Math.max(low,Math.min(1,Math.max(floor,(65-hp)/30))):low;};
+function useRetargetMotion(model){return !!model.j?.extras?.jayoRetarget&&!matchMedia('(prefers-reduced-motion: reduce)').matches;}
+function backwardSpringPose(model,values,t){
+ if(t<=0||t>=1)return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+ const ease=(a,b)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x);};
+ const arc=(a,b)=>t>a&&t<b?Math.sin(Math.PI*(t-a)/(b-a)):0;
+ const load=ease(0,.10)*(1-ease(.10,.21)),air=arc(.115,.84);
+ const retreat=ease(.11,.45)*(1-ease(.76,1)),land=ease(.73,.87)*(1-ease(.87,1));
+ const recoil=ease(.08,.25)*(1-ease(.68,.98));
+ function rot(n,x,y,z){let v=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mq(v.rotation,q);}}
+ const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R'])rest[n]=world(n);
+ const hip=get('pelvis');hip.translation=add(hip.translation,[0,.24*air-.16*load-.16*land,-.46*retreat]);
+ // Sharp head/neck recoil on the push-off; shoulders and torso follow.
+ rot('spine',.22*load-.26*recoil+.13*land,0,0);
+ rot('chest',-.23*recoil+.12*land,0,0);
+ rot('neck',-.20*recoil,0,0);rot('head',-.25*recoil,0,0);
+ for(const sd of ['L','R']){
+   const sign=sd==='L'?1:-1,foot='foot.'+sd,shin='shin.'+sd,thigh='thigh.'+sd,p=rest[foot].p;
+   const goal=[p[0]-.075*sign*air,p[1]+.40*air,p[2]-.46*retreat-.12*air];
+   solve(thigh,shin,foot,goal,add(rest[shin].p,[sign*.08,0,.68]));
+   const pitch=-.16*air,q=[Math.sin(pitch/2),0,0,Math.cos(pitch/2)];orient(foot,mq(q,rest[foot].q));
+   if(recoverEquipmentHand(model)===sd)continue;
+   rot('upper_arm.'+sd,-.72*recoil+.23*load,0,sign*.28*recoil);
+   rot('forearm.'+sd,-.51*recoil-.16*land,0,0);
+ }
+ return values;
+}
+function plantedCaptureReady(model,values,t){
+ if(t<=0)return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+
+ const ease=(a,b)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x);};
+ const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R'])rest[n]=world(n);
+ const settle=ease(.04,.75),shift=ease(.02,.36)*(1-ease(.36,.70));
+ const hip=get('pelvis');hip.translation=add(hip.translation,[.055*shift,-.245*settle,-.055*settle]);
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,foot='foot.'+side,shin='shin.'+side,thigh='thigh.'+side;
+  // Rear boot sets first, then the lead boot steps forward. The non-moving
+  // ankle stays locked, and both boots are planted before the ready hold.
+  const step=side==='R'?ease(.015,.36):ease(.37,.71);
+  const lift=.075*Math.sin(Math.PI*step);
+  const target=add(rest[foot].p,[sign*.115*step,lift,(side==='L'?.245:-.275)*step]);
+  solve(thigh,shin,foot,target,add(rest[shin].p,[sign*.14*settle,0,.56*settle]));
+  orient(foot,rest[foot].q);
+ }
+ // Hands open down and out, rather than folding into a boxing guard.
+ // No independent wrist rotation: retain the ready pose hand/forearm relation.
+ const hipPosition=world('pelvis').p,armSet=ease(.02,.84);
+ for(const side of ['L','R']){
+  if(recoverEquipmentHand(model)===side)continue;
+  const sign=side==='L'?1:-1,upper='upper_arm.'+side,fore='forearm.'+side,hand='hand.'+side;
+  const from=world(hand).p,shoulder=world(upper).p;
+  const target=add(hipPosition,[sign*.75,.075,.23]);
+  const goal=from.map((v,i)=>v+(target[i]-v)*armSet);
+  const pole=add(shoulder,[sign*.42,-.34,-.30]);
+  solve(upper,fore,hand,goal,pole);
+ }
+ return values;
+}
+function plantedCaptureControl(model,values,t){
+ if(t<=0)return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+
+
+ const ease=(a,b)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x);};
+ const impact=ease(0,.18)*(1-ease(.24,.76)),hold=ease(.28,1);
+ const rest={};for(const n of ['foot.L','foot.R','shin.L','shin.R'])rest[n]=world(n);
+ const hip=get('pelvis');hip.translation=add(hip.translation,[0,-.12*impact-.035*hold,-.13*impact+.025*hold]);
+ function rot(n,x,y,z){let v=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mq(v.rotation,q);}}
+ rot('spine',-.30*impact+.035*hold,0,0);rot('chest',-.25*impact,0,0);
+ rot('neck',-.13*impact,0,0);rot('head',-.10*impact,0,0);
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,foot='foot.'+side,shin='shin.'+side,thigh='thigh.'+side;
+  // Preserve both planted ankle targets throughout the impact and settled hold.
+  solve(thigh,shin,foot,rest[foot].p,add(rest[shin].p,[sign*.08*impact,0,.45*impact+.12*hold]));
+  orient(foot,rest[foot].q);
+  // Hands counterbalance the impact, without independent wrist motion.
+  if(recoverEquipmentHand(model)===side)continue;
+  rot('upper_arm.'+side,-.24*impact-.10*hold,0,sign*.10*impact);
+  rot('forearm.'+side,-.34*impact-.14*hold,0,0);
+ }
+ return values;
+}
+function desperateRallyReach(model,values,u){
+ if(u<=0||u>=1)return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n,poseValues=values){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=poseValues[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+
+
+
+
+
+ // Overreach with one small forward catch step, then bring the foot back.
+ // The original .55-second reaction and combat position never change.
+ const ease=(a,b)=>{const x=Math.max(0,Math.min(1,(u-a)/(b-a)));return x*x*(3-2*x);};
+ const pulse=(a,b,c)=>ease(a,b)*(1-ease(b,c));
+ const reach=pulse(.015,.34,.63),catchWeight=pulse(.19,.43,.76);
+ // Small, purely sagittal step. Smooth return, no lateral travel or ankle twist.
+ const lead=ease(.055,.30)*(1-ease(.54,.86));
+ const liftArc=(a,b)=>{const x=Math.max(0,Math.min(1,(u-a)/(b-a)));return Math.sin(Math.PI*x)**2;};
+ const lift=.085*liftArc(.055,.30)+.070*liftArc(.54,.86);
+ const anchors={};for(const n of ['foot.L','foot.R','shin.L','shin.R','hand.L','hand.R','forearm.L','forearm.R'])anchors[n]=world(n);
+ const hip=get('pelvis');hip.translation=add(hip.translation,[0,-.12*reach-.07*catchWeight,.275*reach+.055*catchWeight]);
+ function rot(n,x,y,z){let v=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mq(v.rotation,q);}}
+ rot('pelvis',.07*reach,0,0);
+ rot('spine',.64*reach+.14*catchWeight,-.17*reach,-.14*reach);
+ rot('chest',.19*reach,-.22*reach,-.10*reach);
+ rot('neck',-.24*reach,0,0);rot('head',-.17*reach,0,0);
+ for(const side of ['L','R']){
+  const foot='foot.'+side,shin='shin.'+side,thigh='thigh.'+side;
+  const p=anchors[foot];
+  // Locked support foot; leading boot advances in depth only and returns
+  // over the same path. No added foot pitch/roll or knee twisting.
+  const target=side==='R'?add(p.p,[0,lift,.32*lead]):p.p;
+  solve(thigh,shin,foot,target,add(anchors[shin].p,[0,0,.12*reach]));
+  orient(foot,p.q);
+ }
+ // Right hand stretches urgently toward the ball; the other arm acts as
+ // a counterweight. Preserve both local wrist rotations.
+ if(reach>1e-7){
+  const lead=recoverEquipmentHand(model)==='R'?'L':'R',other=lead==='R'?'L':'R',sign=lead==='L'?1:-1;
+  rot('upper_arm.'+lead,-.93*reach,0,sign*.24*reach);rot('forearm.'+lead,.42*reach,0,0);
+  if(recoverEquipmentHand(model)!==other){rot('upper_arm.'+other,.30*reach,0,-sign*.37*reach);rot('forearm.'+other,-.23*reach,0,0);}
+ }
+ // One understated left-right "no" after the miss, as he regains balance.
+ const p=Math.max(0,Math.min(1,(u-.56)/.44)),shake=Math.sin(2*Math.PI*p)*Math.pow(Math.max(0,Math.sin(Math.PI*p)),.65);
+ rot('neck',.04*catchWeight,.09*shake,0);rot('head',.03*catchWeight,.24*shake,0);
+ return values;
+}
+function groundBodyHold(model,values,amount){
+ if(amount<=0)return values;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n,poseValues=values){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=poseValues[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+
+
+
+
+
+
+
+ const rotate=(q,p)=>{const x=q.slice(0,3),v=cross(x,p);return add(p,add(scale(v,2*q[3]),scale(cross(x,v),2)));};
+
+ // Preserve both foot-contact anchors and natural foot orientation.
+ // Breathing and crouch change the pelvis, not world/battle position.
+ const neutral=poseRaw(model,model.clips.Idle,0);
+ const hip=get('pelvis');hip.translation=[...hip.translation];hip.translation[1]-=.035*amount;
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,thigh='thigh.'+side,shin='shin.'+side,foot='foot.'+side;
+  const anchor=world(foot,neutral),baseKnee=world(shin,neutral);
+  solve(thigh,shin,foot,anchor.p,add(baseKnee.p,[sign*.06,0,.48*amount]));orient(foot,anchor.q);
+ }
+ return values;
+}
+function severeFatiguePose(model,idle,hp,now,reduced,gait=null){
+ const base=fatiguePose(model,idle,'body',hp,now,reduced,0,gait);
+ if(!useRetargetMotion(model)||reduced||hp>=65||hp<=0)return base;
+ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+ const amount=smooth((65-hp)/18)*(1-smooth((gait?.amount||0)/.20));
+ if(amount<1e-7)return base;
+ const values=poseRaw(model,model.clips.Idle,0);
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>values[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n,poseValues=values){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=poseValues[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mq(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ function orient(name,q){const parent=model.j.nodes[parents.get(ids.get(name))]?.name;get(name).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const A=world(n),B=world(child);orient(n,mq(swing(sub(B.p,A.p),sub(target,A.p)),A.q));}
+ function solve(upper,lower,end,target,pole){const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B));const delta=sub(target,A),distance=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,distance));const pp=sub(pole,A),perp=norm(sub(pp,scale(axis,dot(pp,axis)))),along=(L1*L1-L2*L2+distance*distance)/(2*distance),h=Math.sqrt(Math.max(0,L1*L1-along*along));aim(upper,lower,add(A,add(scale(axis,along),scale(perp,h))));aim(lower,end,goal);}
+
+
+
+
+
+
+
+
+ const rotate=(q,p)=>{const x=q.slice(0,3),v=cross(x,p);return add(p,add(scale(v,2*q[3]),scale(cross(x,v),2)));};
+
+ const t=(now%2000)/2000,air=.5-.5*Math.cos(2*Math.PI*t),late=.5-.5*Math.cos(2*Math.PI*(t-.12));
+ function rot(n,x,y,z){const v=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mq(v.rotation,q);}}
+ // A hip hinge, slight knee flex and planted feet sustain the pose.
+ const hip=get('pelvis');hip.translation=add(hip.translation,[0,.055+.012*air,-.20]);
+ rot('pelvis',.16,0,0);groundBodyHold(model,values,1);
+ rot('spine',.72-.035*air,0,0);rot('chest',.29-.035*air,0,0);
+ get('chest').translation[1]+=.055*air;
+ // Raise the head relative to the folded torso, not a downward pain clutch.
+ rot('neck',-.43-.025*late,0,0);rot('head',-.39-.04*late,0,0);
+ for(const side of ['L','R']){
+  if(recoverEquipmentHand(model)===side)continue;
+  const sign=side==='L'?1:-1,upper='upper_arm.'+side,fore='forearm.'+side,hand='hand.'+side;
+  get(upper).translation[1]+=.018*air;
+  const knee=world('shin.'+side).p,grip=add(knee,[sign*.025,.20,.22]),ideal=norm([sign*.015,-.98,-.18]),L2=Math.hypot(...sub(world(hand).p,world(fore).p));
+  const pole=add(scale(add(grip,scale(ideal,-L2)),.91),scale(add(world(upper).p,[sign*.42,-.26,.16]),.09));
+  solve(upper,fore,hand,grip,pole);
+  const axis=norm(sub(world(hand).p,world(fore).p)),aimY=norm(add(scale(axis,.78),scale(ideal,.22))),outward=norm([sign*.06,.22,1]),z=norm(sub(outward,scale(aimY,dot(outward,aimY))));
+  let q=world(hand).q;q=mq(swing(rotate(q,[0,1,0]),aimY),q);
+  const from=rotate(q,[sign,0,0]),roll=Math.atan2(dot(cross(from,z),aimY),Math.max(-1,Math.min(1,dot(from,z))));
+  q=mq([...scale(aimY,Math.sin(roll/2)),Math.cos(roll/2)],q);
+  const rest=model.j.nodes[ids.get(hand)].rotation||[0,0,0,1],desiredFore=mq(q,inv(rest));
+  orient(fore,mq(swing(rotate(desiredFore,[0,1,0]),axis),desiredFore));orient(hand,q);
+  const v=get(hand),deg=2*Math.acos(Math.min(1,Math.abs(dot(rest,v.rotation))))*180/Math.PI;
+  if(deg>28){const r=dot(rest,v.rotation)<0?v.rotation.map(x=>-x):v.rotation;v.rotation=norm(rest.map((x,i)=>x+(r[i]-x)*28/deg));}
+ }
+ return {values:blendPose(base.values,values,amount),name:base.name,time:base.time,mix:base.mix*(1-amount),bodyPalmMix:(base.bodyPalmMix||0)*(1-amount),fatiguePalmMix:amount};
+}
+function emotionalDefeat(model,v,t,duration){
+ t=Math.min(t,duration);
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const a=v[k];m=mul(m,trs(a.translation,a.rotation,a.scale));q=mq(q,a.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const sat=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x);},span=(a,b)=>sat((t-a)/(b-a));
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ const axis=(a,k)=>[...a.map(x=>x*Math.sin(k/2)),Math.cos(k/2)];
+ function orient(n,q){const parent=model.j.nodes[parents.get(ids.get(n))]?.name;get(n).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const a=world(n),b=world(child);orient(n,mq(swing(sub(b.p,a.p),sub(target,a.p)),a.q));}
+ function solve(upper,lower,end,target,pole){
+  const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B)),delta=sub(target,A);
+  const d=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),ax=norm(delta),goal=add(A,scale(ax,d));
+  const pp=sub(pole,A),perp=norm(sub(pp,scale(ax,dot(pp,ax)))),along=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-along*along));
+  aim(upper,lower,add(A,add(scale(ax,along),scale(perp,h))));aim(lower,end,goal);
+ }
+ function rot(n,x,y,z){const a=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ const feet={L:world('foot.L'),R:world('foot.R')},knees={L:world('shin.L'),R:world('shin.R')};
+ const slump=ease(span(0,.48));
+ // Exactly one deep inhale and a slower, resigned exhale.
+ const breath=ease(span(.68,1.43))*(1-ease(span(1.43,2.28)));
+ // Two unmistakable slow no gestures, centered on the hanging head, with a quiet end.
+ const shakePhase=span(.48,2.28),shake=Math.sin(4*Math.PI*shakePhase)*ease(span(.48,.66))*(1-ease(span(2.12,2.28)));
+ const hip=get('pelvis');hip.translation[1]+=-.048*slump+.012*breath;
+ rot('spine',.26*slump-.075*breath,0,0);
+ rot('chest',.21*slump-.13*breath,0,0);
+ rot('neck',.19*slump-.035*breath,.17*shake,0);
+ rot('head',.29*slump-.045*breath,.43*shake,.04*shake);
+ for(const side of ['L','R']){
+  if(recoverEquipmentHand(model)===side)continue;
+  const sign=side==='L'?1:-1,arm=get('upper_arm.'+side);
+  // Depressed shoulders, rising slightly on inhalation, then softening again.
+  // Relax elbows and let gravity carry the hands; local wrists stay untouched.
+  arm.translation=add(arm.translation,[-sign*.012*slump,-.060*slump+.061*breath,.025*slump]);
+  rot('upper_arm.'+side,.15*slump-.07*breath,0,-sign*.075*slump);
+  rot('forearm.'+side,.49*slump,0,0);
+  const upper='upper_arm.'+side,A=world(upper),B=world('hand.'+side);
+  const q=swing(sub(B.p,A.p),[sign*.16,-1,.055]);
+  const mix=norm([q[0]*slump,q[1]*slump,q[2]*slump,1+(q[3]-1)*slump]);
+  orient(upper,mq(mix,A.q));
+ }
+ // Keep both boots fixed throughout the visible weight drop and breath.
+ for(const side of ['L','R']){
+  solve('thigh.'+side,'shin.'+side,'foot.'+side,feet[side].p,knees[side].p);
+  orient('foot.'+side,feet[side].q);
+ }
+ return v;
+}
+function explosiveVictory(model,v,t,duration){
+ t=Math.min(t,duration);
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const a=v[k];m=mul(m,trs(a.translation,a.rotation,a.scale));q=mq(q,a.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const sat=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x);},span=(a,b)=>sat((t-a)/(b-a));
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ const axis=(a,k)=>[...a.map(x=>x*Math.sin(k/2)),Math.cos(k/2)];
+ function orient(n,q){const parent=model.j.nodes[parents.get(ids.get(n))]?.name;get(n).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const a=world(n),b=world(child);orient(n,mq(swing(sub(b.p,a.p),sub(target,a.p)),a.q));}
+ function solve(upper,lower,end,target,pole){
+  const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B)),delta=sub(target,A);
+  const d=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),ax=norm(delta),goal=add(A,scale(ax,d));
+  const pp=sub(pole,A),perp=norm(sub(pp,scale(ax,dot(pp,ax)))),along=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-along*along));
+  aim(upper,lower,add(A,add(scale(ax,along),scale(perp,h))));aim(lower,end,goal);
+ }
+ function rot(n,x,y,z){const a=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ const feet={L:world('foot.L'),R:world('foot.R')},knees={L:world('shin.L'),R:world('shin.R')};
+ const load=ease(span(0,.17))*(1-ease(span(.17,.40)));
+ const surge=ease(span(.17,.58));
+ // A compact anticipation, sharp double upward punch and proud held finish.
+ const dip=ease(span(.58,.86))*(1-ease(span(.86,1.08)));
+ const lift=surge*(1-.36*dip);
+ const breath=surge*.012*Math.sin((t-1.57)*Math.PI*2/1.5)*ease(span(1.57,1.9));
+ const chest=surge*(1-.18*dip);
+ const hip=get('pelvis');hip.translation[1]+=-.09*load+.043*chest+breath;
+ rot('spine',.12*load-.19*chest,0,0);
+ rot('chest',.10*load-.21*chest,0,0);
+ rot('neck',.09*load-.12*chest,0,0);
+ rot('head',.08*load-.29*chest,0,0);
+ // Both fists stay in the natural approved closed-hand orientation. The lift
+ // is driven from the shoulders; elbow and wrist locals are not animated.
+ for(const side of ['L','R']){
+  if(recoverEquipmentHand(model)===side)continue;
+  const sign=side==='L'?1:-1,upper='upper_arm.'+side,hand='hand.'+side,arm=get(upper);
+  arm.rotation=mq(axis([0,0,1],sign*(2.70*lift-.12*load)),arm.rotation);
+
+ }
+ // Keep both boots planted during the body lift; don't animate their roll.
+ for(const side of ['L','R']){
+  const pole=knees[side].p;
+  solve('thigh.'+side,'shin.'+side,'foot.'+side,feet[side].p,pole);
+  orient('foot.'+side,feet[side].q);
+ }
+ return v;
+}
+function confidentArenaEntrance(model,v,t,duration){
+ if(t>=duration)return v;
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const a=v[k];m=mul(m,trs(a.translation,a.rotation,a.scale));q=mq(q,a.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const sat=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x);},span=(a,b)=>sat((t-a)/(b-a));
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ const axis=(a,k)=>[...a.map(x=>x*Math.sin(k/2)),Math.cos(k/2)];
+ function orient(n,q){const parent=model.j.nodes[parents.get(ids.get(n))]?.name;get(n).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const a=world(n),b=world(child);orient(n,mq(swing(sub(b.p,a.p),sub(target,a.p)),a.q));}
+ function solve(upper,lower,end,target,pole){
+  const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B)),delta=sub(target,A);
+  const d=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),ax=norm(delta),goal=add(A,scale(ax,d));
+  const pp=sub(pole,A),perp=norm(sub(pp,scale(ax,dot(pp,ax)))),along=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-along*along));
+  aim(upper,lower,add(A,add(scale(ax,along),scale(perp,h))));aim(lower,end,goal);
+ }
+ function rot(n,x,y,z){const a=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ const feet={L:world('foot.L'),R:world('foot.R')},knees={L:world('shin.L'),R:world('shin.R')};
+ const stepL=span(.12,.79),stepR=span(.86,1.52),liftL=Math.sin(Math.PI*stepL)**2,liftR=Math.sin(Math.PI*stepR)**2;
+ const track=-1.08+.50*ease(span(.10,.79))+.58*ease(span(.80,1.52));
+ const ready=ease(span(2.10,2.55)),walking=1-ready;
+ // Keep a tall, composed chest; counterbalance each step through the hips.
+ const support=-.052*liftL+.052*liftR;
+ const root=get('root');root.translation=add(root.translation,[support,0,track]);
+ const hip=get('pelvis');
+ hip.translation=add(hip.translation,[0,.065*walking-.115*(liftL+liftR)-.07*Math.sin(Math.PI*ease(span(.76,.96)))**2,0]);
+ rot('pelvis',-.025*walking,.035*(liftL-liftR),.025*(liftL-liftR));
+ rot('spine',-.10*walking, -.065*(liftL-liftR),-.02*(liftL-liftR));rot('chest',-.07*walking,-.055*(liftL-liftR),0);
+ rot('neck',.035*walking,.025*(liftL-liftR),0);rot('head',.025*walking,0,0);
+ // Deliberate reciprocal arm carry, not a sprint; the wrists never rotate.
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,carry=sign*(liftL-liftR);
+  if(recoverEquipmentHand(model)===side)continue;
+  rot('upper_arm.'+side,.15*walking+.24*carry,0,sign*.04*walking);
+  rot('forearm.'+side,.25*walking-.07*carry,0,0);
+ }
+ // Chest opens as the shoulders circle backward: rise → retract → drop.
+ // Slight offset between sides reads as a natural shoulder roll.
+ const roll=side=>{const p=span(side==='L'?1.50:1.57,side==='L'?2.12:2.19),e=Math.sin(Math.PI*p)**2;return {lift:e,retract:e*Math.sin(2*Math.PI*(p-.25)),phase:p};};
+ const l=roll('L'),r=roll('R'),rollBoth=(l.lift+r.lift)/2;
+ rot('chest',-.16*rollBoth,.045*(l.lift-r.lift),0);
+ rot('spine',-.055*rollBoth,0,0);
+ rot('neck',.075*rollBoth,0,0);rot('head',-.04*rollBoth,0,0);
+ for(const side of ['L','R']){
+  if(recoverEquipmentHand(model)===side)continue;
+  const sign=side==='L'?1:-1,k=side==='L'?l:r,arm=get('upper_arm.'+side);
+  arm.translation=add(arm.translation,[sign*.033*k.lift,.075*k.lift,-.07*k.retract]);
+  rot('upper_arm.'+side,.22*k.retract,0,sign*.14*k.lift);
+  rot('forearm.'+side,-.08*k.lift,0,0);
+ }
+ // Keep the pelvis within both legs' reach during the wide double-support
+ // plant. This prevents either of the planted feet being pulled off the ground.
+ const targets={};
+ let drop=0;
+ for(const side of ['L','R']){
+  const p=side==='L'?stepL:stepR,lift=side==='L'?liftL:liftR,start=side==='L'?-1.00:-1.22;
+  const target=targets[side]=add(feet[side].p,[0,.155*lift,start*(1-ease(p))]);
+  const A=world('thigh.'+side).p,B=world('shin.'+side).p,C=world('foot.'+side).p;
+  const reach=Math.hypot(...sub(B,A))+Math.hypot(...sub(C,B))-.008;
+  const horiz=(A[0]-target[0])**2+(A[2]-target[2])**2;
+  drop=Math.max(drop,A[1]-target[1]-Math.sqrt(Math.max(.001,reach*reach-horiz)));
+ }
+ hip.translation[1]-=drop;
+ // Real contact anchors. Each foot is lifted once and never slides in its
+ // following support phase. A subtle airborne ankle pitch vanishes at contact.
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,p=side==='L'?stepL:stepR,lift=side==='L'?liftL:liftR,start=side==='L'?-1.00:-1.22;
+  const target=targets[side];
+  const pole=add(knees[side].p,[sign*.05*walking,-.05*walking,.48*walking+track]);
+  solve('thigh.'+side,'shin.'+side,'foot.'+side,target,pole);
+  const q=mq(axis([1,0,0],.17*lift*Math.cos(Math.PI*p)),feet[side].q);orient('foot.'+side,q);
+ }
+ // Resolve the authored battle-ready pose exactly, not just its silhouette.
+ if(ready>0){
+  const idle=poseRaw(model,model.clips.Idle,0);
+  return blendPose(v,idle,ready);
+ }
+ return v;
+}
+function explosiveSwitchPose(model,v,t,duration,name){
+ t=Math.min(t,duration);
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const a=v[k];m=mul(m,trs(a.translation,a.rotation,a.scale));q=mq(q,a.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const sat=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=sat(x);return x*x*(3-2*x);},span=(a,b)=>sat((t-a)/(b-a));
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const z=Math.max(-1,Math.min(1,dot(a,b)));if(z<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+z]);};
+ const axis=(a,k)=>[...a.map(x=>x*Math.sin(k/2)),Math.cos(k/2)];
+ function orient(n,q){const parent=model.j.nodes[parents.get(ids.get(n))]?.name;get(n).rotation=parent?mq(inv(world(parent).q),q):q;}
+ function aim(n,child,target){const a=world(n),b=world(child);orient(n,mq(swing(sub(b.p,a.p),sub(target,a.p)),a.q));}
+ function solve(upper,lower,end,target,pole){
+  const A=world(upper).p,B=world(lower).p,C=world(end).p,L1=Math.hypot(...sub(B,A)),L2=Math.hypot(...sub(C,B)),delta=sub(target,A);
+  const d=Math.max(Math.abs(L1-L2)+.001,Math.min(L1+L2-.001,Math.hypot(...delta))),ax=norm(delta),goal=add(A,scale(ax,d));
+  const pp=sub(pole,A),perp=norm(sub(pp,scale(ax,dot(pp,ax)))),along=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-along*along));
+  aim(upper,lower,add(A,add(scale(ax,along),scale(perp,h))));aim(lower,end,goal);
+ }
+ function rot(n,x,y,z){const a=get(n);for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);a.rotation=mq(a.rotation,q);}}
+ const feet={L:world('foot.L'),R:world('foot.R')},knees={L:world('shin.L'),R:world('shin.R')};
+ const root=get('root'),hip=get('pelvis'),out=name==='Switch_Out';
+ const qrot=(q,a)=>{const v=mqRaw(mqRaw(q,[...a,0]),inv(q));return v.slice(0,3);};
+ const mqRaw=(q,r)=>[q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]];
+ const yawOut=2.43,yawIn=yawOut-Math.PI,dir=[Math.sin(yawOut),0,Math.cos(yawOut)],startDist=3.85;
+ const turn=out?ease(span(0,.30)):1-ease(span(.68,1.0)),
+       yaw=out?yawOut*turn:yawIn*turn;
+ const runAmount=out?ease(span(.25,.40)):1-ease(span(.64,.82));
+ const phase=out?(t-.26)/.44:t/.44;
+ const oscillation=Math.sin(phase*2*Math.PI),stride=.52,stance=.45;
+ const impact=out?0:ease(span(1.0,1.065))*(1-ease(span(1.065,1.34)));
+ const brace=out?0:ease(span(.68,.93))*(1-ease(span(1.04,1.34)));
+ const pivot=out?Math.sin(Math.PI*turn):0;
+ hip.translation[1]+=-.075*runAmount+.045*runAmount*Math.abs(oscillation)-.095*pivot-.14*impact-.045*brace;
+ rot('spine',.35*runAmount+.09*pivot-.20*brace+.08*impact,0,0);
+ rot('chest',.10*runAmount-.16*brace+.06*impact,.10*oscillation*runAmount,0);
+ rot('neck',-.08*runAmount+.09*brace,0,0);rot('head',-.055*runAmount+.06*brace,0,0);
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1,phaseShift=phase+(side==='R'?.5:0),p=phaseShift-Math.floor(phaseShift);
+  const flight=p>stance?(p-stance)/(1-stance):0;
+  const forward=p<=stance?stride*(1-2*p/stance):-stride+2*stride*ease(flight);
+  const lift=p>stance?.52*Math.sin(Math.PI*flight)**1.1:0;
+  const frame=feet[side],target=add(frame.p,[(-sign*.10)*runAmount,lift*runAmount+(out&&side==='R'?.24*pivot:0),forward*runAmount]);
+  const pole=add(knees[side].p,[0,0,.4*runAmount+.1*pivot]);
+  solve('thigh.'+side,'shin.'+side,'foot.'+side,target,pole);
+  const ankle=runAmount*(p>stance?-.24*Math.sin(Math.PI*flight):.11*Math.sin(Math.PI*p/stance));
+  orient('foot.'+side,mq(axis([1,0,0],ankle),frame.q));
+  const swingPhase=Math.cos(phaseShift*2*Math.PI);
+  if(recoverEquipmentHand(model)===side)continue;
+  rot('upper_arm.'+side,.9*swingPhase*runAmount-.23*brace+sign*.12*pivot,0,sign*.10*runAmount+sign*.26*brace);
+  rot('forearm.'+side,-.47*runAmount-.28*brace,0,0);
+ }
+ // Pivot around the planted left boot, then run down the authored exit line.
+ // The arriving rig faces its travel direction until the little stop hop,
+ // then rotates to the opponent and makes a simultaneous grounded plant.
+ let offset=[0,0,0];
+ if(out){
+  const support=feet.L.p;
+  offset=sub(support,qrot(axis([0,1,0],yaw),support));
+  const p=span(.30,1.20),travel=3.80*(.28*p+.72*p*p);
+  offset=add(offset,scale(dir,travel));
+ }else{
+  const startEnd=.69,remaining=startDist-4.63*startEnd;
+  const dist=t<=startEnd?startDist-4.63*t:remaining*(1-span(startEnd,1.0))**2;
+  const jump=t>=.69&&t<=1.0?.19*Math.sin(Math.PI*span(.69,1.0)):0;
+  offset=add(scale(dir,dist),[0,jump,0]);
+ }
+ root.rotation=mq(axis([0,1,0],yaw),root.rotation);root.translation=add(root.translation,offset);
+ // Exactly the approved idle endpoint after the dust-emitting plant.
+ if(!out&&t>=1.34)return poseRaw(model,model.clips.Idle,0);
+ return v;
+}
+
+function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null){
+ const region=['arm','head','leg','body'].includes(injury)?injury:'body';
+ const severity=Math.min(1,Math.max(severityFloor,0,(65-hp)/40)),limp=limpOf(region,hp,severityFloor);
+ const wave=reduced?.5:.5+.5*Math.sin(now/490);
+ const name=region==='arm'?'Arm_Grab':region==='head'?'Head_Clutch':'Limp';
+ const phase=region==='arm'?.46+.09*wave:region==='head'?.30+.03*wave:.38+.18*wave;
+ const time=model.clips[name].duration*phase;
+ const mix=severity*(region==='head'?.95+.03*wave:region==='arm'?.84+.14*wave:.43+.35*wave);
+ let values=blendPose(idle,poseRaw(model,model.clips[name],time),mix);
+ const get=(v,n)=>v[model.j.nodes.findIndex(x=>x.name===n)];
+ const mulQ=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function rot(n,x,y,z){const v=get(values,n);if(!v)return;for(const [i,k] of [[0,x],[1,y],[2,z]]){let q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);v.rotation=mulQ(v.rotation,q);}}
+ // World joint transform, shared by ground contact and the bat-hand constraint.
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i]));
+ const parents=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
+ function jointTransform(v,n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let world=I(),q=[0,0,0,1];for(const i of chain){let a=v[i];world=mul(world,trs(a.translation,a.rotation,a.scale));q=mulQ(q,a.rotation);}return {position:[world[12],world[13],world[14]],rotation:q};}
+ const joint=(v,n)=>jointTransform(v,n).position;
+ const copyBone=n=>{const k=ids.get(n);if(k!==undefined)values[k]={...idle[k],translation:[...idle[k].translation],rotation:[...idle[k].rotation],scale:[...idle[k].scale]};};
+ const lowerBody=['pelvis','thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R'];
+ // One leg takes all the weight, straight under the body. The other is folded up behind, clear of the ground, and stays up
+ // through every landing. Standing still they hop now and then to keep their balance; moving, they hop all the way.
+ const go=gait&&!reduced?gait.amount:0,cycle=(now%2600)/1250,strength=Math.min(1,Math.max(0,(limp-.45)/.4));
+ const still=cycle<.42?Math.sin(Math.PI*cycle/.42):0,stride=gait?Math.abs(Math.sin(gait.phase*.45)):0;
+ const hop=reduced?0:strength*(.20*still*(1-go)+.34*stride*go);
+ const land=reduced?0:strength*((1-go)*Math.max(0,1-Math.abs(cycle-.50)/.13)+go*Math.max(0,1-stride*2.6));
+ function oneLeg(){
+  if(!(limp>0))return;
+  const base=joint(idle,'foot.L'),other=joint(idle,'foot.R'),pelvis=get(values,'pelvis');
+  for(const n of lowerBody){const v=get(values,n),rest=model.j.nodes[ids.get(n)];if(!v)continue;let q=rest.rotation||[0,0,0,1];if(dot(v.rotation,q)<0)q=q.map(x=>-x);v.rotation=norm(v.rotation.map((x,k)=>x+(q[k]-x)*limp));}
+  rot('thigh.R',-.62*limp-.10*hop,0,-.10*limp);rot('shin.R',(1.72+.25*land)*limp,0,0);rot('foot.R',.35*limp,0,0);
+  const bend=.17*limp+.24*land;rot('thigh.L',-bend,0,.13*limp);rot('shin.L',2*bend,0,0);rot('foot.L',-bend,0,-.13*limp);
+  rot('spine',.07*limp+.10*land,0,-.09*limp);rot('chest',.03*limp,0,.05*limp);
+  // Put the standing foot flat on the ground between where the two feet were, and the body above it.
+  const foot=joint(values,'foot.L'),goal=[base[0]+(base[0]*.35+other[0]*.65-base[0])*.62*limp,base[1]+hop,base[2]+(other[2]-base[2])*.5*limp];
+  for(let k=0;k<3;k++)pelvis.translation[k]+=goal[k]-foot[k];
+ }
+ // With a bat in hand the sway is smaller, to keep it off the lifted leg.
+ // Worn out: slow, heavy breaths that lift the shoulders and drop them again, the head following late, and the whole upper
+ // body swaying as if it is hard to stay up. A gulp of air in, a long breath out. It grows as health falls.
+ const tired=Math.min(1,Math.max(0,(68-hp)/43)),BREATH=2300,SWAY=3900,gulp=t=>{t=((t%1)+1)%1;return t<.36?.5-.5*Math.cos(Math.PI*t/.36):.5+.5*Math.cos(Math.PI*(t-.36)/.64);};
+ const air=reduced?.35:gulp(now/BREATH),late=reduced?.35:gulp(now/BREATH-.11),roll=reduced?0:model.hasBat?.6:1,side=roll*Math.sin(2*Math.PI*now/SWAY),lag=roll*Math.sin(2*Math.PI*now/SWAY-.7),drift=reduced?0:Math.sin(2*Math.PI*now/(SWAY*1.31)+1);
+ function breathe(){
+  if(!(tired>0))return;
+  // Hands on the head move with the chest, so the head itself stays between them.
+  const w=tired*(1-.35*go),h=region==='head'?.25:region==='body'?1:1.35,k=region==='body'?1:1.6,ch=get(values,'chest');
+  rot('spine',(.20-.24*air+.05*drift)*w*k,.05*lag*w,.105*side*w);rot('chest',(.13-.21*air)*w*k,.04*side*w,.075*lag*w);
+  rot('neck',(.10-.15*late)*w*h,0,-.05*side*w*h);rot('head',(.16-.27*late+.05*drift)*w*h,.05*lag*w*h,-.07*lag*w*h);
+  if(ch)ch.translation[1]+=(.075*air-.02)*w;
+  if(region==='body'){for(const [s,x] of model.hasBat?[['L',1]]:[['L',1],['R',-1]]){rot('upper_arm.'+s,(.10*late-.03)*w,0,x*.11*air*w);rot('forearm.'+s,-.10*late*w,0,0);}}
+ }
+ if(region==='head'){oneLeg();breathe();holdBatLow(hop);return {values,name,time,mix};}
+ // Keep Kohli's equipment hand in its familiar low carrying position instead
+ // of letting a torso hunch swing the rigid bat up into his face.
+ function holdBatLow(hop=0){
+  if(!model.hasBat)return;
+  for(const n of ['upper_arm.R','forearm.R','hand.R'])copyBone(n);
+  const base=jointTransform(idle,'hand.R'),desiredY=base.position[1]+.045*severity+hop;
+  const forearm=get(values,'forearm.R'),baseRotation=[...forearm.rotation];
+  // A bounded elbow adjustment brings the grip back near its original height.
+  let weight=0,weightedAngle=0;for(const angle of [-.72,-.48,-.24,0,.24,.48,.72]){
+   forearm.rotation=[...baseRotation];rot('forearm.R',angle*severity,0,0);
+   const p=joint(values,'hand.R'),cost=Math.abs(p[1]-desiredY)+.12*Math.abs(p[2]-base.position[2])+.035*Math.abs(angle);
+   const w=Math.exp(-cost/.025);weightedAngle+=w*angle;weight+=w;
+  }forearm.rotation=baseRotation;rot('forearm.R',weight?weightedAngle/weight*severity:0,0,0);
+  // Counter-rotate only the hand so the bat retains the original carrying angle.
+  const parent=jointTransform(values,'forearm.R').rotation,inv=[-parent[0],-parent[1],-parent[2],parent[3]];
+  get(values,'hand.R').rotation=mulQ(inv,base.rotation);
+ }
+ if(region==='arm'){
+  for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])copyBone(n);
+  chestCradle(model,values,idle,severity*(.92+.08*wave),'arm');oneLeg();breathe();holdBatLow(hop);
+  return {values,name,time,mix:mix*.20};
+ }
+ if(region==='body'){
+  for(const n of [...lowerBody,'spine','chest','neck','head','upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])copyBone(n);
+  const breath=reduced?.5:.5+.5*Math.sin(now/450),bend=severity*(.78+.22*breath);
+  // Deepening crouch, shoulders roll forward, neck and head sag while breathing.
+  for(const side of ['L','R']){rot('thigh.'+side,-.35*bend,0,0);rot('shin.'+side,.64*bend,0,0);rot('foot.'+side,-.25*bend,0,0);}
+  rot('spine',.44*bend,0,-.035*bend);rot('chest',.34*bend,0,.025*bend);
+  rot('neck',.18*bend,0,0);rot('head',.15*bend,0,0);
+  rot('upper_arm.L',.12*bend,0,.12*bend);rot('forearm.L',-.12*bend,0,0);
+  if(!model.hasBat){rot('upper_arm.R',.12*bend,0,-.12*bend);rot('forearm.R',-.12*bend,0,0);}
+  const baseL=joint(idle,'foot.L'),baseR=joint(idle,'foot.R'),l=joint(values,'foot.L'),r=joint(values,'foot.R'),pelvis=get(values,'pelvis');
+  pelvis.translation[1]+=Math.max(baseL[1]-l[1],baseR[1]-r[1]);
+  pelvis.translation[2]-=.12*bend;
+  oneLeg();breathe();holdBatLow(hop);
+  return {values,name,time,mix:mix*.22};
+ }
+ // Use the idle lower-body baseline (not the previously authored two-foot limp).
+ for(const n of [...lowerBody,'spine','chest'])copyBone(n);
+ oneLeg();
+ for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])copyBone(n);
+ chestCradle(model,values,idle,severity*(.90+.1*wave),'leg');
+ breathe();holdBatLow(hop);
+ return {values,name,time,mix:mix*.30};
+}
+function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=model.j;let matrices=[];function walk(i,p){let v=values[i],m=mul(p,trs(v.translation,v.rotation,v.scale));matrices[i]=m;for(let k of j.nodes[i].children||[])walk(k,m);}for(let root of j.scenes[j.scene||0].nodes)walk(root,I());let bones=new Float32Array(24*16);for(let k=0;k<24;k++)bones.set(k<model.skin.joints.length?mul(matrices[model.skin.joints[k]],model.ibm.slice(k*16,k*16+16)):I(),k*16);return bones;}
+
+ // Approved anime brake V3. Pure particle sampling; the transparent underlay
+ // never participates in hitboxes, distances, input, timing or game state.
+// Deterministic cosmetic skid particles. Units relative to an emission point,
+// in projected preview pixels at 110 px/unit. No gameplay state is affected.
+function sampleBrakeDust(t) {
+  const result=[];
+  for(let i=0;i<24;i++){
+    const emit=.055+(i%5)*.033,life=.34+(i%4)*.058,age=(t-emit)/life;
+    if(age<=0||age>=1)continue;
+    const speed=38+(i*19%78),lift=13+(i*13%45),r=8+(i%4)*3.1+age*20;
+    result.push({x:-2-(i%3)*12-speed*age,y:-3-(i%3)*2-lift*Math.sin(age*Math.PI*.72),
+      rx:r*1.62,ry:r*1.00,alpha:Math.min(1,age*9)*(1-age)**.65,seed:i});
+  }
+  return result;
+}
+ let brakeFXAt=-Infinity,brakeFXKind='',dustCanvas=null,dustContext=null;
+ function clearBrakeDust(){brakeFXAt=-Infinity;brakeFXKind='';if(dustCanvas)dustCanvas.style.display='none';}
+ function paintBrakeDust(now,vp,pad,w,h,dpr,unit){
+  const elapsed=(now-brakeFXAt)/1000;
+  if(elapsed<0||elapsed>.72||!(currentId===HAALAND||active?.j?.extras?.jayoRetarget)||healthHP<65||injurySeverity>0||matchMedia('(prefers-reduced-motion: reduce)').matches){clearBrakeDust();return;}
+  if(!dustCanvas){
+   dustCanvas=document.createElement('canvas');dustCanvas.setAttribute('aria-hidden','true');
+   Object.assign(dustCanvas.style,{position:'absolute',pointerEvents:'none',zIndex:'1',display:'none'});
+   host.insertBefore(dustCanvas,canvas);dustContext=dustCanvas.getContext('2d');
+  }
+  if(!dustContext)return;
+  const extra=Math.ceil(unit*1.25),width=w+2*extra,height=h+extra*.40;
+  Object.assign(dustCanvas.style,{left:(-pad.x-extra)+'px',top:-pad.t+'px',width:width+'px',height:height+'px',display:'block'});
+  const dw=Math.round(width*dpr),dh=Math.round(height*dpr);
+  if(dustCanvas.width!==dw||dustCanvas.height!==dh){dustCanvas.width=dw;dustCanvas.height=dh;}
+  const ctx=dustContext;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+  const project=([x,y,z])=>{const q=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];if(q<=0)return null;return [extra+w*.5*(1+(vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/q),h*.5*(1-(vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/q)];};
+  const origin=project([0,.025,-.09]),back=project([0,.025,-.75]);if(!origin||!back)return;
+  const dir=Math.abs(back[0]-origin[0])>unit*.025?Math.sign(back[0]-origin[0]):side==='p'?-1:1,scale=unit/110;
+  ctx.save();ctx.translate(origin[0],origin[1]);ctx.scale(-dir*scale,scale);
+  for(const p of sampleBrakeDust(elapsed)){
+   ctx.beginPath();for(let i=0;i<=48;i++){const a=i*Math.PI*2/48,d=1+.12*Math.sin(a*5+p.seed)+.08*Math.cos(a*3),x=p.x+Math.cos(a)*p.rx*d,y=p.y+Math.sin(a)*p.ry*d;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+   ctx.closePath();ctx.globalAlpha=p.alpha*.94;ctx.fillStyle='#e8e4d3';ctx.fill();ctx.strokeStyle='#585654';ctx.lineWidth=1.5;ctx.stroke();
+  }
+  const age=(elapsed-.05)/.32;if(age>0&&age<1){ctx.globalAlpha=(1-age)*.75;ctx.strokeStyle='#e8e3d0';ctx.lineWidth=1.3;
+   for(let j=0;j<9;j++){const y=(j*7)%13,x=-(j%3)*8-age*(28+j*4),len=13+j*3+age*18;ctx.beginPath();ctx.moveTo(x-len,y);ctx.lineTo(x,y);ctx.stroke();}
+  }
+  ctx.restore();ctx.globalAlpha=1;
+ }
+ const cache=new Map();let lastVP=null,lastBones=null,clock=null,healthHP=100,injuryRegion='body',injurySeverity=0;let canvasBox='',clipTime=0,active=null,currentId='',clip='Idle',start=performance.now(),hold=false,serial=0,ready=false,previousPose=null,shownPose=null,previousDelta=null,blendStart=0,blendDuration=130,cam={az:side==='p'?-.42:.35,zoom:1,y:0,pitch:neutralPitch},goal={az:side==='p'?-.42:.35,zoom:1,y:0,pitch:neutralPitch},cameraPhase="idle",pausedUntil=0,last=0;
+ try{setup();}catch(error){console.error(error);return {set:()=>{},play:()=>{},reset:()=>{},camera:()=>{}};}
+ // V106: high-knee lateral sprint cycle at 80% of V105 cadence. Direction and distance are read from the
+ // existing engine; all motion below is pose-only, including the grounded gait.
+ const RUN_RATE=.80;
+ const gait=now=>({amount:Math.min(1,moveEnvelope(now)*1.2),phase:motion.phase+Math.min(80,Math.max(0,now-motion.changed))*.019});
+ let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};
+ function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};}
+ function moveTo(x,y){
+  if(motion.tactical)clearMotion();
+  const now=performance.now(),dx=x-motion.x,dy=y-motion.y,len=Math.hypot(dx,dy);motion.x=x;motion.y=y;
+  if(len<=.0001)return;
+  if(brakeFXKind==='motion')clearBrakeDust();
+  const dt=now-motion.changed,reverse=dx*motion.dx+dy*motion.dy<0;
+  // Start on an emphatic high-knee key pose instead of barely moving.
+  if(dt>220)motion.phase=Math.PI*.5;
+  else motion.phase+=(Math.max(0,Math.min(60,dt))*.019+len*2.2)*(Math.abs(dx/len)>.58?RUN_RATE:1);
+  if(reverse){motion.phase+=Math.PI*.3;motion.pivotAt=now;}
+  motion.dx=dx/len;motion.dy=dy/len;motion.power=Math.min(1,.84+len*7);motion.changed=now;
+ }
+ function positionMove({x,y,pace,mode,travel,progress}){
+  const t=Math.max(0,Math.min(1,progress)),smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+  const power=smooth(t/.16)*smooth((1-t)/.22),len=Math.hypot(x,y)||1;
+  // One stride for a step; two for a full sprint, reduced for rim-clipped movement.
+  const cycles=(pace===2?2:1)*Math.min(1,Math.max(.35,travel/(pace*1.35)));
+  motion={x:0,y:0,dx:x/len,dy:y/len,power,changed:performance.now(),phase:Math.PI*2*(cycles*t+.04),pivotAt:-Infinity,tactical:{pace,mode,progress:t}};
+ }
+ function moveEnvelope(now){return motion.power*Math.max(0,1-Math.max(0,now-motion.changed-80)/150);}
+ function motionPose(model,values,now,az){
+  const limp=limpOf(injuryRegion,healthHP,injurySeverity),amp=moveEnvelope(now);if(!amp||matchMedia('(prefers-reduced-motion: reduce)').matches)return values;
+  const legHurt=limp>.2,armHurt=injuryRegion==='arm'&&(injurySeverity>0||healthHP<65);
+  const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+  model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parents.set(c,i)));
+  const byName=n=>values[ids.get(n)];
+  const mulQ=(a,b)=>norm([a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]);
+  function rot(n,x,y,z){const v=byName(n);if(!v)return;for(const [axis,angle] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(angle/2)];q[axis]=Math.sin(angle/2);v.rotation=mulQ(v.rotation,q);}}
+  function jointY(n){
+   let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}
+   let m=I();for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));}return m[13];
+  }
+  const sideSign=(Math.cos(az)<0?-1:1)*(model.lefty?-1:1),dx=motion.dx*sideSign,dy=motion.dy;
+  const lateral=Math.abs(motion.dx)>.58;
+  if(motion.tactical&&!legHurt){
+   const {pace,mode,progress}=motion.tactical,sprint=pace===2,back=mode==='retreat',strafe=mode==='side';
+   const hips=byName('pelvis'),ground=Math.min(jointY('foot.L'),jointY('foot.R'));
+   const w=Math.sin(motion.phase),twist=Math.cos(motion.phase),stride=(sprint?1:.56)*(back?.72:1),a=amp;
+   // Backpedal holds its chest toward the opponent, with short quick steps.
+   // Advance/strafe only yaw partially, preserving the collectible face framing.
+   const yaw=(back?.13:strafe?(sprint?.66:.42):(sprint?.38:.22))*dx*a;
+   if(hips)hips.rotation=mulQ([0,Math.sin(yaw/2),0,Math.cos(yaw/2)],hips.rotation);
+   const lean=back?-.12:strafe?.13:sprint?.32:.13;
+   rot('pelvis',.08*stride*a,.055*w*a,-.05*dx*a);
+   rot('spine',lean*a,.09*w*stride*a,-.065*dx*a);
+   rot('chest',.035*a,-.12*w*stride*a,0);rot('neck',-lean*.6*a,0,0);
+   // Plant into the final stance; amplitude goes smoothly to zero at both ends.
+   const plant=Math.sin(Math.PI*Math.max(0,Math.min(1,(progress-.76)/.24)))*.18*a;
+   for(const [limb,k] of [['L',w],['R',-w]]){
+    const front=Math.max(0,k),rear=Math.max(0,-k),s=limb==='L'?1:-1;
+    const thigh=back?.55*front-.66*rear:-1.14*front+.64*rear;
+    rot('thigh.'+limb,thigh*stride*a-.10*plant,0,(strafe?.18*dx*k:.04*s)*a);
+    rot('shin.'+limb,(.11+.92*front+.35*rear)*stride*a+plant,0,0);
+    rot('foot.'+limb,(-.21*front-.12*rear)*stride*a,0,0);
+    if(!armHurt&&(limb==='L'||!model.hasBat)){
+     rot('upper_arm.'+limb,(back?-.42:.67)*k*stride*a,0,s*.12*a);
+     rot('forearm.'+limb,-(.32+.24*rear)*stride*a,0,0);
+    }
+   }
+   // Fix the foot support height and allow just a small sprint spring.
+   if(hips){const low=Math.min(jointY('foot.L'),jointY('foot.R')),correction=Math.max(-.48,Math.min(.30,ground-low));hips.translation=[hips.translation[0],hips.translation[1]+correction+(sprint?.035:0)*Math.abs(twist)*a,hips.translation[2]];}
+   return values;
+  }
+  if(!legHurt&&!lateral){
+   const name=dy*(side==='p'?1:-1)<0?'Forward_Run':'Backpedal',period=2*Math.PI,cycle=((motion.phase+Math.min(80,now-motion.changed)*.019)%period+period)%period/period;
+   const depth=choreoPose(model,model.clips[name],cycle);
+   // Blend from the existing idle/injury pose; no simulated distance changes.
+   let blended=blendPose(values,depth,.83*amp);
+   if(armHurt)for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])blended[ids.get(n)]=values[ids.get(n)];
+   return blended;
+  }
+  if(legHurt){
+   // Respect the sustained limp and arm hold. Non-lateral moves keep an agile dodge.
+   const a=amp*.30;
+   rot('pelvis',.04*dy*a,.16*dx*a,-.12*dx*a);
+   rot('spine',.28*dy*a,.22*dx*a,-.40*dx*a);
+   rot('chest',.10*dy*a,-.16*dx*a,-.13*dx*a);
+   rot('neck',-.12*dy*a,0,.12*dx*a);
+   if(!legHurt){
+    const stride=Math.sin(motion.phase+Math.min(80,now-motion.changed)*.019)*amp;
+    rot('thigh.L',-.32*stride-.14*amp,0,.11*dx*amp);rot('thigh.R',.32*stride-.14*amp,0,.11*dx*amp);
+    rot('shin.L',.19*amp+.25*Math.max(0,stride),0,0);rot('shin.R',.19*amp+.25*Math.max(0,-stride),0,0);
+   }
+   if(!armHurt&&!model.hasBat){rot('upper_arm.L',-.26*amp,0,.19*amp);rot('upper_arm.R',.27*amp,0,-.19*amp);}
+   return values;
+  }
+  const hips=byName('pelvis'),ground=Math.min(jointY('foot.L'),jointY('foot.R'));
+  const phase=motion.phase+Math.min(80,Math.max(0,now-motion.changed))*.019*RUN_RATE;
+  const wave=Math.sin(phase),twist=Math.cos(phase),run=amp;
+  // The goalkeeper and the defender wait in a crouch. The stride is authored for straight legs, so stand him up first.
+  if(model.keeper)for(const n of ['pelvis','spine','chest','thigh.L','shin.L','foot.L','thigh.R','shin.R','foot.R']){
+   const v=byName(n),rest=model.j.nodes[ids.get(n)];if(!v||!rest)continue;
+   let q=rest.rotation||[0,0,0,1];if(dot(v.rotation,q)<0)q=q.map(x=>-x);
+   v.rotation=norm(v.rotation.map((x,k)=>x+(q[k]-x)*run));
+   if(n==='pelvis'&&rest.translation)v.translation=v.translation.map((x,k)=>x+(rest.translation[k]-x)*run);
+  }
+  // Face the direction of screen travel, rather than sliding while facing
+  // forward. World-up yaw uses the same camera azimuth as the renderer.
+  const rawYaw=az+Math.sign(motion.dx)*Math.PI*.48;
+  const yaw=Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw))*run;
+  if(hips){const q=[0,Math.sin(yaw/2),0,Math.cos(yaw/2)];hips.rotation=mulQ(q,hips.rotation);}
+  rot('pelvis',.11*run,.11*wave*run,0);
+  rot('spine',.40*run,-.17*wave*run,.045*twist*run);
+  rot('chest',.15*run,.24*wave*run,-.055*twist*run);
+  rot('neck',-.25*run,0,0);
+  const pivot=Math.max(0,1-(now-motion.pivotAt)/150)*run,brake=Math.max(0,Math.min(1,(now-motion.changed-80)/60))*run;
+  rot('pelvis',0,.20*dx*pivot,-.10*dx*pivot);rot('chest',-.18*brake,-.24*dx*pivot,.12*dx*pivot);
+  // Above-hip anime front knee (longer apex), unchanged rear extension, folded recovery leg, and
+  // reciprocal arm pumps. No root x/z displacement: actual clearance is unchanged.
+  for(const [side,w] of [['L',wave],['R',-wave]]){
+   const front=Math.pow(Math.max(0,w),.78),back=Math.max(0,-w);
+   rot('thigh.'+side,(-1.88*front+.84*back)*run-.12*(brake+pivot),0,.065*(side==='L'?1:-1)*run);
+   rot('shin.'+side,(.12+1.60*front+.44*back)*run+.20*(brake+pivot),0,0);
+   rot('foot.'+side,(-.22*front-.30*back)*run,0,0);
+   if(!armHurt&&(side==='L'||!model.hasBat)){
+    rot('upper_arm.'+side,(.72*front-.88*back)*run,0,(side==='L'?.12:-.12)*run);
+    rot('forearm.'+side,-(.65+.34*back)*run,0,0);
+   }else if(!armHurt&&model.hasBat&&side==='R'){
+    // V107: a pronounced left/right bat sweep in the side-on running view.
+    // Shoulder, elbow and wrist move together; the bat remains in the grip.
+    rot('upper_arm.R',(.55-.48*w)*run,0,-.65*run);
+    rot('forearm.R',(-.20+.10*w)*run,0,0);
+    rot('hand.R',(.35-.27*w)*run,0,-.70*run);
+   }
+  }
+  // Match the original support ankle height and add a tiny airborne beat.
+  // This keeps the extended stride from sinking into the painted floor.
+  if(hips){const displaced=Math.min(jointY('foot.L'),jointY('foot.R'));const correction=Math.max(-.68,Math.min(.24,ground-displaced));hips.translation=[hips.translation[0],hips.translation[1]+correction+.055*Math.pow(Math.abs(twist),2)*run,hips.translation[2]];}
+  return values;
+ }
+ const injuryBlendMs=460;
+ const smoothBlend=t=>{const k=Math.min(1,Math.max(0,t));return k*k*(3-2*k);};
+ function health(hp,injury='body',severity=0){
+  const nextHP=Math.max(0,Math.min(100,Number.isFinite(hp)?hp:100)),nextRegion=injury||'body';
+  if(nextHP===healthHP&&nextRegion===injuryRegion&&severity===injurySeverity)return;
+  // Preserve the last rendered pose when injury or severity changes in idle.
+  // A real attack/guard returns via reset's existing clip transition instead.
+  if(clip==='Idle'&&shownPose&&(healthHP<65||nextHP<65||injurySeverity>0||severity>0)){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=injuryBlendMs;}
+  healthHP=nextHP;injuryRegion=nextRegion;injurySeverity=severity;
+ }
+ let captureCue=false,cueMix=0,pendingCosmetic=null;function cue(activeCue){captureCue=!!activeCue;}
+ function reset(){captureCue=false;cueMix=0;pendingCosmetic=null;clock=null;pausedUntil=0;if(clip!=='Idle'&&shownPose){previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();blendDuration=healthHP>0&&(healthHP<65||injurySeverity>0)?330:165;}clip='Idle';start=performance.now();hold=false;}
+ // The winner: full body first, then a push in to the face and raised arms.
+ const PUSH=[{zoom:1.12,y:.30},{zoom:.64,y:1.22}],PUSH_MS=1700;let pushAt=0;
+ // Full body, close up, and beside the XP. A celebration that reaches higher brings its own three.
+ const winShots=()=>active?.clips[clip]?.camera||[...PUSH,{zoom:.86,y:.88}];
+ function camera(phase){const sign=side==='p'?-1:1,old=cameraPhase;cameraPhase=phase;
+ const ha=frontal(currentId),base=battleBase(side,currentId);
+ const face=(ha?(side==='p'?-.09:.30):.66)-base;
+ pushAt=phase==='victory'?performance.now():0;goal=phase==='victory'?{az:face,...winShots()[0]}:phase==='victory-xp'?{az:face,...winShots()[2]}:phase==='portrait'?{az:(ha?(side==='p'?-.09:.30):.66)-base,zoom:.40,y:1.02}:phase==='windup'?{az:.26*sign,zoom:.96,y:.035}:phase==='release'?{az:0,zoom:1,y:0}:phase==='impact'?{az:.12*sign,zoom:.93,y:.05}:{az:phase==='idle'?neutralOffset(side,currentId):0,zoom:1,y:0};
+ if(!phase.startsWith('victory')&&matchMedia('(prefers-reduced-motion: reduce)').matches)goal={az:phase==='idle'?neutralOffset(side,currentId):0,zoom:1,y:0};
+ goal.pitch=phase==='idle'?neutralPitch:0;
+ // Cuts are deliberate; return to the wide shot before a projectile is created.
+ if(phase==='portrait'||old==='portrait'||phase==='victory'||old==='victory'||phase==='release'){cam={...goal};if(ready&&active)draw(performance.now());}
+ }
+ function hitStop(ms){if(!ready||!active)return;pausedUntil=performance.now()+ms;start+=ms;}
+ async function set(id){if(currentId===id)return;clearBrakeDust();clearMotion();currentId=id;let key=++serial;active=null;ready=false;previousPose=null;shownPose=null;previousDelta=null;host.classList.remove('rig-ready','rig-loading');reset();if(!manifest[id])return;host.classList.add('rig-loading');
+ try{if(!cache.has(id))cache.set(id,getModel(manifest[id],typeof ROSTER!=='undefined'?ROSTER.find(a=>a.id===id):null).catch(e=>{cache.delete(id);throw e;}));const m=await cache.get(id);if(key!==serial)return;active=m;ready=true;if(cameraPhase==='idle'){goal.az=neutralOffset(side,id);goal.pitch=neutralPitch;cam={...goal};}host.classList.remove('rig-loading');host.classList.add('rig-ready');const pending=pendingCosmetic;pendingCosmetic=null;if(pending&&pending.id===id&&performance.now()-pending.time<450)play(pending.name);}catch(e){if(key===serial){host.classList.remove('rig-loading');currentId=null;}console.warn('JAYO rig fallback:',e);}
+ }
+ // screenSide: -1 or 1 leans that way on screen, whichever way the camera faces; 0 keeps the default.
+ function play(name,freeze=false,timing=null,screenSide=0){if(active)active.evadeDir=screenSide?screenSide*(Math.cos(shownAz)<0?-1:1):side==='p'?-1:1;if(active?.lefty)active.evadeDir*=-1;
+ if(active?.clips.Hurdle_Dodge&&/^(Sidestep|Duck|Jump|Backward)_Dodge$/.test(name))name=active.evadeDir<0?'Hurdle_Dodge_R':'Hurdle_Dodge';
+ if(!active||!active.clips[name]){
+  pendingCosmetic=['Arena_Entrance','Switch_In'].includes(name)||window.JAYOSportMotion?.isIntro(name)?{name,id:currentId,time:performance.now()}:null;return false;
+ }pendingCosmetic=null;captureCue=false;cueMix=0;clearMotion();previousPose=shownPose;previousDelta=active?.primitives[0]?.delta.slice()||null;blendStart=performance.now();const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const hit=/^(Head_Clutch|Arm_Grab|Limp|Body_Recoil|Deflect_|Failed_Rally_|Glancing_Deflect|Knockdown)/.test(name);
+ const fresh=name==='Capture_Control'||name==='Capture_Ready'||active.clips[name].sportSpec?.phase==='control'||active.clips[name].sportSpec?.phase==='ready';
+ blendDuration=reduced?(active.clips[name].procedural?65:120):hit?34:fresh?46:active.clips[name].procedural?72:92;if((name==="Rally_Return"||active.clips[name].sportSpec?.phase==="return")&&timing?.[0]?.[1]===15/24){previousPose=null;previousDelta=null;}clip=name;start=performance.now();pausedUntil=0;hold=freeze;clock=timing;if(active.clips[name].hurdle)active.hurdleRise=hurdleRoom();clearBrakeDust();if(name==='Brake_Stop'&&currentId===HAALAND&&!reduced&&healthHP>=65&&injurySeverity===0){brakeFXAt=start;brakeFXKind='clip';}return true;}
+ // How much of the hurdle's height fits under the health bars: 1 is all of it, 0 keeps his hips at standing height with his legs still off the floor.
+ function hurdleRoom(){
+  const stage=document.getElementById('stage'),top=stage.getBoundingClientRect().top,bars=[...stage.querySelectorAll('.hud')].map(h=>h.getBoundingClientRect()).filter(b=>b.width);
+  const left=stage.getBoundingClientRect().left,home=Math.max(0,parseFloat(host.style.getPropertyValue('--evade-y'))||0);// he drifts back to his mark in the air
+  // A bar he can't get under even at his lowest, as on a laptop, doesn't hold him down.
+  let room=1;
+  for(const at of [.48,.70]){
+   active.hurdleRise=0;const low=anchor('head',at);active.hurdleRise=.2;const some=anchor('head',at);if(!low||!some)return 0; // already off the top
+   const lift=(low.y-some.y)*5,crown=lift*.6,floor=Math.max(0,...bars.filter(b=>b.left-left<low.x+crown&&b.right-left>low.x-crown&&b.bottom-top<low.y-home+crown).map(b=>b.bottom-top))+4;
+   if(lift>1)room=Math.min(room,(low.y-home-crown-floor)/lift);
+  }
+  return Math.max(0,room);
+ }
+ // Laptops draw every action frame at up to 60 a second and breathing at 30; phones keep the lighter pace.
+ const laptop=!!window.JAYOKeys?.on;
+ let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<65)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
+ // Release-frame override samples the live full-resolution renderer, not QA.
+ function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
+ function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const roomy=custom(currentId)||active.hasBat&&!!(active.clips[clip]?.intro||active.clips[clip]?.celebration),own=roomy||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;
+ // Dives, raised gloves and Kohli's raised bat leave the normal frame, so they get a larger canvas around the
+ // same fighter box. His on-screen size and the box used by the game are unchanged.
+ const unit=oh/2/((side==='p'?5.55:5.85)*Math.max(1,.61*oh/ow)*Math.tan(.33)),pad=roomy?{x:Math.max(0,Math.ceil(3.1*unit-ow/2)),t:Math.ceil(unit),b:Math.ceil(.45*unit)}:{x:0,t:0,b:0};
+ const w=ow+2*pad.x,h=oh+pad.t+pad.b,box=[-pad.x,-pad.t,w,h].join();if(own&&box!==canvasBox){canvasBox=box;Object.assign(canvas.style,{left:-pad.x+'px',top:-pad.t+'px',right:'auto',bottom:'auto',width:w+'px',height:h+'px'});}let dpr=Math.min(devicePixelRatio||1,matchMedia('(max-width: 760px)').matches?1.5:2,(testTime===null?(roomy?1700:960):injurySample?300:180)/Math.max(w,h));let cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(pg);// Both V16 baked UV masters disable legacy procedural overlays.
+ gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,active.painted?0:active.hasBat?2:1);
+ let c=presentationClip(clip),dur=c.duration||1,t=Math.max(0,((pausedUntil>now?pausedUntil:now)-start)/1000);
+ if(testTime===null&&clock&&clip!=='Idle'){const wall=t,keys=clock;let i=0;while(i<keys.length-2&&wall>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],f=Math.min(1,Math.max(0,(wall-a[0])/(b[0]-a[0])));t=wall>=keys[keys.length-1][0]?dur:a[1]+(b[1]-a[1])*f;}
+ if(forcedTime!==null)t=Math.min(dur,Math.max(0,forcedTime));else if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(c.loop)t=c.loop+(t-c.loop)%(dur-c.loop);else if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
+ clipTime=t;let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;if(pushAt&&testTime===null){const f=smoothBlend((now-pushAt)/PUSH_MS),[from,to]=winShots();for(const k of ['zoom','y'])cam[k]=goal[k]=from[k]+(to[k]-from[k])*f;}for(const k of ['az','zoom','y','pitch'])cam[k]=(cam[k]??0)+((goal[k]??0)-(cam[k]??0))*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=battleBase(side,currentId)+cam.az,ar=ow/oh,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom;
+ const baseEye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],pitch=testTime===null&&rigOverhead===0?cam.pitch:0;
+ let eye=[baseEye[0],baseEye[1]+dist*pitch,baseEye[2]],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
+ if(pitch){
+  // Preserve the projected floor anchor exactly when elevating the camera.
+  const baseVP=mul(persp(.66,ar,.05,100),view(baseEye,[x,y,0])),at=(m,i)=>m[i]*x+m[12+i],dy=at(baseVP,1)/at(baseVP,3)-at(vp,1)/at(vp,3);
+  for(let k=0;k<4;k++)vp[k*4+1]+=dy*vp[k*4+3];
+ }
+ if(rigOverhead>0&&testTime===null){
+  // Turn this fighter's camera around their feet with the arena's. It also backs away, or the head would look far too big from above.
+  const a=1.28*rigOverhead,far=1+1.6*rigOverhead,ca=Math.cos(a),sa=Math.sin(a),fx=Math.sin(az),fz=Math.cos(az),turn=(o,y)=>[x+(o*ca-y*sa)*fx,o*sa+y*ca,(o*ca-y*sa)*fz];
+  const e2=turn(dist,eye[1]),t2=turn(0,y),e3=e2.map((v,i)=>t2[i]+(v-t2[i])*far),q=mul(persp(.66,ar,.05,100),view(e3,t2)),at=(m,i)=>m[i]*x+m[12+i],w0=at(vp,3),w1=at(q,3),s=w1/w0;
+  const ox=at(vp,0)/w0-s*at(q,0)/w1,oy=at(vp,1)/w0-s*at(q,1)/w1;for(let k=0;k<4;k++){q[k*4]=q[k*4]*s+ox*q[k*4+3];q[k*4+1]=q[k*4+1]*s+oy*q[k*4+3];}
+  vp=q;eye=e3;
+ }
+ for(let k=0;k<4;k++){vp[k*4]*=ow/w;vp[k*4+1]=vp[k*4+1]*oh/h+vp[k*4+3]*(pad.b-pad.t)/h;}
+ // The camera and his place both move while he is in the air, so keep measuring.
+ if(c.hurdle&&testTime===null){lastVP=vp;const was=active.hurdleRise??1,room=hurdleRoom();active.hurdleRise=was+(room-was)*(room<was?.6:.15);}
+ shownAz=az;let next=pose(active,c,t),blendFactor=1,fatigueMix=0,fatigueTime=0,fatigueName='Limp';
+ // Only the idle pose is affected. Attacks, defense, dodges, KO and clip QA stay unchanged.
+ if(injurySample){const f=fatiguePose(active,next,injurySample.region,20,injurySample.phase,false);next=blendPose(next,f.values,smoothBlend(injurySample.blend));fatigueMix=f.mix*smoothBlend(injurySample.blend);fatigueTime=f.time;fatigueName=f.name;}
+ else if(testTime===null&&clip==='Idle'&&healthHP>0&&(healthHP<65||injurySeverity>0)&&active.clips.Limp){
+   const f=injurySeverity===0?severeFatiguePose(active,next,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,gait(now)):fatiguePose(active,next,injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity,gait(now));
+   next=f.values;fatigueMix=f.mix;fatigueTime=f.time;fatigueName=f.name;
+ }
+ // Do not let cosmetic non-combat poses override an active injured limb.
+ // Damaging return variants use the regional reaction, not a cosmetic override.
+ const protective=healthHP>0&&(injurySeverity>0||healthHP<65);
+ if(testTime===null&&protective&&!c.win&&!c.celebration&&(c.cosmetic||c.choreo&&!c.base)){
+  const f=fatiguePose(active,pose(active,active.clips.Idle,0),injuryRegion,healthHP,now,matchMedia('(prefers-reduced-motion: reduce)').matches,injurySeverity,gait(now));
+  // A hurt athlete can lift the free arm in a modest victory gesture
+  // while the injured leg, bat carry, and protected arm remain intact.
+  if(clip==='Victory'&&injuryRegion==='leg'){
+   const celebration=next;for(const name of ['upper_arm.L','forearm.L','hand.L']){const i=active.j.nodes.findIndex(n=>n.name===name);f.values[i]=blendPose([f.values[i]],[celebration[i]],.42)[0];}
+  }
+  next=f.values;fatigueMix=f.mix;fatigueTime=f.time;fatigueName=f.name;
+ }else if(testTime===null&&clip==='Idle'&&healthHP>=65&&healthHP<88&&injurySeverity===0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  next=blendPose(next,pose(active,active.clips.Light_Fatigue,(now%1400)/1000),.55);
+ }
+ if(testTime===null&&clip==='Idle'){
+  next=motionPose(active,next,now,az);
+  const brakeAge=now-motion.changed-80;
+  const forwardBrake=(currentId===HAALAND||active?.j?.extras?.jayoRetarget)&&!protective&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&motion.power>0&&Math.abs(motion.dx)<=.58&&motion.dy*(side==='p'?1:-1)<0&&brakeAge>=0&&brakeAge<360;
+  if(forwardBrake){
+   const t=brakeAge/1000,poseBrake=pose(active,active.clips.Brake_Stop,t);
+   next=blendPose(next,poseBrake,smoothBlend(brakeAge/55));
+   if(brakeFXKind!=='motion'||brakeFXAt!==motion.changed+80){brakeFXAt=motion.changed+80;brakeFXKind='motion';}
+  }
+  const allowCue=!protective&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wantCue=allowCue&&captureCue&&moveEnvelope(now)<.20?1:0;
+  // Ease into and out of the ready stance, without overriding a hurt limb or
+  // delaying the actionable green window. Delta refers only to renderer time.
+  cueMix=allowCue?cueMix+(wantCue-cueMix)*Math.min(1,delta*1.7):0;
+  if(cueMix>.005){const readyName=active.keeper?'Capture_Ready':window.JAYOSportMotion?.rally(active.athlete?.sport||(active.hasBat?'cricket':'soccer'),'ready')||'Capture_Ready';const ready=pose(active,active.clips[readyName]||active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70*cueMix);}
+ }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);setBones(active,lastBones);for(let p of active.primitives){
+ const hasCorrection=!!active.corrections?.clips?.[c.base||(c.procedural?'Idle':clip)];
+ if(hasCorrection||fatigueMix>0||p.dirty||previousDelta){
+  sampleCorrectives(active,clip,t,p.delta);if(['Arm_Grab','Limp'].includes(c.base||clip))for(let i=0;i<p.delta.length;i++)p.delta[i]*=.25;
+  if(fatigueMix>0){if(!p.fatigueDelta||p.fatigueDelta.length!==p.delta.length)p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(active,fatigueName,fatigueTime,p.fatigueDelta);for(let i=0;i<p.delta.length;i++)p.delta[i]=p.delta[i]*(1-fatigueMix)+p.fatigueDelta[i]*fatigueMix;}
+  if(previousDelta&&previousDelta.length===p.delta.length&&blendFactor<1)for(let i=0;i<p.delta.length;i++)p.delta[i]=previousDelta[i]*(1-blendFactor)+p.delta[i]*blendFactor;
+  gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);p.dirty=hasCorrection||fatigueMix>0||!!previousDelta;
+ }
+ gl.bindVertexArray(p.vao);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform4fv(locColor,p.color);gl.uniform1i(locBase,0);gl.uniform1i(locRough,1);gl.uniform1i(locHasBase,!!p.base);gl.uniform1i(locHasRough,!!p.rough);gl.uniform1f(locRoughness,p.roughness);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.base);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,p.rough);gl.drawElements(gl.TRIANGLES,p.count,p.type,0);}
+ if(testTime===null&&brakeFXKind)paintBrakeDust(now,vp,pad,w,h,dpr,unit);
+ return true;
+ }
+ function anchor(key,at=null){
+   if(!active||!ready||!lastVP||!lastBones)return null;
+   const ha=currentId===HAALAND||custom(currentId);
+   if(key==='mitts'){const a=anchor('gloveL',at),b=anchor('glove',at);return a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null;}
+   const pts=ha?{glove:['hand.R',[-.56,1.47,.20]],gloveL:['hand.L',[.56,1.47,.20]],foot:['foot.R',[-.555,.061,.281]],footL:['foot.L',[.555,.061,.281]],bat:['hand.R',[-.64,1.50,.04]],racket:['hand.R',RACKET_HEAD],head:['head',[-.008,3.052,.173]],brow:['head',[-.008,3.13,.33]],arm:['upper_arm.R',[-.46,2.28,.03]],leg:['shin.R',[-.39,.71,.10]],body:['chest',[0,2.4,.19]]}:{foot:['foot.R',[-.272,.049,.31]],bat:['hand.R',[-.483,.569,.371]],head:['head',[.189,3.079,.169]],arm:['upper_arm.R',[-.36,2.28,.0]],leg:['shin.R',[-.177,.70,.13]],body:['chest',[.03,2.46,.18]]};
+   if(active.j.extras?.jayoGolf)pts.golf=["golf_club",[-.0448,-1.5132,.0249]];let item=pts[key];if(!item)return null;
+   // Anchor the projectile and charge to the actual striking foot. Body,
+   // injury, header and cricket anchors keep their anatomical geometry.
+   if(key==='foot'&&ha&&window.JAYOSportMotion?.preferredSide(active.athlete)==='left')item=['foot.L',[-item[1][0],item[1][1],item[1][2]]];
+   if(key==='racket')item=[item[0],[item[1][0]+gripShift(active),item[1][1],item[1][2]]];
+   if(key==='racket'&&active.lefty)item=['hand.L',[-item[1][0],item[1][1],item[1][2]]];
+   const i=active.skin.joints.findIndex(j=>active.j.nodes[j].name===item[0]);if(i<0)return null;
+   const bones=at!==null&&active.clips[clip]?skeleton(active,pose(active,active.clips[clip],Math.min(at,active.clips[clip].duration))):lastBones;
+   const b=bones.slice(i*16,i*16+16),[x,y,z]=item[1];
+   const wx=b[0]*x+b[4]*y+b[8]*z+b[12],wy=b[1]*x+b[5]*y+b[9]*z+b[13],wz=b[2]*x+b[6]*y+b[10]*z+b[14];
+   const v=lastVP,sx=v[0]*wx+v[4]*wy+v[8]*wz+v[12],sy=v[1]*wx+v[5]*wy+v[9]*wz+v[13],w=v[3]*wx+v[7]*wy+v[11]*wz+v[15];
+   if(!Number.isFinite(w)||w<=0)return null;
+   const r=canvas.getBoundingClientRect(),stage=document.getElementById('stage').getBoundingClientRect();
+   const X=r.left-stage.left+(sx/w+1)*r.width*.5-(window.JAYORanges?.dodgePan||0),Y=r.top-stage.top+(1-sy/w)*r.height*.5;
+   if(!Number.isFinite(X)||!Number.isFinite(Y)||X< -20||X>stage.width+20||Y< -20||Y>stage.height+20)return null;
+   return {x:X,y:Y};
+ }
+ function presentationClip(name){const c=active?.clips[name]||active?.clips.Idle;if(c?.retargetRevision&&c.legacy&&(!useRetargetMotion(active)||(healthHP>0&&(healthHP<65||injurySeverity>0)&&['Victory','Defeat','Switch_In','Switch_Out','Arena_Entrance'].includes(name))))return c.legacy;return c;}
+ function presentationDuration(name){return presentationClip(name)?.duration||0;}
+ function recoveryDuration(){return active&&clip==='Recover_Energy'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&healthHP>=65&&injurySeverity===0?active.clips[clip].duration:0;}
+ function status(){return {ready:ready&&!!active,clip,time:clipTime,duration:presentationDuration(clip),clips:active?Object.keys(active.clips):[],correctives:!!active?.corrections,retargeted:!!active?.j?.extras?.jayoRetarget,foot:active?.athlete?.dominantFoot,battingHand:active?.athlete?.battingHand,bowlingArm:active?.athlete?.bowlingArm,mirrorCoverage:active?.mirrorMap?active.mirrorMap.reduce((n,i)=>n+(i>=0),0)/active.mirrorMap.length:null};}
+ // Exercise the exact loaded renderer: sample the entire clip at 13 times and issue a real GPU draw at mid-pose.
+ function verifyOne(name){
+  if(!ready||!active?.clips[name])return {name,ok:false,error:'Model or clip unavailable'};
+  if(!active.corrections&&!active.j.extras?.jayoRetarget)return {name,ok:false,error:'Corrective asset unavailable'};
+  const c=active.clips[name];testing=true;const before=clip;let draws=0;
+  try{
+   let scratch=new Float32Array(active.primitives[0].vertexCount*3);
+   for(let i=0;i<13;i++){let t=c.duration*i/12;let bone=skeleton(active,pose(active,c,t));if(!bone.every(Number.isFinite))throw Error('Non-finite bone transform');sampleCorrectives(active,name,t,scratch);if(!scratch.every(Number.isFinite))throw Error('Non-finite vertex correction');}
+   previousPose=null;previousDelta=null;clip=name;hold=true;start=performance.now();if(!draw(start,c.duration*.5))throw Error('No render');draws++;let error=gl.getError();if(error!==gl.NO_ERROR)throw Error('WebGL error '+error);
+   return {name,ok:true,samples:13,draws,corrective:!!active.corrections?.clips?.[name],procedural:!!c.procedural};
+  }catch(e){return {name,ok:false,error:String(e),draws};}
+  finally{clip=before;reset();testing=false;}
+ }
+ // Capture a small contact sheet with actual GPU-drawn poses. The injury input is
+ // sampled with the same easing and corrective blend as live gameplay.
+ function verifyInjury(region){
+  if(!ready||!active?.clips.Limp)return {ok:false,error:'Rig unavailable'};
+  const before={clip,hold,start,clock,previousPose,previousDelta,shownPose,blendStart,blendDuration,cam:{...cam},goal:{...goal},last,pausedUntil};
+  const steps=[['Ready',0,0],['Transition',.5,180],['Injury',1,80],...(region==='leg'?[['Hop apex',1,520]]:[]),['Recovery',.5,850],['Ready again',0,1100]];
+  const images=[];let samples=0,maxStep=0;
+  try{testing=true;clip='Idle';hold=false;previousPose=null;previousDelta=null;cam={az:0,zoom:1,y:0};goal={...cam};
+   const base=pose(active,active.clips.Idle,0),f=fatiguePose(active,base,region,20,80,false);
+   let prev=null;
+   for(let i=0;i<=12;i++){const z=blendPose(base,f.values,smoothBlend(i/12)),bones=skeleton(active,z);if(!bones.every(Number.isFinite))throw Error('Non-finite joint transform');if(prev){for(let k=0;k<z.length;k++){const a=prev[k].rotation,b=z[k].rotation;maxStep=Math.max(maxStep,2*Math.acos(Math.min(1,Math.abs(dot(a,b)))));}}prev=z;samples++;}
+   for(const [label,blend,phase] of steps){if(!draw(performance.now(),0,{region,blend,phase}))throw Error('No GPU draw');const err=gl.getError();if(err!==gl.NO_ERROR)throw Error('WebGL '+err);images.push({label,src:canvas.toDataURL('image/png')});}
+   return {ok:true,region,samples,draws:images.length,maxStepDegrees:Math.round(maxStep*180/Math.PI*10)/10,images};
+  }catch(e){return {ok:false,region,error:String(e),samples,draws:images.length,images};}
+  finally{({clip,hold,start,clock,previousPose,previousDelta,shownPose,blendStart,blendDuration,cam,goal,last,pausedUntil}=before);testing=false;}
+ }
+ // Opponent screen: several fighters in one picture, each with its own camera aimed at the top of a pedestal.
+ // item: {id, x, y, unit, az, time, dim}. x,y is where the fighter stands in CSS pixels; unit is pixels per model unit.
+ const lineupModels=new Map();
+ function lineupLoad(id){if(!lineupModels.has(id))lineupModels.set(id,getModel(manifest[id],ROSTER.find(a=>a.id===id)).catch(e=>{lineupModels.delete(id);throw e;}));return lineupModels.get(id);}
+ // Someone far down the row gives their memory back. The browser still has their files if they come around again.
+ function lineupDrop(id,keepFiles){const m=lineupModels.get(id);if(!m)return;lineupModels.delete(id);if(!keepFiles)filesOf(manifest[id]).forEach(u=>downloads.delete(u));m.then(x=>x.free(),()=>{});}
+ function lineupView(item,w,h){
+  const d=15,el=.085,eye=[d*Math.sin(item.az)*Math.cos(el),d*Math.sin(el),d*Math.cos(item.az)*Math.cos(el)],s=item.unit*d,n=5,far=30;
+  const p=new Float32Array([2*s/w,0,0,0,0,2*s/h,0,0,1-2*item.x/w,2*item.y/h-1,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]);
+  return {eye,vp:mul(p,view(eye,[0,0,0]))};
+ }
+ function lineupDraw(items,w,h,dpr,before){
+  const cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+  gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  for(const item of items){
+   const model=item.model,{eye,vp}=lineupView(item,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);before?.(gl,item,lineupView({...item,az:0},w,h).vp);if(!model)continue;
+   gl.useProgram(pg);gl.uniform1i(locHaalandFace,0);gl.uniform1i(locMasterKind,0);gl.uniform1i(locCharacterStyle,model.painted?0:model.hasBat?2:1);gl.uniform1f(gl.getUniformLocation(pg,'dim'),item.dim||0);
+   const c=item.center||[0,0,0],shift=I();shift[12]=-c[0];shift[13]=-c[1];shift[14]=-c[2];const m=mul(vp,shift);
+   gl.uniformMatrix4fv(locVP,false,m);gl.uniform3fv(locEye,[eye[0]+c[0],eye[1]+c[1],eye[2]+c[2]]);setBones(model,skeleton(model,item.pose(model)));
+   for(const p of model.primitives){
+    if(item.clip&&model.corrections){sampleCorrectives(model,item.clip,item.clipTime||0,p.delta);
+     if(item.mix?.w>0){const d=p.fatigueDelta?.length===p.delta.length?p.fatigueDelta:p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(model,item.mix.clip,item.mix.time,d);for(let i=0;i<d.length;i++)p.delta[i]+=(d[i]-p.delta[i])*item.mix.w;}
+     gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);}
+    gl.bindVertexArray(p.vao);gl.uniform4fv(locColor,p.color);gl.uniform1i(locBase,0);gl.uniform1i(locRough,1);gl.uniform1i(locHasBase,!!p.base);gl.uniform1i(locHasRough,!!p.rough);gl.uniform1f(locRoughness,p.roughness);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.base);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,p.rough);gl.drawElements(gl.TRIANGLES,p.count,p.type,0);}
+  }
+ }
+ const lineup={gl,canvas,load:lineupLoad,drop:lineupDrop,draw:lineupDraw,pose,blendPose,skeleton,choreoPose,severeFatiguePose,fatiguePose,free(){canvas.remove();gl.getExtension('WEBGL_lose_context')?.loseContext();}};
+ if(side==='lineup')return lineup;
+ requestAnimationFrame(frame);return {set,play,reset,camera,status,recoveryDuration,presentationDuration,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,positionMove,clearMotion,cue,contact};
+}
+const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
+return {lift:l=>{rigOverhead=l;},preload,keepOnly,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+})();
+
+

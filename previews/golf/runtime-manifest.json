@@ -1,0 +1,355 @@
+{
+  "build": "JAYO Golf V3 / scrollable sport selector with latest rig repairs",
+  "engine": "Far Range Control S",
+  "startUnits": 8,
+  "rigs": [
+    {
+      "runtimeID": "men-soccer-cristiano-ronaldo",
+      "name": "Cristiano_Ronaldo",
+      "file": "Cristiano_Ronaldo.glb.pack",
+      "bytes": 2564680,
+      "sha256": "6be04f3772ab21736722abbc4d060c33372339245ddae9e06b7fa24b1822738c"
+    },
+    {
+      "runtimeID": "men-soccer-erling-haaland",
+      "name": "Erling_Haaland",
+      "file": "Erling_Haaland.glb.pack",
+      "bytes": 2793478,
+      "sha256": "5fea779b8dabe1f94d4420a2180144476acafbdbec734a438b1f12f1c4b60ff9"
+    },
+    {
+      "runtimeID": "men-soccer-gianluigi-donnarumma",
+      "name": "Gianluigi_Donnarumma",
+      "file": "Gianluigi_Donnarumma.glb.pack",
+      "bytes": 3193908,
+      "sha256": "c83d4468ce1bc2e04c3e88a5cd64ee351d16b83bb7964d6d32aa7d526af80556"
+    },
+    {
+      "runtimeID": "men-soccer-lionel-messi",
+      "name": "Lionel_Messi",
+      "file": "Lionel_Messi.glb.pack",
+      "bytes": 3043928,
+      "sha256": "59b16ac3424152f8b089dcb9a73854c52e6b4eaf2e3602eee01989cce43aa2a4"
+    },
+    {
+      "runtimeID": "men-soccer-virgil-van-dijk",
+      "name": "Virgil_van_Dijk",
+      "file": "Virgil_van_Dijk.glb.pack",
+      "bytes": 2789726,
+      "sha256": "34e148b62a085a80ee5bfc1a2dcee9ab3a57157b26c089619e7716baadb7e829"
+    },
+    {
+      "runtimeID": "men-cricket-virat-kohli",
+      "name": "Virat_Kohli",
+      "file": "Virat_Kohli.glb.pack",
+      "bytes": 3446453,
+      "sha256": "d8370ed1d7db46a7070ff43c1517a988f30f403f9bbb51c2ac0c4ad0b7fe1b1f"
+    },
+    {
+      "runtimeID": "women-basketball-aja-wilson",
+      "name": "Aja_Wilson",
+      "file": "Aja_Wilson.glb.pack",
+      "bytes": 3125990,
+      "sha256": "73bc6c854f25656b46d6182a576384ed68c88396484d621f42b8048b314b4fc7"
+    },
+    {
+      "runtimeID": "men-basketball-lebron-james",
+      "name": "LeBron_James",
+      "file": "LeBron_James.glb.pack",
+      "bytes": 2753271,
+      "sha256": "094190d7c093e78ea3a6a9875532fab0292627d927dfc4836394cb5d0d562f8f"
+    },
+    {
+      "runtimeID": "men-basketball-shaquille-oneal",
+      "name": "Shaquille_ONeal",
+      "file": "Shaquille_ONeal.glb.pack",
+      "bytes": 2859769,
+      "sha256": "fbb320e8be6559f38f6ab4e76093081f45aaf10efb779407fb2f2be842313ba4"
+    },
+    {
+      "runtimeID": "men-basketball-stephen-curry",
+      "name": "Stephen_Curry",
+      "file": "Stephen_Curry.glb.pack",
+      "bytes": 2735956,
+      "sha256": "d1f6cc536b9465d244f6abad01caa2570f339e716eb788804129b09b4d020e0d"
+    },
+    {
+      "runtimeID": "men-tennis-carlos-alcaraz",
+      "name": "Carlos_Alcaraz",
+      "file": "Carlos_Alcaraz.glb.pack",
+      "bytes": 3205170,
+      "sha256": "d29f110eb82bbc7e088426c4bd0adf276d7c5a77f8088b94a6a0a18ac1757f1f"
+    },
+    {
+      "runtimeID": "women-tennis-coco-gauff",
+      "name": "Coco_Gauff",
+      "file": "Coco_Gauff.glb.pack",
+      "bytes": 3005584,
+      "sha256": "bde92770f25f2bacb8b0c6591a018a4655a04623827db92dc415c905df66e4e3"
+    },
+    {
+      "runtimeID": "men-tennis-rafael-nadal",
+      "name": "Rafael_Nadal",
+      "file": "Rafael_Nadal.glb.pack",
+      "bytes": 3364498,
+      "sha256": "682646aa399d529879d82face3bbfdb568def5938e49e0436994bea3482f02a1"
+    },
+    {
+      "runtimeID": "men-gridiron-saquon-barkley",
+      "name": "Saquon_Barkley",
+      "file": "Saquon_Barkley.glb.pack",
+      "bytes": 2615961,
+      "sha256": "ab851db51d82b8b0010eb1e54fe4f83108770335205d961b2c3f05ad10c2f487"
+    },
+    {
+      "runtimeID": "men-gridiron-tom-brady",
+      "name": "Tom_Brady",
+      "file": "Tom_Brady.glb.pack",
+      "bytes": 2890738,
+      "sha256": "2ee267012a086fc34b958b7209ef2694c848b566e69a0eb6971cd8dd7e15b015"
+    },
+    {
+      "runtimeID": "men-baseball-shohei-ohtani",
+      "name": "Shohei_Ohtani",
+      "file": "Shohei_Ohtani.glb.pack",
+      "bytes": 2781212,
+      "sha256": "c2d7b6880955cae0d2ccc669bf91e3b90aaa063a0f695ce431951fa68c054423"
+    },
+    {
+      "runtimeID": "women-track-shacarri-richardson",
+      "name": "Shacarri_Richardson",
+      "file": "Shacarri_Richardson.glb.pack",
+      "bytes": 2533736,
+      "sha256": "9fed970b1ab3765a729542f4ec50189d99e48dc6205d019588c24ec3af46fdfa"
+    },
+    {
+      "runtimeID": "men-track-usain-bolt",
+      "name": "Usain_Bolt",
+      "file": "Usain_Bolt.glb.pack",
+      "bytes": 2675459,
+      "sha256": "b618f4125ab0fb60be8e4af23d285af3433b64da4d6d21da43923b1d7ab858c0"
+    },
+    {
+      "runtimeID": "men-golf-tiger-woods",
+      "name": "Tiger_Woods",
+      "file": "Tiger_Woods.glb.pack",
+      "bytes": 1855485,
+      "sha256": "e4e0833ed25281350a9e5595e4c64dbd5f513d87bbe85f9a60f54effaff896a6"
+    }
+  ],
+  "rigSkinRepair": {
+    "version": "rig-pixels-v2",
+    "athletes": 18,
+    "weightEncoding": "normalized uint16",
+    "scope": "UV split seam reconciliation and surface-local weight diffusion on non-equipment rigs",
+    "sourceRigHashesUnchanged": true
+  },
+  "rigSurfaceRepair": {
+    "version": "rig-surface-v3",
+    "athletes": 18,
+    "weightEncoding": "normalized uint16",
+    "sourceRigHashesUnchanged": true,
+    "rigBindCorrection": "Cristiano_Ronaldo right shoulder anchor, inverse bind and forearm local offsets",
+    "supplements": [
+      {
+        "runtimeID": "women-basketball-aja-wilson",
+        "file": "Aja_Wilson.repair-v3.pack",
+        "bytes": 149949,
+        "sha256": "b80abf2c4158fe47254f91803b17f53ba8048d28a54d7b0b35867da8c759b992",
+        "sourceCRC32": 3443042790,
+        "baseVertices": 52111,
+        "vertices": 52111,
+        "indices": 222846,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-tennis-carlos-alcaraz",
+        "file": "Carlos_Alcaraz.repair-v3.pack",
+        "bytes": 78855,
+        "sha256": "08bd872b849dd970bd8c849d8da2efb45cb45d17dbc73c43b3bfaeaebae01815",
+        "sourceCRC32": 3475180800,
+        "baseVertices": 46158,
+        "vertices": 46158,
+        "indices": 210279,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "women-tennis-coco-gauff",
+        "file": "Coco_Gauff.repair-v3.pack",
+        "bytes": 74794,
+        "sha256": "814d3250ea2ff2fe75bbc291ea9b166c4b0edc3e2a3db572e411c5ef52360706",
+        "sourceCRC32": 2545360657,
+        "baseVertices": 49041,
+        "vertices": 49041,
+        "indices": 216147,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-cristiano-ronaldo",
+        "file": "Cristiano_Ronaldo.repair-v3.pack",
+        "bytes": 124536,
+        "sha256": "9e0b092734f76c7ebb7e0f061b0566d87ef9a980cfbdf2d6a09e1b60aa87a90d",
+        "sourceCRC32": 999738551,
+        "baseVertices": 39427,
+        "vertices": 39427,
+        "indices": 187437,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-erling-haaland",
+        "file": "Erling_Haaland.repair-v3.pack",
+        "bytes": 134197,
+        "sha256": "e0e6bd09bd5d40f47d66c2e6cbb442af7f8024f1820de51f48bd65f3f1dc9484",
+        "sourceCRC32": 2898229585,
+        "baseVertices": 43361,
+        "vertices": 43361,
+        "indices": 202800,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-gianluigi-donnarumma",
+        "file": "Gianluigi_Donnarumma.repair-v3.pack",
+        "bytes": 144376,
+        "sha256": "ab09f2491c37bcfb2a871d2047d4d90f17cd8ff13c2573b643401347dff2b84c",
+        "sourceCRC32": 809503751,
+        "baseVertices": 49764,
+        "vertices": 49764,
+        "indices": 225852,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-basketball-lebron-james",
+        "file": "LeBron_James.repair-v3.pack",
+        "bytes": 136686,
+        "sha256": "6ebc786d9f2f736f3429852230ac2bb40bb7075e9df5017df8848ccd43e2e110",
+        "sourceCRC32": 745297713,
+        "baseVertices": 42012,
+        "vertices": 42012,
+        "indices": 197439,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-lionel-messi",
+        "file": "Lionel_Messi.repair-v3.pack",
+        "bytes": 135582,
+        "sha256": "24292f911cf7799301ee999b5e38bdbd27ecbcb1608f0e74c9cd192af5dbe143",
+        "sourceCRC32": 2958611463,
+        "baseVertices": 43461,
+        "vertices": 43461,
+        "indices": 209238,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-tennis-rafael-nadal",
+        "file": "Rafael_Nadal.repair-v3.pack",
+        "bytes": 71212,
+        "sha256": "e08ea33293bc217ec91bfdfc32f86b97f8083b2202f5d6a1589b35ab08d5b32e",
+        "sourceCRC32": 4169794362,
+        "baseVertices": 47351,
+        "vertices": 47679,
+        "indices": 212622,
+        "capTriangles": 148
+      },
+      {
+        "runtimeID": "men-gridiron-saquon-barkley",
+        "file": "Saquon_Barkley.repair-v3.pack",
+        "bytes": 137950,
+        "sha256": "5845e7e7aec01ef30364bc9e253cef5ad3bc42394f337c7ca161bd30001ea9fd",
+        "sourceCRC32": 860363087,
+        "baseVertices": 41702,
+        "vertices": 41702,
+        "indices": 198033,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "women-track-shacarri-richardson",
+        "file": "Shacarri_Richardson.repair-v3.pack",
+        "bytes": 135867,
+        "sha256": "3fb1fd03009da64042ec6edde274565438a4972cc05e91128a7153c8d6304978",
+        "sourceCRC32": 2679617968,
+        "baseVertices": 40907,
+        "vertices": 40907,
+        "indices": 188502,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-basketball-shaquille-oneal",
+        "file": "Shaquille_ONeal.repair-v3.pack",
+        "bytes": 157149,
+        "sha256": "5961eb44de04c077d9fe04a985f263084d986bd896ccbded17a922f30059150f",
+        "sourceCRC32": 3013087322,
+        "baseVertices": 47919,
+        "vertices": 47919,
+        "indices": 232515,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-baseball-shohei-ohtani",
+        "file": "Shohei_Ohtani.repair-v3.pack",
+        "bytes": 58079,
+        "sha256": "10603c9dc1bb7fb729f698a1a6a6474b5a376f3ff2237f369481ccb8cfd214ea",
+        "sourceCRC32": 3609832897,
+        "baseVertices": 38602,
+        "vertices": 38620,
+        "indices": 181146,
+        "capTriangles": 8
+      },
+      {
+        "runtimeID": "men-basketball-stephen-curry",
+        "file": "Stephen_Curry.repair-v3.pack",
+        "bytes": 128040,
+        "sha256": "8e28f7cc433637ae12d6443c63f12e038b88e5ec97263d939b9f23188785ceb9",
+        "sourceCRC32": 3485073689,
+        "baseVertices": 39694,
+        "vertices": 39694,
+        "indices": 189618,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-gridiron-tom-brady",
+        "file": "Tom_Brady.repair-v3.pack",
+        "bytes": 135505,
+        "sha256": "a919da29536811deaace1e73fa400e0daca9ce6674fc0c68319e308f858e76d7",
+        "sourceCRC32": 2039172541,
+        "baseVertices": 42202,
+        "vertices": 42202,
+        "indices": 197715,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-track-usain-bolt",
+        "file": "Usain_Bolt.repair-v3.pack",
+        "bytes": 101888,
+        "sha256": "b0e189136ef92ec4e57d0bde3220f6e896c7f36163c5ad9ba68bfa42c986bc49",
+        "sourceCRC32": 3773363309,
+        "baseVertices": 31194,
+        "vertices": 31194,
+        "indices": 144807,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-cricket-virat-kohli",
+        "file": "Virat_Kohli.repair-v3.pack",
+        "bytes": 69575,
+        "sha256": "c3a7d736c953238b129263b22fbdac852a091a133ca260c3ebbac8132e63c987",
+        "sourceCRC32": 1775153914,
+        "baseVertices": 51973,
+        "vertices": 51973,
+        "indices": 235431,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-virgil-van-dijk",
+        "file": "Virgil_van_Dijk.repair-v3.pack",
+        "bytes": 138526,
+        "sha256": "2c7b1bfc421d69359e8399fc4b913c0fbc502e2c02fab76ec74dd7d88be38950",
+        "sourceCRC32": 1373797268,
+        "baseVertices": 44351,
+        "vertices": 44351,
+        "indices": 208920,
+        "capTriangles": 0
+      }
+    ]
+  },
+  "sourceCommit": "3b97371fa3b63728f958af8ba8635dc71d68c529"
+}

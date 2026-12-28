@@ -1,0 +1,4 @@
+Soccer ball by keatura, CC Attribution
+Original: https://sketchfab.com/3d-models/soccer-ball-787bab2bbef345f29c8bf4b08907cf5e
+Creator's download page: https://keatura.itch.io/soccer-ball
+JAYO modifications: centered and normalized mesh, browser rendering, scaling and spin animation.

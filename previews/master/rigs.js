@@ -334,8 +334,79 @@ function repairRetargetWeights(pos, joints, weights, indices, jointCount, hasEqu
  return {joints:outJoints,weights:outWeights};
 }
 
-async function getModel(url,athlete){let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
+// Versioned offline surface repair. The source GLB (textures, animations and
+// all original vertices) is immutable; the supplement holds fitted weights
+// and the two small cut-and-cap surface patches. CRC binds it to that mesh.
+const repairDownloads=new Map();
+const repairURL=url=>url.split('?')[0].replace('.glb.pack','.repair-v3.pack')+'?v=3';
+function downloadRepair(url){
+ const key=repairURL(url);
+ if(!repairDownloads.has(key))repairDownloads.set(key,(async()=>{
+  const r=await fetch(key,{priority:'low'});if(!r.ok)throw Error('Rig repair download '+r.status);
+  return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ })().catch(e=>{repairDownloads.delete(key);throw e;}));
+ return repairDownloads.get(key);
+}
+const repairCRCtable=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0;});
+function repairCRC(...arrays){
+ let c=0xffffffff;
+ for(const a of arrays)for(const byte of new Uint8Array(a.buffer,a.byteOffset,a.byteLength))c=(c>>>8)^repairCRCtable[(c^byte)&255];
+ return (c^0xffffffff)>>>0;
+}
+function parseRigRepair(buffer,pos,normal,uv,sourceIndices,jointCount){
+ const d=new DataView(buffer),base=pos.length/3;
+ if(buffer.byteLength<28||d.getUint32(0,false)!==0x4a525033||d.getUint32(4,true)!==base||d.getUint32(8,true)!==sourceIndices.length||d.getUint32(24,true)!==repairCRC(pos,sourceIndices))throw Error('Rig repair source mismatch');
+ const count=d.getUint32(12,true),removed=d.getUint32(16,true),added=d.getUint32(20,true),extra=count-base;
+ if(extra<0||extra>5000||removed>sourceIndices.length/3||added%3||added>50000)throw Error('Rig repair count invalid');
+ let o=28;
+ const take=(Type,n)=>{const a=new Type(buffer,o,n);o+=a.byteLength;return a;};
+ const joints=take(Uint8Array,count*4),weights=take(Uint16Array,count*4);
+ for(let i=0;i<count;i++){
+  let sum=0;for(let k=0;k<4;k++){if(joints[4*i+k]>=jointCount)throw Error('Rig repair joint range');sum+=weights[4*i+k];}
+  if(sum!==65535)throw Error('Rig repair non-normalized weights');
+ }
+ function extend(base,extra){const a=new base.constructor(base.length+extra.length);a.set(base);a.set(extra,base.length);return a;}
+ let positions=pos,normals=normal,uvs=uv,indices=sourceIndices;
+ if(extra){positions=extend(pos,take(Float32Array,extra*3));normals=extend(normal,take(Int8Array,extra*3));o=(o+3)&~3;uvs=extend(uv,take(Uint16Array,extra*2));}
+ const remove=take(Uint32Array,removed),append=take(Uint32Array,added);
+ if(o!==buffer.byteLength)throw Error('Rig repair byte count');
+ if(removed||added){
+  const del=new Set(remove);if(del.size!==removed||remove.some(i=>i>=sourceIndices.length/3)||append.some(i=>i>=count))throw Error('Rig repair triangle range');
+  indices=new Uint32Array(sourceIndices.length-removed*3+added);let p=0;
+  for(let i=0;i<sourceIndices.length;i+=3)if(!del.has(i/3)){indices[p++]=sourceIndices[i];indices[p++]=sourceIndices[i+1];indices[p++]=sourceIndices[i+2];}
+  indices.set(append,p);
+ }
+ return {joints,weights,positions,normals,uvs,indices,count,topology:extra>0,v3:true};
+}
+// Ronaldo's supplied bind places upper_arm.R one unit above its matching
+// shoulder. Move that joint down to the left shoulder's height, keeping
+// forearm/wrist rest world coordinates, local rotations, all clip timing and
+// every other bind joint unchanged. Update the inverse bind, not the mesh.
+function repairRonaldoShoulder(j,acc,athlete){
+ if(!j.extras?.jayoRetarget||athlete?.id!==RONALDO)return false;
+ const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0],L=6,R=10,F=11,chest=3;
+ const arm=skin.joints[R],elbow=skin.joints[F];
+ if(j.nodes[arm].name!=='upper_arm.R'||j.nodes[elbow].name!=='forearm.R')return false;
+ const height=k=>{const o=k*16;return -(ibm[o+4]*ibm[o+12]+ibm[o+5]*ibm[o+13]+ibm[o+6]*ibm[o+14]);};
+ const dy=height(L)-height(R);
+ if(Math.abs(dy)<.5||Math.abs(dy)>1.5)return false;
+ const vector=k=>{const o=k*16;return [ibm[o+4]*dy,ibm[o+5]*dy,ibm[o+6]*dy];};
+ const a=vector(chest),b=vector(R),deltas=new Map([[arm,a],[elbow,b.map(x=>-x)]]);
+ for(const [node,delta] of deltas)j.nodes[node].translation=j.nodes[node].translation.map((x,i)=>x+delta[i]);
+ const patched=new Set();
+ for(const clip of j.animations)for(const ch of clip.channels){
+  const delta=deltas.get(ch.target.node);if(!delta||ch.target.path!=='translation')continue;
+  const id=clip.samplers[ch.sampler].output;if(patched.has(id))continue;patched.add(id);
+  const [arr]=acc(id);for(let i=0;i<arr.length;i++)arr[i]+=delta[i%3];
+ }
+ for(let i=0;i<3;i++)ibm[R*16+12+i]-=b[i];
+ j.extras.jayoShoulderAnchorRepair=true;return true;
+}
+
+async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo18")&&athlete?.sport!=="golf"?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
  function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
+ const repairBuffer=await supplement;
+ repairRonaldoShoulder(j,acc,athlete);
  const textureCache=new Map();async function tex(index,srgb){if(index===undefined)return null;const key=index+':'+srgb;if(textureCache.has(key))return textureCache.get(key);let im=j.images[j.textures[index].source],bv=j.bufferViews[im.bufferView];let bm=await createImageBitmap(new Blob([buffer.slice(bin+(bv.byteOffset||0),bin+(bv.byteOffset||0)+bv.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.generateMipmap(gl.TEXTURE_2D);const an=gl.getExtension("EXT_texture_filter_anisotropic");if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();textureCache.set(key,t);return t;}
  const buffers=[],keepBuffer=()=>{const b=gl.createBuffer();buffers.push(b);return b;};
  let primitives=[];for(let mesh of j.meshes)for(let prim of mesh.primitives){
@@ -344,16 +415,20 @@ async function getModel(url,athlete){let buffer=await download(url),dv=new DataV
  if(j.extras?.jayoRetarget&&attr.POSITION!==undefined&&attr.JOINTS_0!==undefined&&attr.WEIGHTS_0!==undefined){
   const [weights,wa]=acc(attr.WEIGHTS_0),[joints,ja]=acc(attr.JOINTS_0);
   if(wa.componentType===5121&&wa.normalized&&ja.componentType===5121){
-   repaired=repairRetargetWeights(acc(attr.POSITION)[0],joints,weights,acc(prim.indices)[0],j.skins[0].joints.length,['cricket','tennis','baseball'].includes(athlete?.sport));
+   if(repairBuffer)try{repaired=parseRigRepair(repairBuffer,acc(attr.POSITION)[0],acc(attr.NORMAL)[0],acc(attr.TEXCOORD_0)[0],acc(prim.indices)[0],j.skins[0].joints.length);}catch(e){console.warn('JAYO rig repair fallback',e);}
+   if(!repaired)repaired=repairRetargetWeights(acc(attr.POSITION)[0],joints,weights,acc(prim.indices)[0],j.skins[0].joints.length,['cricket','tennis','baseball'].includes(athlete?.sport));
   }
  }
  let vao=gl.createVertexArray();gl.bindVertexArray(vao);for(let [attr,idx]of [['POSITION',0],['NORMAL',1],['JOINTS_0',2],['WEIGHTS_0',3],['COLOR_0',4],['TEXCOORD_0',5]]){if(prim.attributes[attr]===undefined){gl.disableVertexAttribArray(idx);gl.vertexAttrib4f(idx,idx===4?1:0,idx===4?1:0,idx===4?1:0,1);continue;}let [arr,a,n]=acc(prim.attributes[attr]);
+ if(repaired?.v3&&attr==='POSITION')arr=repaired.positions;
+ if(repaired?.v3&&attr==='NORMAL')arr=repaired.normals;
+ if(repaired?.v3&&attr==='TEXCOORD_0')arr=repaired.uvs;
  if(repaired&&attr==='JOINTS_0'){arr=repaired.joints;}
  if(repaired&&attr==='WEIGHTS_0'){arr=repaired.weights;a={...a,componentType:5123,normalized:true};}
  let b=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
- const vertexCount=j.accessors[prim.attributes.POSITION].count;
+ const vertexCount=repaired?.count||j.accessors[prim.attributes.POSITION].count;
  let correctionBuffer=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
- let [indices,a]=acc(prim.indices),ib=keepBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,skinRepair:!!repaired,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
+ let [indices,a]=acc(prim.indices),ib=keepBuffer();if(repaired?.v3){indices=repaired.indices;a={...a,count:indices.length,componentType:5125};}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,skinRepair:!!repaired,surfaceRepair:!!repaired?.v3,topologyRepair:!!repaired?.topology,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
  const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  // Haaland's idle is a continuous three-beat timeline instead of restarting
  // at the last authored frame (whose chest/head keys are not loop-closed).

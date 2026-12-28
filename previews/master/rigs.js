@@ -35,7 +35,30 @@ const neutralPitch=.36;
 // Tips of what a fighter holds in the right hand, in the bind pose: Kohli's bat, and the racket every tennis player shares. A baseball bat is held the same way.
 const BAT_TIP=[-.38159606,.19295758,.53507179],RACKET_TIP=[-.5607,1.3963,1.2513],RACKET_HEAD=[-.5753,1.4255,.9601];
 // One download per file, shared by the opponent screen and the battle. A dropped connection is tried again.
-const downloads=new Map(),filesOf=url=>url?.includes('meshy75-jayo18')?[url]:[url,url.replace('.glb.','.jcm.')];
+const repairDownloads=new Map();
+const repairV4=new Set(['Gianluigi_Donnarumma','Lionel_Messi','Rafael_Nadal','Shaquille_ONeal','Shohei_Ohtani','Virgil_van_Dijk']);
+const repairV5=new Set(["Carlos_Alcaraz","Cristiano_Ronaldo","Erling_Haaland","Gianluigi_Donnarumma","LeBron_James","Lionel_Messi","Rafael_Nadal","Shaquille_ONeal","Shohei_Ohtani","Stephen_Curry","Tiger_Woods","Tom_Brady","Virgil_van_Dijk"]);
+const repairURL=url=>{const clean=url.split("?")[0],name=clean.split("/").pop().replace(".glb.pack","");return clean.replace(".glb.pack",repairV5.has(name)?".repair-v5.pack?v=5":repairV4.has(name)?".repair-v4.pack?v=4":".repair-v3.pack?v=3");};
+const downloads=new Map(),packed=new Map(),pinned=new Set(),queue=[];
+const filesOf=url=>!url?[]:url.includes('meshy75-jayo18')?[url,repairURL(url)]:[url,url.replace('.glb.','.jcm.')];
+const mobile=typeof navigator!=='undefined'&&navigator.deviceMemory&&navigator.deviceMemory<=2;
+const PACK_LIMIT=(mobile?16:24)*1024*1024,DECODE_LIMIT=(mobile?24:40)*1024*1024;
+const touch=(map,key,rec)=>{map.delete(key);map.set(key,rec);return rec;};
+function trim(map,limit,max){let bytes=0;for(const r of map.values())bytes+=r.bytes||0;
+ for(const [key,r] of map){if(bytes<=limit&&map.size<=max)break;if(!r.done||pinned.has(key))continue;bytes-=r.bytes||0;map.delete(key);}}
+const trimCaches=()=>{trim(packed,PACK_LIMIT,24);trim(downloads,DECODE_LIMIT,4);trim(repairDownloads,8*1024*1024,8);};
+let active=0,lowActive=0;
+function pump(){while(active<3){let i=queue.findIndex(r=>r.priority==='high');if(i<0){if(lowActive>=1)return;i=0;}if(!queue.length)return;
+ const r=queue.splice(i,1)[0],low=r.priority==='low';active++;if(low)lowActive++;
+ (async()=>{for(let n=0;;n++)try{const res=await fetch(r.url,{priority:r.priority==='high'?'high':'low'});if(!res.ok)throw Error('Download failed: '+res.status);return await res.arrayBuffer();}
+ catch(e){if(n>=(r.priority==='high'?3:1))throw e;await new Promise(ok=>setTimeout(ok,500*2**n));}})()
+ .then(b=>{r.bytes=b.byteLength;r.done=true;r.resolve(b);trimCaches();},e=>{if(packed.get(r.url)===r)packed.delete(r.url);r.reject(e);})
+ .finally(()=>{active--;if(low)lowActive--;pump();});}}
+function getPacked(url,priority='high'){let r=packed.get(url);if(r){touch(packed,url,r);if(priority==='high')r.priority='high';pump();return r.promise;}
+ r={url,priority,bytes:0,done:false};r.promise=new Promise((resolve,reject)=>Object.assign(r,{resolve,reject}));packed.set(url,r);queue.push(r);pump();return r.promise;}
+function cachedDecode(map,url,decode){let r=map.get(url);if(r){touch(map,url,r);return r.promise;}
+ r={done:false,bytes:0};map.set(url,r);r.promise=getPacked(url,'high').then(decode).then(b=>{r.done=true;r.bytes=b.byteLength;trimCaches();return b;},e=>{if(map.get(url)===r)map.delete(url);throw e;});return r.promise;}
+
 // Undo source/pack-rig.py: gunzip, put like bytes back together, and turn steps back into vertex numbers.
 function join(bytes,n){const count=bytes.length/n,out=new Uint8Array(bytes.length);for(let k=0;k<n;k++)for(let i=0,o=k,q=k*count;i<count;i++,o+=n,q++)out[o]=bytes[q];bytes.set(out);}
 function sum(u32){for(let i=1;i<u32.length;i++)u32[i]+=u32[i-1];}
@@ -47,16 +70,11 @@ async function unpack(r){
  }else{const l=dv.getUint32(12,true);for(const v of text(20,l).bufferViews){const o=28+l+v.byteOffset;if(v.planes)join(new Uint8Array(b,o,v.byteLength),v.planes);if(v.delta)sum(new Uint32Array(b,o,v.byteLength/4));}}
  return b;
 }
-function download(url){
- if(!downloads.has(url))downloads.set(url,(async()=>{
-  for(let n=0;;n++)try{const r=await fetch(url,{priority:'low'});if(!r.ok)throw Error('Download failed: '+r.status);return await unpack(r);}
-  catch(e){if(n===3)throw e;await new Promise(r=>setTimeout(r,500*2**n));}
- })().catch(e=>{downloads.delete(url);throw e;}));
- return downloads.get(url);
-}
-const preload=ids=>ids.forEach(id=>filesOf(manifest[id]).forEach(u=>download(u).catch(()=>{})));
-// Forget the fighters that were not picked.
-const keepOnly=ids=>{const keep=new Set(ids.flatMap(id=>filesOf(manifest[id])));for(const u of downloads.keys())if(!keep.has(u))downloads.delete(u);};
+function download(url){return cachedDecode(downloads,url,b=>unpack(new Response(b)));}
+const constrained=()=>typeof navigator!=='undefined'&&(navigator.connection?.saveData||/^(slow-)?2g$/.test(navigator.connection?.effectiveType||''));
+function preload(ids,{priority='low'}={}){if(priority==='low'&&constrained())return Promise.resolve([]);return Promise.allSettled([...new Set(ids.flatMap(id=>filesOf(manifest[id])))].map(u=>getPacked(u,priority)));}
+const keepOnly=ids=>{pinned.clear();ids.flatMap(id=>filesOf(manifest[id])).forEach(u=>pinned.add(u));trimCaches();};
+const cacheStats=()=>({packed:packed.size,decoded:downloads.size,repairs:repairDownloads.size,packedBytes:[...packed.values()].reduce((n,r)=>n+r.bytes,0),decodedBytes:[...downloads.values()].reduce((n,r)=>n+r.bytes,0),active,queued:queue.length});
 function makeRenderer(host,side) {
  const canvas=document.createElement('canvas'); canvas.className='rig-canvas'; canvas.setAttribute('aria-hidden','true'); host.append(canvas);
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true});
@@ -337,18 +355,7 @@ function repairRetargetWeights(pos, joints, weights, indices, jointCount, hasEqu
 // Versioned offline surface repair. The source GLB (textures, animations and
 // all original vertices) is immutable; the supplement holds fitted weights
 // and the two small cut-and-cap surface patches. CRC binds it to that mesh.
-const repairDownloads=new Map();
-const repairV4=new Set(['Gianluigi_Donnarumma','Lionel_Messi','Rafael_Nadal','Shaquille_ONeal','Shohei_Ohtani','Virgil_van_Dijk']);
-const repairV5=new Set(["Carlos_Alcaraz","Cristiano_Ronaldo","Erling_Haaland","Gianluigi_Donnarumma","LeBron_James","Lionel_Messi","Rafael_Nadal","Shaquille_ONeal","Shohei_Ohtani","Stephen_Curry","Tiger_Woods","Tom_Brady","Virgil_van_Dijk"]);
-const repairURL=url=>{const clean=url.split("?")[0],name=clean.split("/").pop().replace(".glb.pack","");return clean.replace(".glb.pack",repairV5.has(name)?".repair-v5.pack?v=5":repairV4.has(name)?".repair-v4.pack?v=4":".repair-v3.pack?v=3");};
-function downloadRepair(url){
- const key=repairURL(url);
- if(!repairDownloads.has(key))repairDownloads.set(key,(async()=>{
-  const r=await fetch(key,{priority:'low'});if(!r.ok)throw Error('Rig repair download '+r.status);
-  return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- })().catch(e=>{repairDownloads.delete(key);throw e;}));
- return repairDownloads.get(key);
-}
+function downloadRepair(url){return cachedDecode(repairDownloads,repairURL(url),b=>new Response(new Response(b).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}
 const repairCRCtable=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0;});
 function repairCRC(...arrays){
  let c=0xffffffff;
@@ -413,7 +420,7 @@ function repairRonaldoShoulder(j,acc,athlete){
  j.extras.jayoShoulderAnchorRepair=true;return true;
 }
 
-async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo18")?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
+async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo18")?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url);if(athlete?.id===RONALDO)buffer=buffer.slice(0);let dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
  function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
  const repairBuffer=await supplement;
  repairRonaldoShoulder(j,acc,athlete);
@@ -2203,7 +2210,7 @@ function sampleBrakeDust(t) {
  const lineupModels=new Map();
  function lineupLoad(id){if(!lineupModels.has(id))lineupModels.set(id,getModel(manifest[id],ROSTER.find(a=>a.id===id)).catch(e=>{lineupModels.delete(id);throw e;}));return lineupModels.get(id);}
  // Someone far down the row gives their memory back. The browser still has their files if they come around again.
- function lineupDrop(id,keepFiles){const m=lineupModels.get(id);if(!m)return;lineupModels.delete(id);if(!keepFiles)filesOf(manifest[id]).forEach(u=>downloads.delete(u));m.then(x=>x.free(),()=>{});}
+ function lineupDrop(id,keepFiles){const m=lineupModels.get(id);if(!m)return;lineupModels.delete(id);trimCaches();m.then(x=>x.free(),()=>{});}
  function lineupView(item,w,h){
   const d=15,el=.085,eye=[d*Math.sin(item.az)*Math.cos(el),d*Math.sin(el),d*Math.cos(item.az)*Math.cos(el)],s=item.unit*d,n=5,far=30;
   const p=new Float32Array([2*s/w,0,0,0,0,2*s/h,0,0,1-2*item.x/w,2*item.y/h-1,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]);
@@ -2229,7 +2236,7 @@ function sampleBrakeDust(t) {
  requestAnimationFrame(frame);return {set,play,reset,camera,status,recoveryDuration,presentationDuration,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,positionMove,clearMotion,cue,contact};
 }
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
-return {lift:l=>{rigOverhead=l;},preload,keepOnly,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+return {lift:l=>{rigOverhead=l;},preload,keepOnly,cacheStats,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();
 
 

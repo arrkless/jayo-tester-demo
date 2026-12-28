@@ -66,7 +66,8 @@ function download(id){
  return files.get(id);
 }
 // Get ready before the arena screen: this one into graphics memory, the others onto the device.
-function prepare(id){if(!wanted||wanted!==id)show(id);for(const k in ARENA)download(k).catch(()=>{});}
+function warm(id='sunstone'){return download(id).catch(()=>null);}
+function prepare(id){warm(id);if(!wanted||wanted!==id)show(id);}
 async function load(id){
  const buf=await download(id),dv=new DataView(buf);
  if(dv.getUint32(0,true)!==0x46546C67)throw Error('Not a GLB');
@@ -153,7 +154,7 @@ async function show(id){
 const failStillIn=(host,id)=>{host.style.background='#101a24 url("assets/arenas/'+id+'.webp?v='+VERSION+'") center/cover';};
 function failStill(id){status.ready=false;canvas?.classList.remove('on');for(const h of [preview?.host,document.querySelector('.arena-bg')])if(h)failStillIn(h,id);}
 function layout(b){if(preview){stash=b;return;}box=b;if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed){paint();canvas.classList.add('on');run();}}
-return {framing,panHorizontal,layout,view,frameFor,pull,lift,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
+return {framing,panHorizontal,layout,view,frameFor,pull,lift,warm,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
 })();
 
 

@@ -408,5 +408,247 @@
   "selectionPose": {
     "Tiger_Woods": "upright club-side stance",
     "version": "tiger-stance-1"
+  },
+  "loadingOptimization": {
+    "version": "fast-select-1",
+    "previewCount": 19,
+    "previewBytes": 243320,
+    "previews": [
+      {
+        "id": "women-basketball-aja-wilson",
+        "file": "women-basketball-aja-wilson.webp",
+        "bytes": 12070,
+        "sha256": "0e87b6c37c25afe77343f04ffc08de6295c2881ca15d1a46bb5603d666122679",
+        "bounds": [
+          168,
+          82,
+          341,
+          466
+        ]
+      },
+      {
+        "id": "men-tennis-carlos-alcaraz",
+        "file": "men-tennis-carlos-alcaraz.webp",
+        "bytes": 14604,
+        "sha256": "32cc512d81fa5ebfef964ce42f0d9a35aa35558694f5bea3224c6bdc62070bdd",
+        "bounds": [
+          139,
+          80,
+          341,
+          466
+        ]
+      },
+      {
+        "id": "women-tennis-coco-gauff",
+        "file": "women-tennis-coco-gauff.webp",
+        "bytes": 12580,
+        "sha256": "73b14d7a382cd12c9c173dcedaeeef565915e86835c2631bd8c819244ff582d8",
+        "bounds": [
+          166,
+          83,
+          337,
+          468
+        ]
+      },
+      {
+        "id": "men-soccer-cristiano-ronaldo",
+        "file": "men-soccer-cristiano-ronaldo.webp",
+        "bytes": 12460,
+        "sha256": "db39b3b3dc627dbd2e71fc896bc81b0110c6ad6d1b961a82746c3261c52f0b98",
+        "bounds": [
+          173,
+          79,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-soccer-erling-haaland",
+        "file": "men-soccer-erling-haaland.webp",
+        "bytes": 11946,
+        "sha256": "4ccdc3a57098a04625eaed2ff4535c95ec83e212642c7502e8da49f77974992e",
+        "bounds": [
+          166,
+          80,
+          330,
+          465
+        ]
+      },
+      {
+        "id": "men-soccer-gianluigi-donnarumma",
+        "file": "men-soccer-gianluigi-donnarumma.webp",
+        "bytes": 15176,
+        "sha256": "6014fdb5469bf9f5c57df9d7dd51ddbc9a4e6793eac330c2cf08a0894087d512",
+        "bounds": [
+          163,
+          78,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-basketball-lebron-james",
+        "file": "men-basketball-lebron-james.webp",
+        "bytes": 13784,
+        "sha256": "b5b8b8939c0cbe5971861894e7aa853de5efeef50898c36fccfcf29f5f5bf2d4",
+        "bounds": [
+          173,
+          82,
+          334,
+          465
+        ]
+      },
+      {
+        "id": "men-soccer-lionel-messi",
+        "file": "men-soccer-lionel-messi.webp",
+        "bytes": 13822,
+        "sha256": "0807ce907c2e03906058c4ad54439da90e3b2c428d2665304b9d4c13e1014188",
+        "bounds": [
+          174,
+          80,
+          339,
+          467
+        ]
+      },
+      {
+        "id": "men-tennis-rafael-nadal",
+        "file": "men-tennis-rafael-nadal.webp",
+        "bytes": 15372,
+        "sha256": "4b1e19eecea984d53bb9f45068593081df97958d9827af63397424bba2388adc",
+        "bounds": [
+          176,
+          81,
+          348,
+          467
+        ]
+      },
+      {
+        "id": "men-gridiron-saquon-barkley",
+        "file": "men-gridiron-saquon-barkley.webp",
+        "bytes": 11396,
+        "sha256": "41acb51f8b32717996943f6be3ca1bf61f6870ab5065943d01786961f33993b9",
+        "bounds": [
+          178,
+          81,
+          332,
+          468
+        ]
+      },
+      {
+        "id": "women-track-shacarri-richardson",
+        "file": "women-track-shacarri-richardson.webp",
+        "bytes": 10648,
+        "sha256": "eb0f7126e26988cb218b10d9797756b0da8773e554f1d07ed771ad331bb11ebe",
+        "bounds": [
+          177,
+          83,
+          337,
+          466
+        ]
+      },
+      {
+        "id": "men-basketball-shaquille-oneal",
+        "file": "men-basketball-shaquille-oneal.webp",
+        "bytes": 13772,
+        "sha256": "fa040e6c2bf21ee37bafc8566148ea1d2bc5c503109355890547cd00fc391586",
+        "bounds": [
+          163,
+          81,
+          346,
+          466
+        ]
+      },
+      {
+        "id": "men-baseball-shohei-ohtani",
+        "file": "men-baseball-shohei-ohtani.webp",
+        "bytes": 12764,
+        "sha256": "65fa5f9fb0588653776aa12693bd2aff144ae3a38db754a091d660ad4327d2e2",
+        "bounds": [
+          183,
+          80,
+          338,
+          466
+        ]
+      },
+      {
+        "id": "men-basketball-stephen-curry",
+        "file": "men-basketball-stephen-curry.webp",
+        "bytes": 12720,
+        "sha256": "36742d01b1e0f18b827a8939d0c970b3ce1afb101408eda39573f3d8985e1020",
+        "bounds": [
+          171,
+          81,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-golf-tiger-woods",
+        "file": "men-golf-tiger-woods.webp",
+        "bytes": 9264,
+        "sha256": "daf41ada3f31b7837a82f7511709c70c0e0aa0c910db8b1999a89a43244c8fab",
+        "bounds": [
+          143,
+          79,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-gridiron-tom-brady",
+        "file": "men-gridiron-tom-brady.webp",
+        "bytes": 11784,
+        "sha256": "05def16945506621653c56b82157a16efd4c3f3a9ffbd2a4158e37084a3b3fa2",
+        "bounds": [
+          169,
+          80,
+          340,
+          467
+        ]
+      },
+      {
+        "id": "men-track-usain-bolt",
+        "file": "men-track-usain-bolt.webp",
+        "bytes": 10168,
+        "sha256": "7e3ed3aa1cc0bb1d196231ab03450322f7c72a03e2b2729edbfbfb5d327ec752",
+        "bounds": [
+          177,
+          80,
+          335,
+          466
+        ]
+      },
+      {
+        "id": "men-cricket-virat-kohli",
+        "file": "men-cricket-virat-kohli.webp",
+        "bytes": 17062,
+        "sha256": "a4afba204c49e645fa1a0ac13ca493986e4e1026bde910b67a1c5eb0a5ab2fea",
+        "bounds": [
+          138,
+          81,
+          325,
+          468
+        ]
+      },
+      {
+        "id": "men-soccer-virgil-van-dijk",
+        "file": "men-soccer-virgil-van-dijk.webp",
+        "bytes": 11928,
+        "sha256": "3177caa9ef0acbc0ac6cd1e5ab337bfa2863756d3b291d0a07a9211dcbbd0cce",
+        "bounds": [
+          179,
+          80,
+          337,
+          469
+        ]
+      }
+    ],
+    "previewSource": "Full-resolution approved mesh, textures, selector pose and repaired skin; transparent 512px still only while the original model loads.",
+    "packedCacheMiB": 24,
+    "decodedCacheMiB": 40,
+    "maxNetworkRequests": 3,
+    "maxBackgroundRequests": 1,
+    "arena": "sunstone",
+    "fullRigAssetsUnchanged": true
   }
 }

@@ -26,12 +26,10 @@ html.sel-open{overflow:hidden}
 .sel-card:focus{outline:none}
 .sel-card:focus-visible{outline:2px solid #fff;outline-offset:-6px;border-radius:8px}
 .sel-fig{position:relative;width:100%;height:100%;min-height:0}
-/* A picture stands in only when a model can't be shown at all. */
-.sel-photo{display:none;position:absolute;left:50%;bottom:6%;height:86%;max-width:100%;object-fit:contain;object-position:bottom;transform:translateX(-50%)}
-.no-3d .sel-photo{display:block}
-.sel-load{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #ffffff2b;border-top-color:var(--lime);animation:selSpin .9s linear infinite}
-.is-3d .sel-load,.no-3d .sel-load{display:none}
-@keyframes selSpin{to{rotate:1turn}}
+/* Full-quality rendered still until the actual 3D figure has painted. */
+.sel-photo{display:block;position:absolute;left:calc(50% + var(--dx,0px));bottom:var(--preview-bottom,0px);width:var(--preview-size,100%);height:auto;max-width:none;aspect-ratio:1;object-fit:contain;transform:translateX(-50%);pointer-events:none;filter:brightness(var(--preview-bright,1))}
+.is-3d .sel-photo{visibility:hidden}
+.sel-load{display:none}
 /* Each card carries its fighter's name for screen readers; the one in the middle is written out below. */
 .sel-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .sel-pick,.sel-foot{position:relative;z-index:3}

@@ -52,7 +52,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function standing(model,id,t,mix){if(model.j.extras?.jayoRetarget)return model.j.nodes.map(n=>({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]}));const idle=view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));return mix?view.blendPose(idle,view.pose(model,model.clips[mix.clip],mix.time),mix.w):idle;}
 
  function paint(now){
-  if(!view)return;raf=requestAnimationFrame(paint);if(document.hidden||step!=='opponent'||now-last<(window.JAYOKeys?.on?14:31))return;last=now;
+  raf=requestAnimationFrame(paint);if(document.hidden||step!=='opponent'||now-last<(window.JAYOKeys?.on?14:31))return;last=now;
   const box=root.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2,2200/Math.max(box.width,box.height));
   const top=tabs.getBoundingClientRect().bottom-box.top+4;
   const items=cards.map(card=>{
@@ -66,10 +66,11 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
     unit+=(fit-unit)*pull[id];cx+=(to-cx)*pull[id];}
    fig.style.setProperty('--dx',cx-(r.left-box.left+r.width/2)+'px');
    fig.style.setProperty('--u',unit+'px');fig.style.setProperty('--ped',unit*ped+'px');
+   fig.style.setProperty('--preview-size',unit*512/120+'px');fig.style.setProperty('--preview-bottom',unit*(ped*DECK+(1-lift[id])*.3-48/120)+'px');fig.style.setProperty('--preview-bright',1-.55*(1-lift[id]));
    return {id,model,ped,on,x:cx,y:r.bottom-box.top-unit*(ped*DECK+(1-lift[id])*.3),unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.55*(1-lift[id]),
     clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?STAND[id].feet:null,mix,pose:m=>standing(m,id,t,mix)};
   }).filter(Boolean).sort((p,q)=>lift[p.id]-lift[q.id]);
-  view.draw(items,box.width,box.height,dpr,window.JAYOPedestal?.draw);
+  if(view){view.draw(items,box.width,box.height,dpr,window.JAYOPedestal?.draw);if(!view.gl.isContextLost?.())for(const item of items)if(item.model)cardOf(item.id).classList.add('is-3d');}
  }
  // Sizes in model units: a fighter is 3.16 tall. The ones to the sides stand a little further back.
  const DECK=.215,SLIDE=26;
@@ -171,35 +172,47 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // Far from the middle they are let go again. A picture is used only if a model can't load after several tries.
  const FAR=()=>narrow()?[1,2,3]:[2,3,4];
  async function load(card){
-  const id=card.dataset.id,mine=view;if(loading.has(id))return;loading.add(id);
-  try{const m=await mine.load(id);if(view!==mine||!loading.has(id))return;models[id]=m;card.classList.add('is-3d');letGo();}
+  const id=card.dataset.id,mine=view;if(!mine||models[id]||loading.has(id))return;loading.add(id);
+  try{const m=await mine.load(id);if(view!==mine||!loading.has(id))return;models[id]=m;card.classList.remove('no-3d');letGo();}
   catch(e){if(view===mine)card.classList.add('no-3d');console.warn('Opponent model unavailable, using picture',e);}
+  finally{if(view===mine)loading.delete(id);}
  }
  function letGo(){
   const here=index(),keep=FAR()[2];
   cards.forEach((c,i)=>{const id=c.dataset.id;if(Math.abs(i-here)>keep&&models[id]){delete models[id];loading.delete(id);c.classList.remove('is-3d');view.drop(id,id===holds('me')||id===holds('foe'));}});
  }
+ function previewNear(){const here=index();cards.forEach((c,i)=>{if(Math.abs(i-here)>2)return;const img=c.querySelector('.sel-photo');if(img){img.loading='eager';img.fetchPriority=i===here?'high':'low';}});}
  async function loadNear(){
-  if(!view)return;const mine=view,here=index(),[seen,next]=FAR(),within=d=>cards.filter((c,i)=>Math.abs(i-here)<=d);
-  letGo();
-  await Promise.all(within(seen).map(load));
-  if(view===mine&&index()===here)within(next).forEach(load);
+  previewNear();const here=index(),list=cards.slice(),center=list[here];if(!center)return;
+  const ids=list.filter((c,i)=>Math.abs(i-here)<=1).map(c=>c.dataset.id);
+  window.JAYORigs.keepOnly([holds('me'),holds('foe')]);
+  window.JAYORigs.preload([center.dataset.id],{priority:'high'});window.JAYORigs.preload(ids.filter(id=>id!==center.dataset.id));
+  if(!view)return;const mine=view,[seen,next]=FAR();letGo();await load(center);
+  if(view!==mine||picked!==center.dataset.id||!models[center.dataset.id])return;
+  for(const c of list.filter((c,i)=>i!==here&&Math.abs(i-here)<=seen)){
+   if(view!==mine||picked!==center.dataset.id)return;await load(c);
+  }
  }
  // Who to fetch while the box is still being opened: everyone in view when the screen first shows.
  const first=()=>{const here=index();return cards.filter((c,i)=>Math.abs(i-here)<=1).map(c=>c.dataset.id);};
 
+ const thumbWarm=new Map();let warmed=false;
+ function prewarm(){if(warmed)return;warmed=true;
+  const heads=SPORTS.map((_,i)=>cards.find(c=>sportOf(c.dataset.id)===i)?.dataset.id).filter(Boolean);
+  const initial=[holds('me'),holds('foe')];for(const id of new Set([...initial,...heads])){const img=new Image();img.fetchPriority=initial.includes(id)?'high':'low';img.src=cardOf(id).querySelector('.sel-photo').getAttribute('src');thumbWarm.set(id,img);}
+  window.JAYORigs.keepOnly(initial);
+  window.JAYORigs.preload(initial,{priority:'high'}).then(()=>{window.JAYOArena3D?.warm(JAYO_ACTIVE_ARENA);window.JAYORigs.preload(heads.filter(id=>!initial.includes(id)));});
+ }
  function open(first=false){
   if(resolve)return Promise.resolve(null);
   cancelable=!first;root.hidden=false;active='foe';document.documentElement.classList.add('sel-open');document.getElementById('battle-root').inert=true;
   if(!first){want.me=defaultIds[0];want.foe=rivals[0];arena=JAYO_ACTIVE_ARENA;}
   spare=want.foe;show('opponent');pick(want.foe);center(false);lift={};pull={};
   if(!view)ready();
-  if(view){
-   raf=requestAnimationFrame(paint);
-   window.JAYOArena3D?.prepare(arena);
-  }
+  raf=requestAnimationFrame(paint);
+  window.JAYOArena3D?.prepare(arena);
   return new Promise(r=>{resolve=r;});
  }
- return {open,ready,first,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models)};},_view:()=>view};
+ return {open,ready,first,prewarm,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models)};},_view:()=>view};
 })();
 

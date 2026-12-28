@@ -278,14 +278,82 @@ async function loadCorrectives(url,count){
  }
  return h;
 }
+// Keep the original mesh, UVs and animation curves. Reconcile UV-split skin
+// vertices and diffuse isolated abrupt changes along the actual triangle
+// surface, never across spatially close but disconnected limbs.
+// Props are baked into five meshes; keep their authored joint assignments
+// except at coincident seams, so a racket/bat cannot be softened into a limb.
+function repairRetargetWeights(pos, joints, weights, indices, jointCount, hasEquipment) {
+ const count=pos.length/3, inv=new Uint32Array(count), groups=new Map(), locations=[], counts=[], sums=[];
+ for(let i=0;i<count;i++){
+  const x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2],key=[x,y,z].map(v=>Math.round(v*1e5)).join(',');
+  let g=groups.get(key);
+  if(g===undefined){g=locations.length/3;groups.set(key,g);locations.push(x,y,z);counts.push(0);for(let k=0;k<jointCount;k++)sums.push(0);}
+  inv[i]=g;counts[g]++;
+  for(let k=0;k<4;k++)sums[g*jointCount+joints[4*i+k]]+=weights[4*i+k]/255;
+ }
+ const n=counts.length, size=n*jointCount,base=new Float32Array(size);
+ for(let g=0;g<n;g++)for(let k=0;k<jointCount;k++)base[g*jointCount+k]=sums[g*jointCount+k]/counts[g];
+ let corrected=base;
+ if(!hasEquipment){
+  const adjacency=Array.from({length:n},()=>new Map()), stress=new Float32Array(n);
+  function add(i,j){
+   i=inv[i];j=inv[j];if(i===j||adjacency[i].has(j))return;
+   const d=Math.hypot(locations[3*i]-locations[3*j],locations[3*i+1]-locations[3*j+1],locations[3*i+2]-locations[3*j+2]);
+   const value=1/Math.max(d,.002);adjacency[i].set(j,value);adjacency[j].set(i,value);
+   let sharp=0;for(let k=0;k<jointCount;k++)sharp+=Math.abs(base[i*jointCount+k]-base[j*jointCount+k]);
+   stress[i]=Math.max(stress[i],sharp);stress[j]=Math.max(stress[j],sharp);
+  }
+  for(let i=0;i<indices.length;i+=3){add(indices[i],indices[i+1]);add(indices[i+1],indices[i+2]);add(indices[i+2],indices[i]);}
+  const alpha=new Float32Array(n), rowSum=new Float32Array(n);
+  for(let i=0;i<n;i++){let avg=new Float32Array(jointCount),total=0;
+   for(const [j,w] of adjacency[i]){total+=w;for(let k=0;k<jointCount;k++)avg[k]+=w*base[j*jointCount+k];}
+   if(total){rowSum[i]=total;let delta=0;for(let k=0;k<jointCount;k++)delta+=Math.abs(avg[k]/total-base[i*jointCount+k]);alpha[i]=Math.min(.76,.19+1.6*delta+.5*stress[i]);}
+  }
+  corrected=base.slice();let next=new Float32Array(size);
+  for(let it=0;it<8;it++){
+   for(let i=0;i<n;i++){const a=alpha[i]*(it<3?1:Math.min(1,stress[i]/.45));const o=i*jointCount;
+    if(!a){for(let k=0;k<jointCount;k++)next[o+k]=corrected[o+k];continue;}
+    for(let k=0;k<jointCount;k++)next[o+k]=(1-a)*corrected[o+k];
+    for(const [j,w] of adjacency[i]){const f=a*w/rowSum[i];for(let k=0;k<jointCount;k++)next[o+k]+=f*corrected[j*jointCount+k];}
+   }
+   [corrected,next]=[next,corrected];
+  }
+ }
+ // Top four normalized influences, encoded with 16-bit precision to avoid
+ // reintroducing 8-bit quantization steps. Compute once per welded position.
+ const groupJoints=new Uint8Array(n*4),groupWeights=new Uint16Array(n*4),rank=Array.from({length:jointCount},(_,i)=>i);
+ for(let i=0;i<n;i++){
+  const o=i*jointCount;rank.sort((a,b)=>corrected[o+b]-corrected[o+a]||a-b);
+  let total=0;for(let k=0;k<4;k++)total+=corrected[o+rank[k]];
+  let remaining=65535;
+  for(let k=0;k<4;k++){groupJoints[4*i+k]=rank[k];const q=k===3?remaining:Math.min(remaining,Math.round(65535*corrected[o+rank[k]]/Math.max(total,1e-8)));groupWeights[4*i+k]=q;remaining-=q;}
+ }
+ const outJoints=new Uint8Array(count*4),outWeights=new Uint16Array(count*4);
+ for(let i=0;i<count;i++){const g=inv[i]*4;for(let k=0;k<4;k++){outJoints[4*i+k]=groupJoints[g+k];outWeights[4*i+k]=groupWeights[g+k];}}
+ return {joints:outJoints,weights:outWeights};
+}
+
 async function getModel(url,athlete){let buffer=await download(url),dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
  function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
  const textureCache=new Map();async function tex(index,srgb){if(index===undefined)return null;const key=index+':'+srgb;if(textureCache.has(key))return textureCache.get(key);let im=j.images[j.textures[index].source],bv=j.bufferViews[im.bufferView];let bm=await createImageBitmap(new Blob([buffer.slice(bin+(bv.byteOffset||0),bin+(bv.byteOffset||0)+bv.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.generateMipmap(gl.TEXTURE_2D);const an=gl.getExtension("EXT_texture_filter_anisotropic");if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();textureCache.set(key,t);return t;}
  const buffers=[],keepBuffer=()=>{const b=gl.createBuffer();buffers.push(b);return b;};
- let primitives=[];for(let mesh of j.meshes)for(let prim of mesh.primitives){let vao=gl.createVertexArray();gl.bindVertexArray(vao);for(let [attr,idx]of [['POSITION',0],['NORMAL',1],['JOINTS_0',2],['WEIGHTS_0',3],['COLOR_0',4],['TEXCOORD_0',5]]){if(prim.attributes[attr]===undefined){gl.disableVertexAttribArray(idx);gl.vertexAttrib4f(idx,idx===4?1:0,idx===4?1:0,idx===4?1:0,1);continue;}let [arr,a,n]=acc(prim.attributes[attr]);let b=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
+ let primitives=[];for(let mesh of j.meshes)for(let prim of mesh.primitives){
+ let repaired=null;
+ const attr=prim.attributes;
+ if(j.extras?.jayoRetarget&&attr.POSITION!==undefined&&attr.JOINTS_0!==undefined&&attr.WEIGHTS_0!==undefined){
+  const [weights,wa]=acc(attr.WEIGHTS_0),[joints,ja]=acc(attr.JOINTS_0);
+  if(wa.componentType===5121&&wa.normalized&&ja.componentType===5121){
+   repaired=repairRetargetWeights(acc(attr.POSITION)[0],joints,weights,acc(prim.indices)[0],j.skins[0].joints.length,['cricket','tennis','baseball'].includes(athlete?.sport));
+  }
+ }
+ let vao=gl.createVertexArray();gl.bindVertexArray(vao);for(let [attr,idx]of [['POSITION',0],['NORMAL',1],['JOINTS_0',2],['WEIGHTS_0',3],['COLOR_0',4],['TEXCOORD_0',5]]){if(prim.attributes[attr]===undefined){gl.disableVertexAttribArray(idx);gl.vertexAttrib4f(idx,idx===4?1:0,idx===4?1:0,idx===4?1:0,1);continue;}let [arr,a,n]=acc(prim.attributes[attr]);
+ if(repaired&&attr==='JOINTS_0'){arr=repaired.joints;}
+ if(repaired&&attr==='WEIGHTS_0'){arr=repaired.weights;a={...a,componentType:5123,normalized:true};}
+ let b=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
  const vertexCount=j.accessors[prim.attributes.POSITION].count;
  let correctionBuffer=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
- let [indices,a]=acc(prim.indices),ib=keepBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
+ let [indices,a]=acc(prim.indices),ib=keepBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,skinRepair:!!repaired,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
  const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  // Haaland's idle is a continuous three-beat timeline instead of restarting
  // at the last authored frame (whose chest/head keys are not loop-closed).

@@ -129,5 +129,12 @@
       "bytes": 2675459,
       "sha256": "b618f4125ab0fb60be8e4af23d285af3433b64da4d6d21da43923b1d7ab858c0"
     }
-  ]
+  ],
+  "rigSkinRepair": {
+    "version": "rig-pixels-v2",
+    "athletes": 18,
+    "weightEncoding": "normalized uint16",
+    "scope": "UV split seam reconciliation and surface-local weight diffusion on non-equipment rigs",
+    "sourceRigHashesUnchanged": true
+  }
 }

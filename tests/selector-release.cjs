@@ -23,8 +23,9 @@ for(const [root,expected] of [[master,18],[golf,19]]){
  }
  assert.equal(roster.some(a=>a.id==='men-golf-tiger-woods'),expected===19);
  assert(read('index.html').includes('select.js?v=athlete-swipe-2'));assert(read('index.html').includes('select.css?v=athlete-swipe-2'));
- assert.equal(m.freeLocomotion.version,'locomotion-2');assert.equal(m.neutralMovement.version,'paid-movement-1');assert.equal(m.neutralMovement.distancePerEnergy,2);
+ assert.equal(m.freeLocomotion.version,'locomotion-2');assert.equal(m.neutralMovement.version,'movement-balance-2');assert.equal(m.movementBalance.pairs,expected*(expected-1)/2);assert.equal(m.neutralMovement.distancePerEnergy,2);
  run('paid-neutral-movement.cjs',root);
+ run('movement-balance.cjs',root);
  run('free-gait.cjs',root);
  run('selector-release.cjs',root);
  run('selector-victory-regression.cjs',root);

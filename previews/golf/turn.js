@@ -194,7 +194,15 @@ const TurnEngine=(()=>{
   const moves=f.byRange[lo].map((a,i)=>{if(a.type!=='Attack')return a;const b=f.byRange[hi][i];return {...a,range:zone(d),depth:depths[zone(d)],damage:mix(a.damage,b.damage),acc:mix(a.acc,b.acc),rangePower:mix(a.rangePower,b.rangePower),rangeAccuracy:mix(a.rangeAccuracy,b.rangeAccuracy),flightFactor:mix(a.flightFactor,b.flightFactor)};});
   cache.set(key,moves);return golfCalibrated(f,moves);
  }
- function syncDistance(pair){const gap=distance(pair[0].arenaPos,pair[1].arenaPos);for(const f of pair){const other=pair[0]===f?pair[1]:pair[0];const a=f.athlete;f.golfMatchupFactor=a.id==="men-golf-tiger-woods"&&a.battleSize===1&&+a.rating===8&&+other.athlete.rating===8?(a.matchupStrike?.[other.athlete.id]||1.3)/1.3:1;f.gap=gap;f.range=zone(gap);f.moves=movesAtGap(f,gap);}return gap;}
+ // The active pair supplies deterministic tariffs; the same table is used by both seats, live and simulated.
+ function setMovementTariffs(f,other){
+  const a=f.athlete,b=other.athlete,table=typeof JAYO_MOVEMENT_BALANCE==='undefined'?null:JAYO_MOVEMENT_BALANCE;
+  const duel=a.battleSize===1&&b.battleSize===1&&table;
+  f.neutralUnits=duel?(table.neutral[a.id]||2):2;
+  const key=a.id<b.id?a.id+'|'+b.id:b.id+'|'+a.id;
+  f.reactionUnits=duel?(table.pairs[key]?.[a.id<b.id?0:1]||1.05):1.05;
+ }
+ function syncDistance(pair){const gap=distance(pair[0].arenaPos,pair[1].arenaPos);for(const f of pair){const other=pair[0]===f?pair[1]:pair[0];setMovementTariffs(f,other);const a=f.athlete;f.golfMatchupFactor=a.id==="men-golf-tiger-woods"&&a.battleSize===1&&+a.rating===8&&+other.athlete.rating===8?(a.matchupStrike?.[other.athlete.id]||1.3)/1.3:1;f.gap=gap;f.range=zone(gap);f.moves=movesAtGap(f,gap);}return gap;}
  function startMovement(pair,gap=movement.start){
   gap=clamp(gap,movement.MIN,2*movement.R);const a=gap/2;pair[0].neutralCredit=pair[1].neutralCredit=0;
   pair[0].arenaPos={x:-Math.sqrt(.75)*a,z:.5*a};pair[1].arenaPos={x:Math.sqrt(.75)*a,z:-.5*a};return syncDistance(pair);
@@ -265,12 +273,13 @@ const TurnEngine=(()=>{
  // Movement credit is purchased in 2U blocks, then consumed by actual distance.
  // Unused credit expires when acting/switching; releasing/regrabbing the stick does not reset it.
  const neutralMovementTuning=Object.freeze({unitsPerEnergy:2});
- const neutralCredit=f=>clamp(Number(f.neutralCredit)||0,0,neutralMovementTuning.unitsPerEnergy);
- const neutralMovementBudget=f=>neutralCredit(f)+Math.max(0,f.energy)*neutralMovementTuning.unitsPerEnergy;
- const neutralCost=(f,travel)=>Math.max(0,Math.ceil((travel-neutralCredit(f)-1e-7)/neutralMovementTuning.unitsPerEnergy));
+ const neutralUnits=f=>f.neutralUnits||2;
+ const neutralCredit=f=>clamp(Number(f.neutralCredit)||0,0,neutralUnits(f));
+ const neutralMovementBudget=f=>neutralCredit(f)+Math.max(0,f.energy)*neutralUnits(f);
+ const neutralCost=(f,travel)=>Math.max(0,Math.ceil((travel-neutralCredit(f)-1e-7)/neutralUnits(f)));
  function debitNeutral(f,travel){
   const cost=neutralCost(f,travel);if(cost>f.energy)throw Error('Neutral movement exceeds energy');
-  f.neutralCredit=clamp(neutralCredit(f)+cost*neutralMovementTuning.unitsPerEnergy-travel,0,neutralMovementTuning.unitsPerEnergy);f.energy-=cost;return cost;
+  f.neutralCredit=clamp(neutralCredit(f)+cost*neutralUnits(f)-travel,0,neutralUnits(f));f.energy-=cost;return cost;
  }
  function paidNeutralMove(actor,target,dx,dy,pressure,seconds){
   const budget=neutralMovementBudget(actor);if(budget<1e-7)return null;
@@ -281,7 +290,7 @@ const TurnEngine=(()=>{
  function neutralCandidate(a,b,dx,dy,blocks){
   if(!ranged(a)||!ranged(b)||!Number.isInteger(blocks)||blocks<1||blocks>a.energy)return null;
   const n=Math.hypot(dx,dy);if(!n)return null;
-  const d=distance(a.arenaPos,b.arenaPos),ux=(b.arenaPos.x-a.arenaPos.x)/d,uz=(b.arenaPos.z-a.arenaPos.z)/d,len=blocks*neutralMovementTuning.unitsPerEnergy+neutralCredit(a);
+  const d=distance(a.arenaPos,b.arenaPos),ux=(b.arenaPos.x-a.arenaPos.x)/d,uz=(b.arenaPos.z-a.arenaPos.z)/d,len=blocks*neutralUnits(a)+neutralCredit(a);
   const pos=boundedPosition(a.arenaPos,b.arenaPos,(-uz*dx-ux*dy)/n*len,(ux*dx-uz*dy)/n*len),travel=distance(a.arenaPos,pos),cost=neutralCost(a,travel);
   if(travel<.12||cost>a.energy)return null;
   return {pos,gap:distance(pos,b.arenaPos),cost,dx,dy,blocks,step:travel>1.6&&maxSteps(a)>1?2:1,travel,mode:Math.abs(dy/n)<.5?'side':dy<0?'advance':'retreat'};
@@ -586,11 +595,15 @@ const TurnEngine=(()=>{
   const fraction=clamp(1-(separation-p.directRadius)/(p.outerRadius-p.directRadius),.15,.85);
   return Math.max(1,Math.min(5,Math.round(fraction*6)));
  }
+ // Defensive travel uses the actual swept distance and available energy. 3v3 retains the original 1-energy tariff.
+ const reactionUnits=f=>f.reactionUnits||1.05;
+ const reactionBudget=f=>f.energy*reactionUnits(f)<trackingTuning.travelCostThreshold?0:Math.min(1.05,.65+.13*f.energy,f.energy*reactionUnits(f));
+ const trackingMovementPrice=shot=>Math.min(shot.receiver.energy,Math.ceil((reactionBudget(shot.receiver)-1e-8)/reactionUnits(shot.receiver)));
  function classifyTracking(shot){
   const p=shot.profile,separation=Math.hypot(shot.aimX-shot.x,shot.aimY-shot.y);
   const geometry=trackingGeometry(p,separation),{zone}=geometry;
  const fraction=zone==='direct'?1:zone==='miss'?0:clamp(1-(separation-p.directRadius)/(p.outerRadius-p.directRadius),.15,.85);
-  const movementCost=shot.travel>=trackingTuning.travelCostThreshold&&shot.receiver.energy>=trackingTuning.moveEnergyCost?trackingTuning.moveEnergyCost:0;
+  const movementCost=shot.travel>=trackingTuning.travelCostThreshold?Math.min(shot.receiver.energy,Math.ceil((shot.travel-1e-8)/reactionUnits(shot.receiver))):0;
   const hitBalls=sixVolley(shot.move)?burstHits(p,separation):null;
   shot.contact={...geometry,separation,movementCost,fraction:hitBalls===null?fraction:hitBalls/6,hitBalls,canVolley:(zone==='glancing'||geometry.intercept)&&shot.receiver.energy-movementCost>=trackingVolleyCost(shot)};
   if(shot.initialCanVolley===undefined)shot.initialCanVolley=shot.contact.canVolley;
@@ -604,7 +617,7 @@ const TurnEngine=(()=>{
   if(!shot.contact||shot.committed)return shot;
   const p=shot.profile,until=Math.min(p.centerMs,Math.max(shot.t,elapsedMs));if(until<=shot.t)return shot;
   const dt=(until-shot.t)/1000,{x:ix,y:iy}=alongWall(Number(input?.x)||0,Number(input?.y)||0,shot.wall),len=Math.hypot(ix,iy);
-  const budget=shot.receiver.energy>=trackingTuning.moveEnergyCost?Math.min(1.05,.65+.13*shot.receiver.energy):0;
+  const budget=reactionBudget(shot.receiver);
   const step=Math.min(Math.max(0,budget-shot.travel),p.speed*trackingTuning.lateDodgeSpeed*(shot.receiver.athlete.battleSize===1?trackingTuning.duelLateDodgeScale:shot.receiver.athlete.battleRules==='elimination'?trackingTuning.eliminationLateDodgeScale:trackingTuning.rotationLateDodgeScale)*dt*Math.min(1,len));
   if(step>0&&len>0)advanceTrackingPosition(shot,step*ix/len,step*iy/len);
   shot.t=until;classifyTracking(shot);return shot;
@@ -613,7 +626,7 @@ const TurnEngine=(()=>{
   const p=shot.profile;if(shot.contact)return shot;
   const until=Math.min(p.contactMs,Math.max(shot.t,elapsedMs));if(until<=shot.t)return shot;
   const dt=(until-shot.t)/1000,{x:ix,y:iy}=alongWall(Number(input?.x)||0,Number(input?.y)||0,shot.wall),len=Math.hypot(ix,iy),oldX=shot.x,oldY=shot.y;
-  const budget=shot.receiver.energy>=trackingTuning.moveEnergyCost?Math.min(1.05,.65+.13*shot.receiver.energy):0;
+  const budget=reactionBudget(shot.receiver);
   const step=Math.min(Math.max(0,budget-shot.travel),p.speed*dt*Math.min(1,len));
   if(step>0&&len>0)advanceTrackingPosition(shot,step*ix/len,step*iy/len);
   // Tracking follows the athlete at a finite rate, then locks before impact.
@@ -885,7 +898,7 @@ const TurnEngine=(()=>{
   }
   return ranged(actor)?planTurn(actor,opponent,random,planTuning.temperature,false,free):{kind:'move',move:chooseAI(actor,opponent,random)};
  }
- return {neutralMovementTuning,neutralMovementBudget,paidNeutralMove,freeMotionTuning,freeMove,freePositionCandidates,previewFreeMovement,commitFreePlan,movement,rangeTuning,planTuning,homeCircle,ranged,setRange,syncDistance,startMovement,placeFighter,boundedPosition,moveCandidate,positionCandidates,previewMovement,commitMovement,moveOnly,movesAtGap,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+ return {neutralMovementTuning,neutralUnits,reactionUnits,trackingMovementPrice,neutralMovementBudget,paidNeutralMove,freeMotionTuning,freeMove,freePositionCandidates,previewFreeMovement,commitFreePlan,movement,rangeTuning,planTuning,homeCircle,ranged,setRange,syncDistance,startMovement,placeFighter,boundedPosition,moveCandidate,positionCandidates,previewMovement,commitMovement,moveOnly,movesAtGap,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
 })();
 
 

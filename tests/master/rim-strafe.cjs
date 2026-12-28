@@ -40,5 +40,5 @@ for(const size of [1,3])for(const a of R){
  const old={...p.arenaPos};T.freeMove(p,e,1,0,1,dt);assert(gap(p.arenaPos,old)<1e-6);assert(p.gap>=min-1e-6);
  assert(T.freeMove(p,e,-1,0,1,dt));assert(p.gap>min);
 }
-assert(read('index.html').includes('turn.js?v=rim-strafe-1'));
+assert.match(read('index.html'),/turn\.js\?v=[^"']+/);
 console.log('PASS',checks,'rim-stride checks across 18 athletes, 1v1/3v3, both directions, pressure, injury, reversal, diagonal retreat, wall exit, collision, no energy cost.');

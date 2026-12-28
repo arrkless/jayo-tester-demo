@@ -681,17 +681,48 @@
   "freeLocomotion": {
     "version": "locomotion-2",
     "source": "actual accepted world travel",
-    "energy": "1 per 2 arena units traveled; bought on movement start",
+    "energy": "1 per athlete-specific distance block in 1v1; 2 units in 3v3",
     "turnCost": 0,
     "injury": "existing limp and arm protections retained",
     "reducedMotion": "essential gait at reduced amplitude"
   },
   "neutralMovement": {
-    "version": "paid-movement-1",
+    "version": "movement-balance-2",
     "distancePerEnergy": 2,
     "charge": "first accepted movement then next distance block",
     "credit": "unused movement credit expires on action or switch; persists between joystick releases",
     "bothSides": true,
-    "injury": "existing speed and injury rules retained"
+    "injury": "existing speed and injury rules retained",
+    "duelDistancePerEnergy": {
+      "men-soccer-erling-haaland": 1.9,
+      "men-soccer-virgil-van-dijk": 1.8,
+      "men-soccer-gianluigi-donnarumma": 2.4,
+      "men-cricket-virat-kohli": 1.9,
+      "men-tennis-carlos-alcaraz": 2,
+      "men-soccer-cristiano-ronaldo": 1.9,
+      "women-tennis-coco-gauff": 1.8,
+      "men-gridiron-saquon-barkley": 1.6,
+      "men-tennis-rafael-nadal": 1.9,
+      "men-basketball-lebron-james": 1.7,
+      "women-basketball-aja-wilson": 1.7,
+      "men-basketball-shaquille-oneal": 1.4,
+      "men-baseball-shohei-ohtani": 2.8,
+      "men-basketball-stephen-curry": 2.7,
+      "men-soccer-lionel-messi": 1.8,
+      "men-gridiron-tom-brady": 2.6,
+      "women-track-shacarri-richardson": 2.2,
+      "men-track-usain-bolt": 2.2,
+      "men-golf-tiger-woods": 2.1
+    }
+  },
+  "movementBalance": {
+    "version": "movement-balance-2",
+    "scope": "1v1",
+    "athletes": 19,
+    "pairs": 171,
+    "calibratedRating": 8,
+    "defensiveDistance": "per active matchup, actual swept displacement, paid from available energy",
+    "damageAccuracyRatingsUnchanged": true,
+    "threeVersusThreeUnchanged": true
   }
 }

@@ -759,7 +759,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  shot.screenPoint=(x,y)=>trackingPoint(shot,base,x,y,radius);
  // A headed volley is aimed at the feet, so the ball, its path and the body ring all sit at boot height.
  if(shot.move.header)base.y+=(floorY-base.y)*.8;
- if(manual) {const cost=$('.defense-cost'),price=TurnEngine.trackingVolleyCost(shot);cost.textContent='MOVE 1 · VOLLEY '+price+' ⚡';cost.classList.toggle('tired',price>1);}
+ if(manual) {const cost=$('.defense-cost'),price=TurnEngine.trackingVolleyCost(shot);const movePrice=TurnEngine.trackingMovementPrice(shot);cost.textContent='MOVE '+(movePrice>1?'1–'+movePrice:movePrice||'—')+' · VOLLEY '+price+' ⚡';cost.title='Defensive movement charges energy per '+(TurnEngine.reactionUnits(shot.receiver)*TurnEngine.movement.DODGE).toFixed(2)+' arena units traveled (up to '+movePrice+'); volley costs '+price+' energy.';cost.classList.toggle('tired',price>1);}
  const bomb=!!shot.move.bomb&&!tp.depth,quake=path==='QUAKE'&&!tp.depth;let slammed=false;
  for(const v of ['--bomb-shadow','--bomb-dark'])$('#floorTarget')?.style.setProperty(v,'0');
  let nearDown=false,nearLens=false,ball=null,kick=null,own=0,start=performance.now(),step=0,lateStep=0,contactShown=false,timingStarted=false,volleyOffered=false,lastTrail=-1,aiTiming=null,dodged=false,burst=null;

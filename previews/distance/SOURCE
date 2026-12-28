@@ -1,3 +1,2 @@
-Movement runtime: web-demo/choose-opponent/dist @ 21c1e353d5eff4eea956ddda6f30c88ff04cca94
-Preview shares the existing deployed web/assets and matching public pedestal renderer; asset URLs are relative to /distance/.
-Step or sprint is selected by joystick deflection; the energy and agility rules remain unchanged.
+Movement runtime: web-demo/choose-opponent/dist @ 1e5c43ab314bbd586d8356e486bade67f6014c7e
+Preview shares the existing deployed web/assets; its movement renderer is overridden only inside /distance/.

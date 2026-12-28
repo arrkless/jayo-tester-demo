@@ -3,22 +3,22 @@
 let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
 window.JAYORigs = (() => {
 const manifest={
- 'men-cricket-virat-kohli':'../assets/rigs/Virat_Kohli.glb.pack?v=pack-1',
- 'men-soccer-erling-haaland':'../assets/rigs/Erling_Haaland.glb.pack?v=header-1',
- 'men-soccer-gianluigi-donnarumma':'../assets/rigs/Gianluigi_Donnarumma.glb.pack?v=pack-1',
- 'men-soccer-virgil-van-dijk':'../assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1',
- 'men-tennis-carlos-alcaraz':'../assets/rigs/Carlos_Alcaraz.glb.pack?v=4',
- 'men-soccer-cristiano-ronaldo':'../assets/rigs/Cristiano_Ronaldo.glb.pack?v=3',
- 'men-soccer-lionel-messi':'../assets/rigs/Lionel_Messi.glb.pack?v=1',
- 'men-basketball-lebron-james':'../assets/rigs/LeBron_James.glb.pack?v=1',
- 'women-tennis-coco-gauff':'../assets/rigs/Coco_Gauff.glb.pack?v=6',
- 'men-gridiron-saquon-barkley':'../assets/rigs/Saquon_Barkley.glb.pack?v=3',
- 'men-gridiron-tom-brady':'../assets/rigs/Tom_Brady.glb.pack?v=2',
- 'men-tennis-rafael-nadal':'../assets/rigs/Rafael_Nadal.glb.pack?v=3',
- 'men-basketball-stephen-curry':'../assets/rigs/Stephen_Curry.glb.pack?v=2',
- 'women-basketball-aja-wilson':'../assets/rigs/Aja_Wilson.glb.pack?v=1',
- 'men-basketball-shaquille-oneal':'../assets/rigs/Shaquille_ONeal.glb.pack?v=2',
- 'men-baseball-shohei-ohtani':'../assets/rigs/Shohei_Ohtani.glb.pack?v=2'
+ 'men-cricket-virat-kohli':'assets/rigs/Virat_Kohli.glb.pack?v=pack-1',
+ 'men-soccer-erling-haaland':'assets/rigs/Erling_Haaland.glb.pack?v=header-1',
+ 'men-soccer-gianluigi-donnarumma':'assets/rigs/Gianluigi_Donnarumma.glb.pack?v=pack-1',
+ 'men-soccer-virgil-van-dijk':'assets/rigs/Virgil_van_Dijk.glb.pack?v=super-slide-1',
+ 'men-tennis-carlos-alcaraz':'assets/rigs/Carlos_Alcaraz.glb.pack?v=4',
+ 'men-soccer-cristiano-ronaldo':'assets/rigs/Cristiano_Ronaldo.glb.pack?v=3',
+ 'men-soccer-lionel-messi':'assets/rigs/Lionel_Messi.glb.pack?v=1',
+ 'men-basketball-lebron-james':'assets/rigs/LeBron_James.glb.pack?v=1',
+ 'women-tennis-coco-gauff':'assets/rigs/Coco_Gauff.glb.pack?v=6',
+ 'men-gridiron-saquon-barkley':'assets/rigs/Saquon_Barkley.glb.pack?v=3',
+ 'men-gridiron-tom-brady':'assets/rigs/Tom_Brady.glb.pack?v=2',
+ 'men-tennis-rafael-nadal':'assets/rigs/Rafael_Nadal.glb.pack?v=3',
+ 'men-basketball-stephen-curry':'assets/rigs/Stephen_Curry.glb.pack?v=2',
+ 'women-basketball-aja-wilson':'assets/rigs/Aja_Wilson.glb.pack?v=1',
+ 'men-basketball-shaquille-oneal':'assets/rigs/Shaquille_ONeal.glb.pack?v=2',
+ 'men-baseball-shohei-ohtani':'assets/rigs/Shohei_Ohtani.glb.pack?v=2'
 };
 const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',MESSI='men-soccer-lionel-messi';
 // Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis, basketball, baseball and American football player is one.
@@ -834,6 +834,7 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
  let motion={x:0,y:0,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};
  function clearMotion(x=0,y=0){motion={x,y,dx:0,dy:0,power:0,changed:-Infinity,phase:0,pivotAt:-Infinity};}
  function moveTo(x,y){
+  if(motion.tactical)clearMotion();
   const now=performance.now(),dx=x-motion.x,dy=y-motion.y,len=Math.hypot(dx,dy);motion.x=x;motion.y=y;
   if(len<=.0001)return;
   const dt=now-motion.changed,reverse=dx*motion.dx+dy*motion.dy<0;
@@ -842,6 +843,13 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
   else motion.phase+=(Math.max(0,Math.min(60,dt))*.019+len*2.2)*(Math.abs(dx/len)>.58?RUN_RATE:1);
   if(reverse){motion.phase+=Math.PI*.3;motion.pivotAt=now;}
   motion.dx=dx/len;motion.dy=dy/len;motion.power=Math.min(1,.84+len*7);motion.changed=now;
+ }
+ function positionMove({x,y,pace,mode,travel,progress}){
+  const t=Math.max(0,Math.min(1,progress)),smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+  const power=smooth(t/.16)*smooth((1-t)/.22),len=Math.hypot(x,y)||1;
+  // One stride for a step; two for a full sprint, reduced for rim-clipped movement.
+  const cycles=(pace===2?2:1)*Math.min(1,Math.max(.35,travel/(pace*1.35)));
+  motion={x:0,y:0,dx:x/len,dy:y/len,power,changed:performance.now(),phase:Math.PI*2*(cycles*t+.04),pivotAt:-Infinity,tactical:{pace,mode,progress:t}};
  }
  function moveEnvelope(now){return motion.power*Math.max(0,1-Math.max(0,now-motion.changed-80)/150);}
  function motionPose(model,values,now,az){
@@ -858,6 +866,35 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
   }
   const sideSign=(Math.cos(az)<0?-1:1)*(model.lefty?-1:1),dx=motion.dx*sideSign,dy=motion.dy;
   const lateral=Math.abs(motion.dx)>.58;
+  if(motion.tactical&&!legHurt){
+   const {pace,mode,progress}=motion.tactical,sprint=pace===2,back=mode==='retreat',strafe=mode==='side';
+   const hips=byName('pelvis'),ground=Math.min(jointY('foot.L'),jointY('foot.R'));
+   const w=Math.sin(motion.phase),twist=Math.cos(motion.phase),stride=(sprint?1:.56)*(back?.72:1),a=amp;
+   // Backpedal holds its chest toward the opponent, with short quick steps.
+   // Advance/strafe only yaw partially, preserving the collectible face framing.
+   const yaw=(back?.13:strafe?(sprint?.66:.42):(sprint?.38:.22))*dx*a;
+   if(hips)hips.rotation=mulQ([0,Math.sin(yaw/2),0,Math.cos(yaw/2)],hips.rotation);
+   const lean=back?-.12:strafe?.13:sprint?.32:.13;
+   rot('pelvis',.08*stride*a,.055*w*a,-.05*dx*a);
+   rot('spine',lean*a,.09*w*stride*a,-.065*dx*a);
+   rot('chest',.035*a,-.12*w*stride*a,0);rot('neck',-lean*.6*a,0,0);
+   // Plant into the final stance; amplitude goes smoothly to zero at both ends.
+   const plant=Math.sin(Math.PI*Math.max(0,Math.min(1,(progress-.76)/.24)))*.18*a;
+   for(const [limb,k] of [['L',w],['R',-w]]){
+    const front=Math.max(0,k),rear=Math.max(0,-k),s=limb==='L'?1:-1;
+    const thigh=back?.55*front-.66*rear:-1.14*front+.64*rear;
+    rot('thigh.'+limb,thigh*stride*a-.10*plant,0,(strafe?.18*dx*k:.04*s)*a);
+    rot('shin.'+limb,(.11+.92*front+.35*rear)*stride*a+plant,0,0);
+    rot('foot.'+limb,(-.21*front-.12*rear)*stride*a,0,0);
+    if(!armHurt&&(limb==='L'||!model.hasBat)){
+     rot('upper_arm.'+limb,(back?-.42:.67)*k*stride*a,0,s*.12*a);
+     rot('forearm.'+limb,-(.32+.24*rear)*stride*a,0,0);
+    }
+   }
+   // Fix the foot support height and allow just a small sprint spring.
+   if(hips){const low=Math.min(jointY('foot.L'),jointY('foot.R')),correction=Math.max(-.48,Math.min(.30,ground-low));hips.translation=[hips.translation[0],hips.translation[1]+correction+(sprint?.035:0)*Math.abs(twist)*a,hips.translation[2]];}
+   return values;
+  }
   if(!legHurt&&!lateral){
    const name=dy*(side==='p'?1:-1)<0?'Forward_Run':'Backpedal',period=2*Math.PI,cycle=((motion.phase+Math.min(80,now-motion.changed)*.019)%period+period)%period/period;
    const depth=choreoPose(model,model.clips[name],cycle);
@@ -1120,8 +1157,8 @@ function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=m
  }
  const lineup={gl,canvas,load:lineupLoad,drop:lineupDrop,draw:lineupDraw,pose,blendPose,skeleton,choreoPose,free(){canvas.remove();gl.getExtension('WEBGL_lose_context')?.loseContext();}};
  if(side==='lineup')return lineup;
- requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,clearMotion,cue,contact};
+ requestAnimationFrame(frame);return {set,play,reset,camera,status,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,positionMove,clearMotion,cue,contact};
 }
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
-return {lift:l=>{rigOverhead=l;},preload,keepOnly,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+return {lift:l=>{rigOverhead=l;},preload,keepOnly,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();

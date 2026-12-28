@@ -16,7 +16,7 @@ window.JAYORanges=(()=>{
  stick.append(compass);
  const move=document.createElement('button');move.id='rangeMoveOnly';move.type='button';move.hidden=true;move.textContent='MOVE ONLY';move.setAttribute('aria-label','Move only: commit positioning and use turn');status.after(move);
  const cameraButton=document.createElement('button');cameraButton.id='rangeCamera';cameraButton.type='button';cameraButton.textContent='CAMERA · AUTO';cameraButton.setAttribute('aria-pressed','true');stage.append(cameraButton);
- let home,info=null,model=null,shown=null,from=null,started=0,ms=0,raf=0,last=0,auto=true,zoom=1,tx=0,ty=0,centerTransition=null;
+ let home,info=null,model=null,shown=null,from=null,started=0,ms=0,raf=0,last=0,auto=true,zoom=1,tx=0,ty=0,centerTransition=null,positionMotion=null;
  const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),same=(a,b)=>a&&b&&dist(a,b)<1e-6;
  const ease=t=>t*t*(3-2*t);
@@ -62,18 +62,22 @@ window.JAYORanges=(()=>{
   bg.style.backgroundPosition=((w-rawW)/2*zoom+tx)+'px '+(home.rawTop*zoom+ty)+'px';
   window.JAYOArena3D?.framing?.({zoom,x:tx,y:ty});
  }
- function sync(p,e,turn,quick=false){
+ function sync(p,e,turn,quick=false,visual=null){
   if(!p?.arenaPos||!e?.arenaPos)return;const next={p:{...p.arenaPos},e:{...e.arenaPos},turn};
   if(model&&model.turn!==turn&&shown)centerTransition={from:{...shown[targetSide()]},at:performance.now()};
   const changed=!model||!same(next.p,model.p)||!same(next.e,model.e);model=next;
   if(!home&&!measure())return;
-  if(quick||!shown){shown={p:next.p,e:next.e};from=null;ms=0;setCamera(performance.now(),true);put('p',shown.p);put('e',shown.e);}
-  else if(changed){from={p:{...shown.p},e:{...shown.e}};started=performance.now();ms=calm()?0:Math.round(clamp(390+Math.max(dist(from.p,next.p),dist(from.e,next.e))*200,560,1120));
+  if(quick||!shown){shown={p:next.p,e:next.e};from=null;positionMotion=null;ms=0;setCamera(performance.now(),true);put('p',shown.p);put('e',shown.e);}
+  else if(changed){from={p:{...shown.p},e:{...shown.e}};started=performance.now();
+   // The actual engine-approved plan, not screen-pixel velocity, chooses the gait.
+   positionMotion=visual?.plan?.cost&&same(next[visual.side],visual.plan.pos)?visual:null;
+   const plan=positionMotion?.plan;
+   ms=calm()?0:plan?Math.round(clamp((plan.cost===2?590:390)+plan.travel*75+(plan.mode==='retreat'?60:0),440,920)):Math.round(clamp(390+Math.max(dist(from.p,next.p),dist(from.e,next.e))*200,560,1120));
    for(const side of ['p','e'])if(!same(from[side],next[side]))window.JAYORigs.clearMotion?.(side);
   }
   wake();
  }
- function layout(){if(!model)return;if(!measure())return;shown={p:{...model.p},e:{...model.e}};from=null;ms=0;zoom=1;tx=ty=0;setCamera(performance.now(),true);put('p',shown.p);put('e',shown.e);wake();}
+ function layout(){if(!model)return;if(!measure())return;shown={p:{...model.p},e:{...model.e}};from=null;positionMotion=null;ms=0;zoom=1;tx=ty=0;setCamera(performance.now(),true);put('p',shown.p);put('e',shown.e);wake();}
  // Only planning owns the joystick while its shared combat controller is idle.
  const tactical=()=>!!info&&control.dataset.defensePhase==='idle'&&!document.querySelector('dialog[open]')&&!stage.dataset.win&&!stage.dataset.cine;
  function update(){
@@ -119,14 +123,32 @@ window.JAYORanges=(()=>{
   }
   c.save();c.clip(loop(new Path2D(),ctr,MIN));c.strokeStyle='#ff72864a';c.lineWidth=1.2;c.beginPath();for(let x=-h;x<w;x+=14){c.moveTo(x,h);c.lineTo(x+h,0);}c.stroke();c.restore();c.restore();
   c.strokeStyle=active===2?'#42e78ee8':'#42e78e65';c.lineWidth=active===2?2.2:1.15;c.stroke(loop(new Path2D(),o,R));
-  if(info?.plan){const a=flat(model.p),b=flat(info.plan.pos),x=b.x*zoom+tx,y=b.y*zoom+ty;const destination=COLORS[zone(info.plan.gap)];c.strokeStyle=destination;c.lineWidth=2;c.setLineDash([5,4]);c.beginPath();c.moveTo(a.x*zoom+tx,a.y*zoom+ty);c.lineTo(x,y);c.stroke();c.setLineDash([]);c.beginPath();c.ellipse(x,y,13,6,0,0,TAU);c.fillStyle=destination+'90';c.fill();c.strokeStyle=destination;c.lineWidth=1.1;c.stroke();}
+  if(info?.plan){
+   const a=flat(model.p),b=box('p',info.plan.pos),x=b.x,y=b.y,ax=a.x*zoom+tx,ay=a.y*zoom+ty,destination=COLORS[zone(info.plan.gap)];
+   const rx=clamp(b.W*.20,17,31),ry=rx*.45,ang=Math.atan2(y-ay,x-ax),length=Math.hypot(x-ax,y-ay),endX=x-Math.cos(ang)*Math.min(length*.3,rx*.72),endY=y-Math.sin(ang)*Math.min(length*.3,rx*.72);
+   c.save();c.lineCap='round';c.lineJoin='round';
+   // Dark backing keeps the directional trail readable on every arena material.
+   c.beginPath();c.moveTo(ax,ay);c.lineTo(endX,endY);c.strokeStyle='#08121bb8';c.lineWidth=5;c.stroke();
+   c.strokeStyle=destination;c.lineWidth=2.5;c.setLineDash(info.plan.cost===2?[9,5]:[4,5]);c.stroke();c.setLineDash([]);
+   if(length>rx*1.15){c.beginPath();c.moveTo(endX-Math.cos(ang-.55)*9,endY-Math.sin(ang-.55)*9);c.lineTo(endX,endY);c.lineTo(endX-Math.cos(ang+.55)*9,endY-Math.sin(ang+.55)*9);c.stroke();}
+   // Static, high-contrast landing reticle; no extra filled range bands or flashing.
+   c.beginPath();c.ellipse(x,y,rx+3,ry+2,0,0,TAU);c.fillStyle='#08121bd1';c.fill();c.strokeStyle=destination;c.lineWidth=2.6;c.stroke();
+   c.beginPath();c.ellipse(x,y,rx-2,Math.max(2,ry-1),0,0,TAU);c.fillStyle=destination+'43';c.fill();c.strokeStyle='#f0fbffdf';c.lineWidth=1.1;c.stroke();
+   c.beginPath();c.moveTo(x-5,y);c.lineTo(x+5,y);c.moveTo(x,y-3);c.lineTo(x,y+3);c.strokeStyle=destination;c.lineWidth=1.7;c.stroke();c.restore();
+  }
  }
  function tick(now){
   raf=0;if(!model||!home)return;
   if(from){const t=ms?clamp((now-started)/ms,0,1):1,v=ease(t);
    for(const s of ['p','e']){const old=shown[s],to=model[s];shown[s]={x:lerp(from[s].x,to.x,v),z:lerp(from[s].z,to.z,v)};
-    if(!same(from[s],to)){const b=rawBox(s,shown[s]),end=rawBox(s,to);window.JAYORigs.move?.(s,(b.x-end.x)/Math.max(1,b.H*.27),(b.y-end.y)/Math.max(1,b.H*.20));if(t===1)window.JAYORigs.clearMotion?.(s);}
-   }if(t===1)from=null;
+    if(!same(from[s],to)){
+     const b=rawBox(s,shown[s]),end=rawBox(s,to),start=rawBox(s,from[s]);
+     if(positionMotion?.side===s&&window.JAYORigs.positionMove){
+      const {cost,mode,travel}=positionMotion.plan;window.JAYORigs.positionMove(s,{x:end.x-start.x,y:end.y-start.y,pace:cost,mode,travel,progress:t});
+     }else window.JAYORigs.move?.(s,(b.x-end.x)/Math.max(1,b.H*.27),(b.y-end.y)/Math.max(1,b.H*.20));
+     if(t===1)window.JAYORigs.clearMotion?.(s);
+    }
+   }if(t===1){from=null;positionMotion=null;}
   }
   if(!window.JAYOOverhead?.active?.()&&!stage.dataset.win&&!stage.dataset.cine){setCamera(now);put('p',shown.p);put('e',shown.e);}
   render();
@@ -154,12 +176,17 @@ window.JAYORanges=(()=>{
   const pace=canSprint()&&r>=width*(wasSprint?PUSH.release:PUSH.sprint)?2:1;
   return [Math.round(Math.cos(a)),Math.round(Math.sin(a)),pace];
  };
- const preview=([x,y,requested=1])=>{
+ const preview=([x,y,requested=1],feedback=false)=>{
   if(!tactical())return;
   const pace=requested===2&&canSprint()?2:1,prev=info.plan;
   if((prev?.dx||0)===x&&(prev?.dy||0)===y&&info.pace===pace)return;
   // Direction and pace are applied atomically: no intermediate preview or cost.
   info.pick(x,y,pace);
+  // Pulse once on entry into an actual legal sprint, never on rollback after cancel,
+  // unavailable sprint, keyboard press, or repeated motion within the outer ring.
+  if(feedback&&prev?.cost!==2&&info?.plan?.cost===2&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){
+   try{navigator.vibrate(18);}catch{} // Optional hardware feature (not on iOS Safari).
+  }
  };
  const setKnob=(x,y)=>{
   const r=Math.hypot(x,y)||1,k=Math.min(stick.clientWidth*PUSH.travel,r)/r;
@@ -177,7 +204,7 @@ window.JAYORanges=(()=>{
   const dx=e.clientX-touch.x,dy=e.clientY-touch.y;
   if(!touch.dragged&&Math.hypot(dx,dy)<Math.max(7,touch.width*PUSH.dead))return;
   touch.dragged=true;setKnob(dx,dy);const v=readPush(dx,dy,touch.width,touch.last?.[2]===2);
-  if(!touch.last||v.some((n,i)=>n!==touch.last[i])){touch.last=v;preview(v);}
+  if(!touch.last||v.some((n,i)=>n!==touch.last[i])){touch.last=v;preview(v,true);}
  },true);
  const release=e=>{
   if(touch?.id!==e.pointerId)return;
@@ -186,8 +213,8 @@ window.JAYORanges=(()=>{
   setKnob(0,0);
   if(e.type!=='pointerup'){preview(t.initial);return;}
   const dx=e.clientX-t.x,dy=e.clientY-t.y;
-  if(t.dragged||Math.hypot(dx,dy)>=Math.max(7,t.width*PUSH.dead))preview(readPush(dx,dy,t.width,t.last?.[2]===2));
-  else preview(readPush(e.clientX-t.cx,e.clientY-t.cy,t.width));
+  if(t.dragged||Math.hypot(dx,dy)>=Math.max(7,t.width*PUSH.dead))preview(readPush(dx,dy,t.width,t.last?.[2]===2),true);
+  else preview(readPush(e.clientX-t.cx,e.clientY-t.cy,t.width),true);
  };
  for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,release,true);
  window.addEventListener('blur',()=>{if(!touch)return;const t=touch;touch=null;if(tactical()){setKnob(0,0);preview(t.initial);}});

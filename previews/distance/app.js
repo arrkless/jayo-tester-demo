@@ -22,7 +22,7 @@ function pickDirection(dx,dy,pace=1){
 async function playPosition(){
  clearPlacement();if(busy||state.done||state.turn!=='p'||!movementPlan)return;
  const plan=movementPlan,token=turnToken;window.JAYOMomentum?.remember(state,mode,{kind:'position',plan,name:'Reposition'});
- movementPlan=null;busy=true;TurnEngine.moveOnly(p(),e(),plan);render();banner('REPOSITION · '+p().gap.toFixed(1)+'u');
+ movementPlan=null;busy=true;TurnEngine.moveOnly(p(),e(),plan);window.JAYORanges?.sync(p(),e(),state.turn,false,{side:"p",plan});render();banner('REPOSITION · '+p().gap.toFixed(1)+'u');
  log(p().athlete.name+' repositioned for '+plan.cost+' energy.');probEvent={label:'Reposition',mark:'Movement'};
  await wait(window.JAYORanges?.duration()||0);if(token===turnToken)await advance(true,token);
 }
@@ -988,11 +988,11 @@ async function cpuAction(token){
  if(token!==turnToken||state.done||state.turn!=='e')return;
  const action=TurnEngine.chooseAction(state.e,state.ei,p(),state.round,state.lastSwitch.e,Math.random,state.rules);
  if(action.kind==='position'){
-  TurnEngine.moveOnly(e(),p(),action.plan);render();banner('OPPONENT REPOSITIONS');log(e().athlete.name+' repositioned for '+action.plan.cost+' energy.');
+  TurnEngine.moveOnly(e(),p(),action.plan);window.JAYORanges?.sync(p(),e(),state.turn,false,{side:"e",plan:action.plan});render();banner('OPPONENT REPOSITIONS');log(e().athlete.name+' repositioned for '+action.plan.cost+' energy.');
   probEvent={label:e().athlete.name+' repositioned',mark:'Movement'};await wait(window.JAYORanges?.duration()||0);if(token===turnToken)await advance(true,token);return;
  }
  if(action.plan){
-  const paid=TurnEngine.commitMovement(e(),p(),action.plan);render();banner((action.plan.mode==='advance'?'STEPS IN':action.plan.mode==='retreat'?'STEPS BACK':'SIDESTEP')+' · '+e().gap.toFixed(1)+'u');
+  const paid=TurnEngine.commitMovement(e(),p(),action.plan);if(paid)window.JAYORanges?.sync(p(),e(),state.turn,false,{side:"e",plan:action.plan});render();banner((action.plan.mode==='advance'?'STEPS IN':action.plan.mode==='retreat'?'STEPS BACK':'SIDESTEP')+' · '+e().gap.toFixed(1)+'u');
   log(e().athlete.name+' moved for '+paid+' energy.');await wait(window.JAYORanges?.duration()||0);if(token!==turnToken)return;
  }
  const cont=action.kind==='switch'?await switchAction('e',action.to,token):await takeTurn('e',action.index!==undefined?e().moves[action.index]:action.move,token);
@@ -1051,7 +1051,7 @@ async function play(i,placement=null,releaseError=null){
  if(!TurnEngine.canUse(recover?p():planned(),a))return;
  // Preserve the pre-movement state for the win-probability decision review.
  window.JAYOMomentum?.remember(state,mode,{kind:'move',index:i,plan,name:a.name});const token=turnToken;
- movementPlan=null;busy=true;const paid=TurnEngine.commitMovement(p(),e(),plan);render();
+ movementPlan=null;busy=true;const paid=TurnEngine.commitMovement(p(),e(),plan);if(paid)window.JAYORanges?.sync(p(),e(),state.turn,false,{side:"p",plan});render();
  if(paid){log(p().athlete.name+' moved for '+paid+' energy.');await wait(window.JAYORanges?.duration()||0);if(token!==turnToken)return;}
  await advance(await takeTurn('p',p().moves[i],token,placement,releaseError),token);
 }

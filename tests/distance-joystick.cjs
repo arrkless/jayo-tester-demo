@@ -22,7 +22,8 @@ control.dataset.defensePhase='idle';stage.append(vignette);stage.append(control)
 const paces=[1,2].map(pace=>Object.assign(new El(),{dataset:{pace:String(pace)}})),sectors=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].map(([x,y])=>Object.assign(new El(),{dataset:{sector:x+','+y}}));
 const map={'#stage':stage,'#evadeControl':control,'#evadeStick':stick,'#evadeStatus':status,'.vignette':vignette,'.arena-bg':bg,'#rangeCurrent':current,'#rangePreview':next};
 const doc={createElement:()=>new El(),querySelector:s=>map[s]||null};
-vm.runInNewContext(fs.readFileSync(path.join(root,'ranges.js'),'utf8'),{document:doc,window,TurnEngine:T,requestAnimationFrame:()=>1,Math,Number});
+const haptics=[];
+vm.runInNewContext(fs.readFileSync(path.join(root,'ranges.js'),'utf8'),{document:doc,window,TurnEngine:T,requestAnimationFrame:()=>1,navigator:{vibrate:ms=>haptics.push(ms)},Math,Number});
 const fighter=id=>{const a=T.profileAthlete({...R.find(a=>a.id===id),rating:8,battleSize:1,battleRules:'rotation',depth:'mid'});return {athlete:a,hp:100,energy:6,momentum:T.startingMomentum(1),moves:T.buildMoves(a,M)};};
 const a=fighter('men-basketball-stephen-curry'),b=fighter('men-basketball-shaquille-oneal');T.startMovement([a,b]);
 const bar=control.children.find(e=>e.id==='rangeBar'),move=control.children.find(e=>e.id==='rangeMoveOnly');assert(bar&&move,'One shared joystick must own tactical controls');
@@ -41,8 +42,8 @@ touch(0,43,'pointerdown');touch(0,43,'pointerup');assert.equal(plan.dy,1);assert
 gesture(0,34);assert(plan.gap>7.5);assert.equal(plan.cost,2);assert.equal(a.energy,6);assert.equal(T.previewMovement(a,plan).energy,4);
 assert.match(next.textContent,/FAR/);assert(!move.disabled);assert.equal(control.dataset.movePace,'2');
 // Ease in and out: the same direction changes cost without a new gesture.
-touch(0,0,'pointerdown');touch(0,14);assert.equal(plan.cost,1);touch(0,30);assert.equal(plan.cost,2);
-touch(0,24);assert.equal(plan.cost,2,'Hysteresis keeps sprint around the threshold');
+touch(0,0,'pointerdown');touch(0,14);assert.equal(plan.cost,1);const beforePulse=haptics.length;touch(0,30);assert.equal(plan.cost,2);assert.equal(haptics.length,beforePulse+1);assert.equal(haptics.at(-1),18);
+touch(0,24);assert.equal(plan.cost,2,'Hysteresis keeps sprint around the threshold');assert.equal(haptics.length,beforePulse+1,'No repeat pulse inside sprint zone');
 touch(0,19);assert.equal(plan.cost,1);touch(0,24);assert.equal(plan.cost,1);
 touch(0,0);assert.equal(plan,null);touch(0,0,'pointerup');assert(move.disabled);
 gesture(0,34);gesture(0,-15,true);assert.equal(plan.dy,1);assert.equal(plan.cost,2,'Cancel restores prior pace and direction');
@@ -57,11 +58,11 @@ control.dataset.defensePhase='idle';window.dispatch('keydown',{key:'Escape',defa
 window.dispatch('keydown',{key:'ArrowDown',shiftKey:true});assert.equal(plan.cost,2);
 window.dispatch('keydown',{key:'ArrowDown'});assert.equal(plan.dy,1);assert.equal(plan.cost,1);
 // Sprint is automatically capped at step for low energy/limp restrictions.
-a.energy=1;refresh();gesture(0,34);assert.equal(plan.cost,1);assert.equal(a.energy,1);
-a.energy=6;T.applyInjury(a,'leg',30);refresh();gesture(0,34);assert.equal(plan.cost,1);assert.equal(a.energy,6);
+a.energy=1;refresh();const limitedPulse=haptics.length;gesture(0,34);assert.equal(plan.cost,1);assert.equal(a.energy,1);assert.equal(haptics.length,limitedPulse,'No vibration on unaffordable sprint');
+a.energy=6;T.applyInjury(a,'leg',30);refresh();gesture(0,34);assert.equal(plan.cost,1);assert.equal(a.energy,6);assert.equal(haptics.length,limitedPulse,'No vibration on injury-restricted sprint');
 // Recover the test fighter's untouched healthy stats for the remaining checks.
 const fresh=fighter('men-basketball-stephen-curry');Object.assign(a,fresh);T.startMovement([a,b]);plan=null;pace=1;refresh();
 const prior=picks;touch(0,0,'pointerdown');touch(0,-35);touch(0,-36);assert.equal(picks,prior+1,'Repeated events in the same sector and pace should not rebuild attack UI');touch(0,-36,'pointerup');
 window.dispatch('keydown',{key:'ArrowDown'});const dest=plan.pos;move.dispatch('click');assert.equal(commits,1);assert.equal(a.energy,5);assert.deepEqual(a.arenaPos,dest);assert.equal(move.disabled,true);
 window.JAYORanges.open(null);assert.equal(control.dataset.positioning,'false');assert.equal(stick.attrs['aria-disabled'],'true');
-console.log('Pressure joystick: step/sprint by push depth, 8-way steering, hysteresis, low-energy and injury fallback, hold, cancel, Shift sprint, no premature energy cost, commit and combat isolation passed.');
+console.log('Pressure joystick: step/sprint by push depth, 8-way steering, one-shot legal sprint haptics, hysteresis, low-energy and injury fallback, hold, cancel, Shift sprint, no premature energy cost, commit and combat isolation passed.');

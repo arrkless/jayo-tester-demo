@@ -13,7 +13,7 @@ window.JAYORanges=(()=>{
  const move=document.createElement('button');move.id='rangeMoveOnly';move.type='button';move.hidden=true;move.textContent='MOVE ONLY';move.setAttribute('aria-label','Move only: commit positioning and use turn');status.after(move);
  const rangeStatus=document.createElement('div');rangeStatus.id='rangeStatus';rangeStatus.hidden=true;rangeStatus.setAttribute('role','status');stage.append(rangeStatus);
  const cameraButton=document.createElement('button');cameraButton.id='rangeCamera';cameraButton.type='button';cameraButton.textContent='CAMERA · LOCKED';cameraButton.setAttribute('aria-pressed','true');stage.append(cameraButton);
- let home,info=null,model=null,shown=null,from=null,started=0,ms=0,raf=0,last=0,auto=true,zoom=1,tx=0,ty=0,centerTransition=null,positionMotion=null,tracking=null,yaw=0,orbitLock=null,lockedFrame=null,dodgePan=0,panAt=0;
+ let home,info=null,model=null,shown=null,from=null,started=0,ms=0,raf=0,last=0,auto=true,zoom=1,tx=0,ty=0,centerTransition=null,positionMotion=null,tracking=null,yaw=0,orbitLock=null,lockedFrame=null,dodgePan=0,panAt=0,viewPitch=0,targetPitch=0;
  const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),same=(a,b)=>a&&b&&dist(a,b)<1e-6;
  const ease=JAYOOrbit.progress;
@@ -57,8 +57,15 @@ window.JAYORanges=(()=>{
   const dt=Math.min(80,now-(last||now-16));last=now;
   if(!window.JAYOArena3D?.status?.().ready)yaw=0;
   else if(orbitReady()&&cameraUnlocked())yaw=quick||from||freeMoving||calm()?JAYOOrbit.heading(shown.p,shown.e,yaw,JAYOOrbit.DUEL_ANGLE):JAYOOrbit.follow(shown.p,shown.e,yaw,dt,JAYOOrbit.DUEL_ANGLE);
-  // Use the actual mesh floor, and keep the player anchored regardless of distance.
-  lockedFrame=window.JAYOArena3D?.status?.().ready?(auto?JAYOOrbit.lockedFrame(shown.p,yaw,home.w,home.h,home.floorUnit):JAYOOrbit.overviewFrame(home.w,home.h,home.floorUnit)):null;
+  // Use the actual mesh floor. Elevate the orbit only to clear an obstructed view.
+  const ready=!!window.JAYOArena3D?.status?.().ready;
+  if(!ready||!auto){viewPitch=targetPitch=0;}
+  else if(cameraUnlocked()){
+   targetPitch=JAYOOrbit.clearancePitch(shown.p,shown.e,yaw,home.floorUnit,home.arena);
+   viewPitch=JAYOOrbit.clearanceStep(viewPitch,targetPitch,dt,calm()||!lockedFrame);
+  }
+  lockedFrame=ready?(auto?JAYOOrbit.lockedFrame(shown.p,yaw,home.w,home.h,home.floorUnit,viewPitch,shown.e):JAYOOrbit.overviewFrame(home.w,home.h,home.floorUnit)):null;
+  window.JAYORigs?.cameraElevation?.(viewPitch);
   const t=cameraTarget(),factor=lockedFrame||quick||calm()?1:1-Math.exp(-dt/185);
   zoom=lerp(zoom,t.z,factor);tx=lerp(tx,t.x,factor);ty=lerp(ty,t.y,factor);
   if(Math.abs(zoom-t.z)<.001&&Math.abs(tx-t.x)<.2&&Math.abs(ty-t.y)<.2){zoom=t.z;tx=t.x;ty=t.y;}
@@ -216,7 +223,7 @@ window.JAYORanges=(()=>{
   }
   if(cameraUnlocked()){setCamera(now);put('p',shown.p);put('e',shown.e);}
   const panning=updateDodgePan(now);render();
-  const q=cameraTarget();if(panning||freeHeld()||from||centerTransition||(cameraUnlocked()&&(Math.abs(zoom-q.z)>.001||Math.abs(tx-q.x)>.2||Math.abs(ty-q.y)>.2||(orbitReady()&&Math.abs(JAYOOrbit.delta(yaw,JAYOOrbit.bearing(shown.p,shown.e)+JAYOOrbit.DUEL_ANGLE))>.0005))))wake();
+  const q=cameraTarget();if(panning||freeHeld()||from||centerTransition||(cameraUnlocked()&&(Math.abs(viewPitch-targetPitch)>.002||Math.abs(zoom-q.z)>.001||Math.abs(tx-q.x)>.2||Math.abs(ty-q.y)>.2||(orbitReady()&&Math.abs(JAYOOrbit.delta(yaw,JAYOOrbit.bearing(shown.p,shown.e)+JAYOOrbit.DUEL_ANGLE))>.0005))))wake();
  }
  function wake(){if(!raf)raf=requestAnimationFrame(tick);}
  function wall(side){
@@ -305,7 +312,7 @@ window.JAYORanges=(()=>{
   const dir=dirs[e.key.toLowerCase()];if(dir){e.preventDefault();preview([...dir,e.shiftKey&&dir.some(Boolean)?2:1]);}
  });
  if(typeof MutationObserver==="function")new MutationObserver(wake).observe(stage,{attributes:true,attributeFilter:["data-win","data-cine"]});
- return {COLORS,sync,layout,open,wall,stopMotion,screenVector:v=>JAYOOrbit.worldInput(v,yaw),lockOrbit(token,on=true){if(on)orbitLock=token;else if(token===null||orbitLock===token){orbitLock=null;if(token===null)updateDodgePan(performance.now(),true);}wake();},track(side,pos){tracking=pos?{side,pos}:null;if(tracking&&model){const d=dist(tracking.side==='p'?pos:model.p,tracking.side==='e'?pos:model.e),z=zone(d);rangeStatus.textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+' U';rangeStatus.style.setProperty('--range-color',COLORS[z]);}wake();},duration:()=>ms,home:()=>home,get dodgePan(){return dodgePan},get camera(){return {zoom,tx,ty,yaw,dodgePan,locked:!!lockedFrame&&auto,frame:lockedFrame}},project:q=>{if(!home)return null;const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
+ return {COLORS,sync,layout,open,wall,stopMotion,screenVector:v=>JAYOOrbit.worldInput(v,yaw),lockOrbit(token,on=true){if(on)orbitLock=token;else if(token===null||orbitLock===token){orbitLock=null;if(token===null)updateDodgePan(performance.now(),true);}wake();},track(side,pos){tracking=pos?{side,pos}:null;if(tracking&&model){const d=dist(tracking.side==='p'?pos:model.p,tracking.side==='e'?pos:model.e),z=zone(d);rangeStatus.textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+' U';rangeStatus.style.setProperty('--range-color',COLORS[z]);}wake();},duration:()=>ms,home:()=>home,get dodgePan(){return dodgePan},get camera(){return {zoom,tx,ty,yaw,dodgePan,viewPitch,targetPitch,locked:!!lockedFrame&&auto,frame:lockedFrame}},project:q=>{if(!home)return null;const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
 })();
 
 

@@ -1,6 +1,6 @@
 'use strict';
 /* JAYO Meshy 7.5-derived preview combat rigs: fitted shared skeleton and textured toy surfaces. */
-let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
+let arenaElevation=0;let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
 window.JAYORigs = (() => {
 const manifest={
   "men-soccer-cristiano-ronaldo": "assets/rigs/Cristiano_Ronaldo.glb.pack?v=meshy75-jayo18-r1",
@@ -2088,7 +2088,7 @@ function sampleBrakeDust(t) {
  if(testTime===null&&clock&&clip!=='Idle'){const wall=t,keys=clock;let i=0;while(i<keys.length-2&&wall>=keys[i+1][0])i++;const a=keys[i],b=keys[i+1],f=Math.min(1,Math.max(0,(wall-a[0])/(b[0]-a[0])));t=wall>=keys[keys.length-1][0]?dur:a[1]+(b[1]-a[1])*f;}
  if(forcedTime!==null)t=Math.min(dur,Math.max(0,forcedTime));else if(testTime!==null)t=Math.min(dur,Math.max(0,testTime));else if(clip==='Idle')t%=dur;else if(t>=dur-1e-6){if(c.loop)t=c.loop+(t-c.loop)%(dur-c.loop);else if(hold)t=dur;else{reset();c=active.clips.Idle;t=0;}}
  clipTime=t;let delta=Math.max(0,Math.min(1,(now-last)/150));last=now;if(pushAt&&testTime===null){const f=smoothBlend((now-pushAt)/PUSH_MS),[from,to]=winShots();for(const k of ['zoom','y'])cam[k]=goal[k]=from[k]+(to[k]-from[k])*f;}for(const k of ['az','zoom','y','pitch'])cam[k]=(cam[k]??0)+((goal[k]??0)-(cam[k]??0))*delta;let x=active.center[0]+(cameraPhase==='portrait'&&currentId==='men-cricket-virat-kohli'?.12:0),y=1.65+cam.y,az=battleBase(side,currentId)+cam.az,ar=ow/oh,dist=(side==='p'?5.55:5.85)*Math.max(1,.61/ar)*cam.zoom;
- const baseEye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],pitch=testTime===null&&rigOverhead===0?cam.pitch:0;
+ const baseEye=[x+dist*Math.sin(az),y+.17,dist*Math.cos(az)],pitch=testTime===null&&rigOverhead===0?cam.pitch+(cameraPhase==='idle'?Math.tan(arenaElevation*.48):0):0;
  let eye=[baseEye[0],baseEye[1]+dist*pitch,baseEye[2]],vp=mul(persp(.66,ar,.05,100),view(eye,[x,y,0]));
  if(pitch){
   // Preserve the projected floor anchor exactly when elevating the camera.
@@ -2239,7 +2239,7 @@ function sampleBrakeDust(t) {
  requestAnimationFrame(frame);return {set,play,reset,camera,status,recoveryDuration,presentationDuration,verifyOne,verifyInjury,anchor,hitStop,health,moveTo,positionMove,clearMotion,cue,contact};
 }
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
-return {lift:l=>{rigOverhead=l;},preload,keepOnly,cacheStats,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
+return {cameraElevation:a=>{arenaElevation=Number.isFinite(a)?a:0;},lift:l=>{rigOverhead=l;},preload,keepOnly,cacheStats,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();
 
 

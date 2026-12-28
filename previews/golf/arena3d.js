@@ -113,7 +113,7 @@ function paint(now=0){
  gl.viewport(0,0,cw,ch);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.55,.73,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
  gl.uniform1f(u.time,(now/1000)%3600);gl.uniform4f(u.cam,A.h,A.d,A.pivot,0);gl.uniform2f(u.rot,Math.cos(yaw),Math.sin(yaw));const pivot=!preview&&ranged()?frameOffset.center:null;gl.uniform2f(u.orbitCenter,pivot?.x??0,pivot?.z??A.pivot);const shift=!preview&&ranged()?frameOffset.follow?.shift:null;gl.uniform2f(u.viewShift,shift?.x??0,shift?.z??0);
  gl.uniform4f(u.proj,2*k*A.f/w,2*(left+k*cx+(!preview&&ranged()&&!up?defensePan:0))/w-1,2*k*A.f/h,1-2*(top+k*A.y)/h);gl.uniform1i(u.map,0);gl.activeTexture(gl.TEXTURE0);
- {const m=pull(up),x=2*m.cx/w-1,y=1-2*m.cy/h;gl.uniform2f(u.tip,Math.cos(TILT*up),Math.sin(TILT*up));gl.uniform4f(u.pull,m.s,2*m.x/w-1-m.s*x,1-2*m.y/h-m.s*y,0);}
+ {const m=pull(up),x=2*m.cx/w-1,y=1-2*m.cy/h;const base=preview?0:A.pitch||0,angle=base+(TILT-base)*up;gl.uniform2f(u.tip,Math.cos(angle),Math.sin(angle));gl.uniform4f(u.pull,m.s,2*m.x/w-1-m.s*x,1-2*m.y/h-m.s*y,0);}
  for(const d of current.draws){gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,d.count,d.type,0);}
  gl.bindVertexArray(null);status.frames++;
 }

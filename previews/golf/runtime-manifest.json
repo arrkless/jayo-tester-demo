@@ -670,5 +670,15 @@
     "noWrap": true,
     "preservesExistingSelectionSwapRules": true,
     "characterAssetsUnchanged": true
+  },
+  "cameraClearance": {
+    "version": "camera-clearance-1",
+    "arena": "sunstone",
+    "sourceArenaBlob": "90f19d45a530a474b66209f42b898766f1965aae",
+    "gridResolutionSceneUnits": 0.5,
+    "maxAdditionalPitchRadians": 1.08,
+    "visualOnly": true,
+    "reducedMotion": "snap",
+    "combatLock": "hold pitch during exchange"
   }
 }

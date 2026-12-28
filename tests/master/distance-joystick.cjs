@@ -23,7 +23,7 @@ const paces=[1,2].map(pace=>Object.assign(new El(),{dataset:{pace:String(pace)}}
 const map={'#stage':stage,'#evadeControl':control,'#evadeStick':stick,'#evadeStatus':status,'.vignette':vignette,'.arena-bg':bg,'#rangeCurrent':current,'#rangePreview':next};
 const doc={createElement:()=>new El(),querySelector:s=>map[s]||null};
 const haptics=[];
-vm.runInNewContext(fs.readFileSync(path.join(root,'ranges.js'),'utf8'),{document:doc,window,TurnEngine:T,requestAnimationFrame:()=>1,navigator:{vibrate:ms=>haptics.push(ms)},Math,Number});
+vm.runInNewContext(['orbit.js','ranges.js'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n'),{document:doc,window,TurnEngine:T,requestAnimationFrame:()=>1,navigator:{vibrate:ms=>haptics.push(ms)},Math,Number});
 const fighter=id=>{const a=T.profileAthlete({...R.find(a=>a.id===id),rating:8,battleSize:1,battleRules:'rotation',depth:'mid'});return {athlete:a,hp:100,energy:6,momentum:T.startingMomentum(1),moves:T.buildMoves(a,M)};};
 const a=fighter('men-basketball-stephen-curry'),b=fighter('men-basketball-shaquille-oneal');T.startMovement([a,b]);
 const bar=control.children.find(e=>e.id==='rangeBar'),move=control.children.find(e=>e.id==='rangeMoveOnly');assert(bar&&move,'One shared joystick must own tactical controls');
@@ -72,3 +72,4 @@ gesture(0,34);assert.equal(plan.step,2);assert.equal(plan.cost,1);assert.match(n
 gesture(0,-34);assert.equal(plan.step,1);assert.equal(plan.cost,1);
 window.JAYORanges.open(null);assert.equal(control.dataset.positioning,'false');assert.equal(stick.attrs['aria-disabled'],'true');
 console.log('Pressure joystick: step/sprint by push depth, 8-way steering, one-shot legal sprint haptics, hysteresis, low-energy and injury fallback, hold, cancel, Shift sprint, no premature energy cost, commit and combat isolation passed.');
+

@@ -357,5 +357,31 @@
     "uvSeamVertices": {
       "Rafael_Nadal": 489
     }
+  },
+  "arenaAvailability": {
+    "active": "sunstone",
+    "selectionEnabled": false,
+    "comingSoon": [
+      {
+        "id": "future",
+        "name": "Future City",
+        "status": "Coming Soon"
+      },
+      {
+        "id": "coliseum",
+        "name": "Sky Coliseum",
+        "status": "Coming Soon"
+      },
+      {
+        "id": "jade",
+        "name": "Jade Summit",
+        "status": "Coming Soon"
+      },
+      {
+        "id": "paradise",
+        "name": "Paradise Pier",
+        "status": "Coming Soon"
+      }
+    ]
   }
 }

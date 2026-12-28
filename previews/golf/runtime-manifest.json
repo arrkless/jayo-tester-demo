@@ -378,5 +378,35 @@
       "Rafael_Nadal": 489
     }
   },
-  "sourceCommit": "3b97371fa3b63728f958af8ba8635dc71d68c529"
+  "sourceCommit": "3b97371fa3b63728f958af8ba8635dc71d68c529",
+  "arenaAvailability": {
+    "active": "sunstone",
+    "selectionEnabled": false,
+    "comingSoon": [
+      {
+        "id": "future",
+        "name": "Future City",
+        "status": "Coming Soon"
+      },
+      {
+        "id": "coliseum",
+        "name": "Sky Coliseum",
+        "status": "Coming Soon"
+      },
+      {
+        "id": "jade",
+        "name": "Jade Summit",
+        "status": "Coming Soon"
+      },
+      {
+        "id": "paradise",
+        "name": "Paradise Pier",
+        "status": "Coming Soon"
+      }
+    ]
+  },
+  "selectionPose": {
+    "Tiger_Woods": "upright club-side stance",
+    "version": "tiger-stance-1"
+  }
 }

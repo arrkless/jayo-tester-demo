@@ -1,5 +1,5 @@
 'use strict';
-// Choose screen (your warrior and the opponent), then arena screen, shown before a battle.
+// Choose your warrior and opponent, then start directly in the locked demo arena.
 // JAYOSelect.open() resolves with {me,foe}, two different fighter ids, or null when it was closed without starting.
 window.JAYOSelect=(()=>{
  // Tabs in order, and the ROSTER sports each one holds. A tab with nobody in it says so and can't be picked.
@@ -33,7 +33,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   ,'women-track-shacarri-richardson':{az:-.20,feet:[-0.0072,0,0.0736],reach:[1,1,3.25]},
   'men-track-usain-bolt':{az:-.20,feet:[0.0,0,-0.0284],reach:[1,1,3.25]}
  };
- let arena='sunstone',step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
+ let arena=JAYO_ACTIVE_ARENA,step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 
  // Selecting a fighter plays their intro once on the pedestal, over the idle stance. w eases it in and out, so picking someone
  // else half way through settles the last one back to idle. It is only drawn: nothing ever waits for it.
@@ -146,38 +146,17 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   c.onkeydown=e=>{const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;e.preventDefault();pick(cards[(i+d+cards.length)%cards.length].dataset.id,true);};
  });
 
- // ---- Arena step ----
- const grid=root.querySelector('.arena-row'),stagePic=root.querySelector('.arena-big'),arenaName=root.querySelector('.arena-name');
- function drawArenas(){
-  if(grid.childElementCount)return;
-  for(const a of ARENAS){
-   const b=document.createElement('button');b.type='button';b.className='arena-card';b.dataset.id=a.id;b.setAttribute('role','radio');
-   const i=new Image();i.src='assets/arenas/'+a.id+'.webp?v=5';i.alt='';b.append(i);
-   const n=document.createElement('b');n.textContent=a.name;b.append(n);b.onclick=()=>pickArena(a.id);
-   b.onkeydown=e=>{const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;e.preventDefault();const all=[...grid.children],n=all[(all.indexOf(b)+d+all.length)%all.length];pickArena(n.dataset.id);n.focus({preventScroll:true});};
-   grid.append(b);
-  }
- }
- function pickArena(id){
-  arena=id;for(const b of grid.children){const on=b.dataset.id===id;b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1;}
-  const a=ARENAS.find(x=>x.id===id);arenaName.textContent=a.name;window.JAYOArena3D?.preview(stagePic,id,{shape:941/1672,focus:.08});
- }
- function show(next){
-  step=next;root.dataset.step=next;const arenas=next==='arena';
-  title.textContent=arenas?'Choose your arena':'Choose your battle';start.firstElementChild.textContent=arenas?'Confirm arena':'Start battle';
-  back.hidden=!arenas&&!cancelable;back.setAttribute('aria-label',arenas?'Back to fighters':'Back to battle');root.scrollTop=0;
-  if(arenas){drawArenas();pickArena(arena);}else window.JAYOArena3D?.stopPreview();
- }
+ // Public demo uses Sunstone Ruins only; no arena selection step.
+ function show(){step='opponent';root.dataset.step='opponent';title.textContent='Choose your battle';start.firstElementChild.textContent='Start battle';back.hidden=!cancelable;back.setAttribute('aria-label','Back to battle');root.scrollTop=0;window.JAYOArena3D?.stopPreview();}
  let cancelable=false;
  function done(id){
   cancelAnimationFrame(raf);window.JAYOPedestal?.reset?.();view?.free();view=null;models={};root.hidden=true;document.documentElement.classList.remove('sel-open');document.getElementById('battle-root').inert=false;
   const r=resolve;resolve=null;r?.(id);
  }
  start.onclick=()=>{
-  if(step==='opponent'){show('arena');window.JAYORigs.set('p',holds('me'));window.JAYORigs.set('e',holds('foe'));grid.querySelector('[aria-checked="true"]')?.focus({preventScroll:true});return;}
-  window.JAYOArena3D?.stopPreview();setMap(ARENAS.find(a=>a.id===arena));{const both={me:holds('me'),foe:holds('foe')};window.JAYORigs.keepOnly(Object.values(both));done(both);}
+  const both={me:holds('me'),foe:holds('foe')};window.JAYORigs.set('p',both.me);window.JAYORigs.set('e',both.foe);window.JAYOArena3D?.stopPreview();setMap(ARENAS.find(a=>a.id===JAYO_ACTIVE_ARENA));window.JAYORigs.keepOnly(Object.values(both));done(both);
  };
- back.onclick=()=>step==='arena'?show('opponent'):(setMap(map),done(null));
+ back.onclick=()=>{setMap(ARENAS.find(a=>a.id===JAYO_ACTIVE_ARENA));done(null);};
 
  // Build the 3D line-up. Called early, while the box is being opened, so the fighters are standing there on arrival.
  function ready(){
@@ -212,7 +191,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function open(first=false){
   if(resolve)return Promise.resolve(null);
   cancelable=!first;root.hidden=false;active='foe';document.documentElement.classList.add('sel-open');document.getElementById('battle-root').inert=true;
-  if(!first){want.me=defaultIds[0];want.foe=rivals[0];arena=map.id;}
+  if(!first){want.me=defaultIds[0];want.foe=rivals[0];arena=JAYO_ACTIVE_ARENA;}
   spare=want.foe;show('opponent');pick(want.foe);center(false);lift={};pull={};
   if(!view)ready();
   if(view){

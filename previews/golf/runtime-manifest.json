@@ -681,9 +681,17 @@
   "freeLocomotion": {
     "version": "locomotion-2",
     "source": "actual accepted world travel",
-    "energy": 0,
+    "energy": "1 per 2 arena units traveled; bought on movement start",
     "turnCost": 0,
     "injury": "existing limp and arm protections retained",
     "reducedMotion": "essential gait at reduced amplitude"
+  },
+  "neutralMovement": {
+    "version": "paid-movement-1",
+    "distancePerEnergy": 2,
+    "charge": "first accepted movement then next distance block",
+    "credit": "unused movement credit expires on action or switch; persists between joystick releases",
+    "bothSides": true,
+    "injury": "existing speed and injury rules retained"
   }
 }

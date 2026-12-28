@@ -16,12 +16,17 @@ const planned=()=>p();
 let lastFreeHud=-Infinity;
 function freeStep(dx,dy,pressure,seconds){
  if(busy||!state||state.done||state.turn!=='p'||placementIndex!==null)return null;
- const moved=TurnEngine.freeMove(p(),e(),dx,dy,pressure,seconds);if(moved&&performance.now()-lastFreeHud>80){lastFreeHud=performance.now();refreshMovingDeck();}return moved;
+ const moved=TurnEngine.paidNeutralMove(p(),e(),dx,dy,pressure,seconds);if(moved&&(moved.cost||performance.now()-lastFreeHud>80)){lastFreeHud=performance.now();refreshMovingDeck();}return moved;
 }
 function refreshMovingDeck(){
- if(!state||state.done||activeTab!=='Attack')return;
+ if(!state||state.done)return;
+ // Keep energy and Recover in sync as each block of movement is purchased.
+ const energy=$('#pHud .energy');if(energy){energy.firstElementChild.innerHTML='<span class="hud-word">ENERGY </span><span class="hud-bolt" aria-hidden="true">⚡</span>'+p().energy+'<span class="hud-word">/8</span>';energy.querySelector('.pips').innerHTML=pips(p().energy);}
+ const recover=$('#moves .recover-move');if(recover){const gain=TurnEngine.recoverGain(p());recover.disabled=busy||state.turn!=='p'||!TurnEngine.canUse(p(),p().moves[+recover.dataset.move]);recover.classList.toggle('recover-needed',p().energy===0);const n=recover.querySelector('.stats strong');if(n)n.textContent='+'+gain;recover.setAttribute('aria-label','Recover · Restore '+gain+' energy · Uses turn · No guard');}
+ if(activeTab!=='Attack')return;
+ const help=$('#energyHelp');if(help&&!busy&&state.turn==='p'){help.textContent=p().energy===0?'Out of energy · choose Recover':'+2 energy after attack';help.dataset.mobileStatus=String(p().energy===0);}
  // Never replace the buttons under a second finger: update the live attack stats in place.
- for(const b of $$('#moves [data-move]:not(.recover-move)')){
+ for(const b of $('#moves [data-move]:not(.recover-move)')){
   const m=TurnEngine.attackContext(p(),e(),p().moves[+b.dataset.move]).m,usable=TurnEngine.canUse(p(),m);
   b.disabled=busy||state.turn!=='p'||!usable;b.dataset.homeRange=m.home;b.dataset.bestRange=String(m.home===m.range);
   const type=b.querySelector('.type');if(type)type.innerHTML=m.ultimate?'◆ '+(p().momentum>=100&&m.home!==undefined?rangeTag(m):'ULTIMATE'):rangeTag(m);

@@ -196,10 +196,10 @@ const TurnEngine=(()=>{
  }
  function syncDistance(pair){const gap=distance(pair[0].arenaPos,pair[1].arenaPos);for(const f of pair){const other=pair[0]===f?pair[1]:pair[0];const a=f.athlete;f.golfMatchupFactor=a.id==="men-golf-tiger-woods"&&a.battleSize===1&&+a.rating===8&&+other.athlete.rating===8?(a.matchupStrike?.[other.athlete.id]||1.3)/1.3:1;f.gap=gap;f.range=zone(gap);f.moves=movesAtGap(f,gap);}return gap;}
  function startMovement(pair,gap=movement.start){
-  gap=clamp(gap,movement.MIN,2*movement.R);const a=gap/2;
+  gap=clamp(gap,movement.MIN,2*movement.R);const a=gap/2;pair[0].neutralCredit=pair[1].neutralCredit=0;
   pair[0].arenaPos={x:-Math.sqrt(.75)*a,z:.5*a};pair[1].arenaPos={x:Math.sqrt(.75)*a,z:-.5*a};return syncDistance(pair);
  }
- function placeFighter(next,old,other){next.arenaPos={...old.arenaPos};return syncDistance([next,other]);}
+ function placeFighter(next,old,other){next.neutralCredit=old.neutralCredit=0;next.arenaPos={...old.arenaPos};return syncDistance([next,other]);}
  // One swept segment constraint for both tactical turns and live defensive motion.
  function boundedPosition(a,b,vx,vz){
   const aa=vx*vx+vz*vz;if(!aa)return {...a};
@@ -229,15 +229,15 @@ const TurnEngine=(()=>{
   if(len*t<.12)return null;
   return {pos,gap,cost,dx,dy,step,travel:len*t,limited:t<.995,mode:Math.abs(dy/n)<.5?'side':dy<0?'advance':'retreat'};
  }
- // Free neutral locomotion is independent of attack energy and turn actions.
+ // Continuous locomotion uses a geometric primitive; live and AI callers pay for actual accepted travel.
  // It uses the same swept arena/exclusion geometry as paid reactive defense.
  const freeMotionTuning=Object.freeze({speed:5.2,maxDt:.08,limpPressure:.55});
- function freeMove(actor,target,dx,dy,pressure,seconds){
+ function freeMove(actor,target,dx,dy,pressure,seconds,maxTravel=Infinity){
   if(!ranged(actor)||!ranged(target)||!available(actor)||!available(target)||![dx,dy,pressure,seconds].every(Number.isFinite))return null;
   const a=actor.arenaPos,b=target.arenaPos,n=Math.hypot(dx,dy),d=distance(a,b);if(!n||d<movement.MIN-1e-6||pressure<=0||seconds<=0)return null;
   const p=clamp(pressure,0,maxSteps(actor)===1?freeMotionTuning.limpPressure:1),ux=(b.x-a.x)/d,uz=(b.z-a.z)/d;
   const speed=freeMotionTuning.speed*clamp(1+.008*(actor.athlete.agility-75),.8,1.2)*(dy/n>.5?(retreatStride[actor.athlete.id]||1):1);
-  const len=speed*p*Math.min(seconds,freeMotionTuning.maxDt);let vx=(-uz*dx-ux*dy)/n*len,vz=(ux*dx-uz*dy)/n*len;
+  const len=Math.min(maxTravel,speed*p*Math.min(seconds,freeMotionTuning.maxDt));if(len<=0)return null;let vx=(-uz*dx-ux*dy)/n*len,vz=(ux*dx-uz*dy)/n*len;
   // A held pure orbit follows a circular arc, not repeated outward tangents.
   // At the exclusion rim, first take a safe tangent until the swept chord clears it.
   if(Math.abs(dy/n)<1e-6){const angle=-dx/n*len/d,c=Math.cos(angle),s=Math.sin(angle);
@@ -262,12 +262,41 @@ const TurnEngine=(()=>{
   const travel=distance(a,pos);if(travel<1e-7)return null;
   actor.arenaPos=pos;syncDistance([actor,target]);return {pos:{...pos},travel,dx,dy,pressure:p,gap:actor.gap};
  }
- // AI and statistical models use one legal reposition per attack decision.
- // The step is a sample of the continuous movement envelope, not an energy cost.
- const freePositionCandidates=(a,b,still=false,dedup=true)=>positionCandidates({...a,energy:8},b,still,dedup);
- function previewFreeMovement(f,plan){return !plan?.cost?f:{...f,arenaPos:{...plan.pos},gap:plan.gap,range:zone(plan.gap),moves:movesAtGap(f,plan.gap)};}
- function commitFreePlan(actor,target,plan){if(!plan?.cost)return 0;const legal=moveCandidate({...actor,energy:8},target,plan.dx,plan.dy,plan.step);
-  if(!legal||distance(legal.pos,plan.pos)>1e-5)throw Error('Illegal or stale free movement');actor.arenaPos={...legal.pos};syncDistance([actor,target]);return legal.travel;}
+ // Movement credit is purchased in 2U blocks, then consumed by actual distance.
+ // Unused credit expires when acting/switching; releasing/regrabbing the stick does not reset it.
+ const neutralMovementTuning=Object.freeze({unitsPerEnergy:2});
+ const neutralCredit=f=>clamp(Number(f.neutralCredit)||0,0,neutralMovementTuning.unitsPerEnergy);
+ const neutralMovementBudget=f=>neutralCredit(f)+Math.max(0,f.energy)*neutralMovementTuning.unitsPerEnergy;
+ const neutralCost=(f,travel)=>Math.max(0,Math.ceil((travel-neutralCredit(f)-1e-7)/neutralMovementTuning.unitsPerEnergy));
+ function debitNeutral(f,travel){
+  const cost=neutralCost(f,travel);if(cost>f.energy)throw Error('Neutral movement exceeds energy');
+  f.neutralCredit=clamp(neutralCredit(f)+cost*neutralMovementTuning.unitsPerEnergy-travel,0,neutralMovementTuning.unitsPerEnergy);f.energy-=cost;return cost;
+ }
+ function paidNeutralMove(actor,target,dx,dy,pressure,seconds){
+  const budget=neutralMovementBudget(actor);if(budget<1e-7)return null;
+  const moved=freeMove(actor,target,dx,dy,pressure,seconds,budget);if(!moved)return null;
+  return {...moved,cost:debitNeutral(actor,moved.travel),credit:neutralCredit(actor)};
+ }
+ // The AI chooses a legal swept ground segment at the same distance tariff.
+ function neutralCandidate(a,b,dx,dy,blocks){
+  if(!ranged(a)||!ranged(b)||!Number.isInteger(blocks)||blocks<1||blocks>a.energy)return null;
+  const n=Math.hypot(dx,dy);if(!n)return null;
+  const d=distance(a.arenaPos,b.arenaPos),ux=(b.arenaPos.x-a.arenaPos.x)/d,uz=(b.arenaPos.z-a.arenaPos.z)/d,len=blocks*neutralMovementTuning.unitsPerEnergy+neutralCredit(a);
+  const pos=boundedPosition(a.arenaPos,b.arenaPos,(-uz*dx-ux*dy)/n*len,(ux*dx-uz*dy)/n*len),travel=distance(a.arenaPos,pos),cost=neutralCost(a,travel);
+  if(travel<.12||cost>a.energy)return null;
+  return {pos,gap:distance(pos,b.arenaPos),cost,dx,dy,blocks,step:travel>1.6&&maxSteps(a)>1?2:1,travel,mode:Math.abs(dy/n)<.5?'side':dy<0?'advance':'retreat'};
+ }
+ function freePositionCandidates(a,b,still=false,dedup=true){
+  const list=[{pos:a.arenaPos,gap:a.gap,cost:0,dx:0,dy:0,step:0}];if(still)return list;
+  for(let blocks=1;blocks<=Math.max(0,a.energy-1);blocks++)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   const p=neutralCandidate(a,b,dx,dy,blocks);if(p&&(!dedup||!list.some(v=>distance(v.pos,p.pos)<.05)))list.push(p);
+  }return list;
+ }
+ function previewFreeMovement(f,plan){if(!plan?.travel)return f;const a={...f,arenaPos:{...plan.pos},gap:plan.gap,range:zone(plan.gap),moves:movesAtGap(f,plan.gap)};debitNeutral(a,plan.travel);return a;}
+ function commitFreePlan(actor,target,plan){if(!plan?.travel)return 0;const legal=neutralCandidate(actor,target,plan.dx,plan.dy,plan.blocks);
+  if(!legal||distance(legal.pos,plan.pos)>1e-5||legal.cost!==plan.cost)throw Error('Illegal or stale paid movement');
+  debitNeutral(actor,legal.travel);actor.arenaPos={...legal.pos};syncDistance([actor,target]);return legal.travel;
+ }
  function positionCandidates(a,b,still=false,dedup=true){
   let list=[{pos:a.arenaPos,gap:a.gap,cost:0,dx:0,dy:0,step:0}];if(still)return list;
   for(let step=1;step<=maxSteps(a);step++)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
@@ -728,6 +757,7 @@ const TurnEngine=(()=>{
   return trackingExchangeResult(e);
  }
  function apply(actor,target,move,result){
+  actor.neutralCredit=0;
   if(move.kind==='recover'){actor.volleyFatigue=Math.max(0,(actor.volleyFatigue||0)-fatigueTuning.recoverSteps);actor.energy=clamp(actor.energy+recoverGain(actor),0,8);actor.guard=null;return;}
   if(!result.tracking)throw Error('Missing tracking exchange');
   const e=result.tracking,first=e.history[0],last=e.history.at(-1);
@@ -800,8 +830,8 @@ const TurnEngine=(()=>{
    for(let i=0;i<f.moves.length;i++){
     const m=f.moves[i];if(m.type!=='Attack'||!canUse(f,m))continue;
     let score=hitValue(cpu,opponent,m)+(m.ultimate?3:0);if(score>=opponent.hp)score+=9;
-    score-=(m.cost>2?(left<5?2:.75)*(m.cost-2):0)+(free?(plan.travel||0)*.25:plan.cost*(cpu.energy<4?3:1.0))+(plan.cost?.35:0);score+=planTuning.position*delta+intent;
-    const old=options.get(i);if(!old||score>old.score)options.set(i,{kind:'move',move:m,index:i,plan:plan.cost?plan:null,score});
+    score-=(m.cost>2?(left<5?2:.75)*(m.cost-2):0)+(plan.cost*(cpu.energy<4?3:1.0)+(free?(plan.travel||0)*.15:0))+(plan.cost?.35:0);score+=planTuning.position*delta+intent;
+    const old=options.get(i);if(!old||score>old.score)options.set(i,{kind:'move',move:m,index:i,plan:(free?plan.travel:plan.cost)?plan:null,score});
    }
    if(!free&&plan.cost){const score=3.4*delta+intent-plan.cost*(cpu.energy<4?3:1.0)+(cpu.energy>=5?2:-1),old=options.get('position');if(!old||score>old.score)options.set('position',{kind:'position',plan,score});}
   }
@@ -855,7 +885,7 @@ const TurnEngine=(()=>{
   }
   return ranged(actor)?planTurn(actor,opponent,random,planTuning.temperature,false,free):{kind:'move',move:chooseAI(actor,opponent,random)};
  }
- return {freeMotionTuning,freeMove,freePositionCandidates,previewFreeMovement,commitFreePlan,movement,rangeTuning,planTuning,homeCircle,ranged,setRange,syncDistance,startMovement,placeFighter,boundedPosition,moveCandidate,positionCandidates,previewMovement,commitMovement,moveOnly,movesAtGap,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
+ return {neutralMovementTuning,neutralMovementBudget,paidNeutralMove,freeMotionTuning,freeMove,freePositionCandidates,previewFreeMovement,commitFreePlan,movement,rangeTuning,planTuning,homeCircle,ranged,setRange,syncDistance,startMovement,placeFighter,boundedPosition,moveCandidate,positionCandidates,previewMovement,commitMovement,moveOnly,movesAtGap,maxSteps,travelCost,canReach,canUseFrom,atRange,travel,circleEdge,planTurn,alongWall,tennisTuning,isTennis,trackerTuning,trackerLead,headerTuning,headerArrival,slideTuning,canSlide,keeperTuning,bombTuning,injuryTuning,impactRegion,injuryPenalties,applyInjury,recoverGain,attackTimingTuning,attackTimingProfile,attackTiming,modeledAttackTiming,attackReleaseLabel,sportPrototypes,positionOffsets,volleyPrior,athleteArchetype,profileAthlete,trackingTuning,fatigueTuning,volleyCostNext,trackingVolleyCost,trackingProfile,trackingGeometry,burstHits,trackingStart,trackingStep,trackingLateStep,trackingCommit,trackingResolve,trackingPolicy,trackingSimulate,trackingExchangeStart,trackingExchangeShot,trackingExchangeAdvance,trackingExchangeResult,modeledExchange,depthProfile,rangeMove,eliminationMobilityBonus,isKeeper,isBatCounter,counterEnergyCost,batSetupAllowed,counterCost,counterDamageFraction,canCounter,counterProfile,counterWindow,resolveCounter,counterTiming,counterErrorRadius,modeledCounterOdds,modeledCounter,available,remainingHP,activeEvadeCost,activeMobility,activeClearance,evadeEfficiency,evadeEnergyCost,evadeEnergyLimit,evadeDistanceQuality,evadeDirection,activeEvadeChance,attackPlacement,activeEvadeResult,modeledEvade,startingMomentum,damageScale,roundLimit,passiveDodgeFactor,sixVolley,duelDodgeBonus,speed,initiativeChance,initiative,replacement,canSwitch,switchFighter,chooseAction,ratingProfile,ratingAnchors,buildMoves,resolve,resolveTurn,apply,chooseAI,canUse,signatureFor,activeSignature,attackContext,ultimateMove,mitigation,evadeChance,blockChance,blockStrength,expectedDamage,tuning};
 })();
 
 

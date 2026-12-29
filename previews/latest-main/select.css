@@ -132,7 +132,11 @@ html.sel-open{overflow:hidden}
 .sel-card img{-webkit-user-drag:none;user-select:none}
 
 /* Arena choice: never display the preceding map under a newly selected name. */
-.arena-big[data-loading="true"] .arena-3d{opacity:0!important}
+/* An old frame may never fade under a new map label. The matching still is
+   replaced atomically only after the selected 3D arena paints a frame. */
+.arena-big .arena-3d{transition:none!important;visibility:hidden;opacity:0!important}
+.arena-big[data-loading="false"] .arena-3d.on{visibility:visible;opacity:1!important}
+.arena-big[data-loading="true"] .arena-3d{visibility:hidden!important;opacity:0!important}
 .arena-card b{white-space:normal;overflow-wrap:normal;text-align:center}
 @media(max-width:760px) and (min-height:561px){
  .arena-card b{font-size:clamp(11px,3.3vw,16px);min-height:2.6em;display:grid;place-items:center;padding:4px}

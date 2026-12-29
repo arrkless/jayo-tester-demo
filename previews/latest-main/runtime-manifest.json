@@ -1,5 +1,5 @@
 {
-  "build": "JAYO 19-athlete Golf master / Rig V5",
+  "build": "JAYO 24-athlete expansion / Rig V6 four-athlete corrective packs",
   "engine": "Far Range Control S",
   "startUnits": 8,
   "rigs": [
@@ -135,6 +135,53 @@
       "file": "Tiger_Woods.glb.pack",
       "bytes": 1855485,
       "sha256": "e4e0833ed25281350a9e5595e4c64dbd5f513d87bbe85f9a60f54effaff896a6"
+    },
+    {
+      "runtimeID": "men-gridiron-travis-kelce",
+      "name": "Travis_Kelce",
+      "file": "Travis_Kelce.glb.pack",
+      "bytes": 1844949,
+      "sha256": "745f7f39a0e0c5213383b319c1294806c74d86f6cde9d91101e489d028e4cf33"
+    },
+    {
+      "runtimeID": "men-cricket-jasprit-bumrah",
+      "name": "Jasprit_Bumrah",
+      "file": "Jasprit_Bumrah.glb.pack",
+      "bytes": 1453375,
+      "sha256": "50b96e9048f164aed3caa2705b2b7e72c8ea3f5673e2141ff4c1216a3ff108c1",
+      "correctiveFile": "Jasprit_Bumrah.jcm.pack",
+      "correctiveBytes": 30469,
+      "correctiveSHA256": "b9405ea85614e54cca92aeb6db22a1264a8573f90f97943aaec074b8a8262baa"
+    },
+    {
+      "runtimeID": "men-baseball-aaron-judge",
+      "name": "Aaron_Judge",
+      "file": "Aaron_Judge.glb.pack",
+      "bytes": 1782705,
+      "sha256": "b1ac8a9be6da1ffbf86790f3a456cabd7fe94d6f7623c91a2407356da070558c",
+      "correctiveFile": "Aaron_Judge.jcm.pack",
+      "correctiveBytes": 249698,
+      "correctiveSHA256": "8e111f2b90d4ccfd7de723d3254fca2cbaba3110f4c2e9202b41bbc1f899b6bb"
+    },
+    {
+      "runtimeID": "men-baseball-mookie-betts",
+      "name": "Mookie_Betts",
+      "file": "Mookie_Betts.glb.pack",
+      "bytes": 1558887,
+      "sha256": "a207dc23f8f2f7608bd4357a5fa4c6b96f30201f2c1ea5b2540409e06021021a",
+      "correctiveFile": "Mookie_Betts.jcm.pack",
+      "correctiveBytes": 80801,
+      "correctiveSHA256": "cf237148e46238ddbabcb49c875c5d7ffd5a35a620d544023a80f1ef4a17f6be"
+    },
+    {
+      "runtimeID": "men-gridiron-odell-beckham-jr",
+      "name": "Odell_Beckham_Jr",
+      "file": "Odell_Beckham_Jr.glb.pack",
+      "bytes": 1565091,
+      "sha256": "a52d3b85ce89a144695544ae48c75a917598124a6b0f0225bfa75383e6787242",
+      "correctiveFile": "Odell_Beckham_Jr.jcm.pack",
+      "correctiveBytes": 21839,
+      "correctiveSHA256": "9e4538c9d034eda6677c8074f53fa02adf2e15b3399213f5e3596e54a056c6d7"
     }
   ],
   "rigSkinRepair": {
@@ -409,8 +456,9 @@
       }
     ],
     "comingSoon": [],
-    "preview": "Single shared 3D canvas; on-demand arena load, static fallback while loading",
-    "selectionVersion": "arena-unlock-1"
+    "preview": "Matching still immediately; reveal selected 3D canvas only after first correct frame; serialized GLB decode/upload; one shared canvas",
+    "selectionVersion": "arena-mobile-2",
+    "mobileDiagnostics": "Opt-in arenaQA=1: canvas draw cadence and CPU submission, browser RAF cadence, GL error and load diagnostics; no device FPS guarantee"
   },
   "selectionPose": {
     "Tiger_Woods": "upright club-side stance",
@@ -679,18 +727,18 @@
     "characterAssetsUnchanged": true
   },
   "cameraCutaway": {
-    "version": "cutaway-2",
-    "arena": "all",
+    "version": "cutaway-mobile-3",
+    "arena": "sunstone",
     "camera": "fixed lower 4.8-unit height, 12.2-unit distance, 55-degree duel",
-    "occlusion": "eight architectural sectors; full foreground frustum and fighter sightlines",
+    "occlusion": "Eight architecture sectors; 16 finer sectors for Sunstone and Paradise to prevent wide-landscape total cut; retains fixed lens and protected ring/sky/seascape",
     "overview": "full arena",
-    "arenas": [
-      "sunstone",
-      "future",
-      "coliseum",
-      "jade",
-      "paradise"
-    ]
+    "sectorCounts": {
+      "sunstone": 16,
+      "future": 8,
+      "coliseum": 8,
+      "jade": 8,
+      "paradise": 16
+    }
   },
   "freeLocomotion": {
     "version": "locomotion-2",
@@ -701,7 +749,7 @@
     "reducedMotion": "essential gait at reduced amplitude"
   },
   "neutralMovement": {
-    "version": "movement-balance-2",
+    "version": "movement-balance-4-candidate",
     "distancePerEnergy": 2,
     "charge": "first accepted movement then next distance block",
     "credit": "unused movement credit expires on action or switch; persists between joystick releases",
@@ -726,17 +774,24 @@
       "men-gridiron-tom-brady": 2.6,
       "women-track-shacarri-richardson": 2.2,
       "men-track-usain-bolt": 2.2,
-      "men-golf-tiger-woods": 2.1
+      "men-golf-tiger-woods": 2.1,
+      "men-gridiron-travis-kelce": 1.9,
+      "men-cricket-jasprit-bumrah": 2,
+      "men-baseball-aaron-judge": 1.8,
+      "men-baseball-mookie-betts": 2.1,
+      "men-gridiron-odell-beckham-jr": 2.2
     }
   },
   "movementBalance": {
-    "version": "movement-balance-2",
+    "version": "movement-balance-4-candidate",
     "scope": "1v1",
-    "athletes": 19,
-    "pairs": 171,
+    "athletes": 24,
+    "pairs": 276,
     "calibratedRating": 8,
     "defensiveDistance": "per active matchup, actual swept displacement, paid from available energy",
     "damageAccuracyRatingsUnchanged": true,
-    "threeVersusThreeUnchanged": true
+    "threeVersusThreeUnchanged": true,
+    "newPairs": 86,
+    "oldPairTariffsPreserved": true
   }
 }

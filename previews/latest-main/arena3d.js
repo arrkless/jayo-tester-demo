@@ -18,7 +18,23 @@ const ARENA={
 const KIND={gold:1,glass:2,water:3};
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 let canvas,gl,prog,u={},current=null,box=null,yaw=0,up=0,raf=0,lastDraw=0,failed=false;
-const status={ready:false,id:null,frames:0,error:null,triangles:0};
+const status={ready:false,id:null,frames:0,error:null,triangles:0,previewId:null};
+ // Opt-in benchmark data on the actual browser canvas. Keep normal rendering
+ // free of diagnostic queries, sample buffers and additional RAF callbacks.
+ const qaEnabled=typeof location!=='undefined'&&new URLSearchParams(location.search).get('arenaQA')==='1';
+ let qa=null,qaLastRAF=0;
+ const qaPush=(list,n)=>{if(Number.isFinite(n)&&n>=0){list.push(n);if(list.length>180)list.shift();}};
+ const qaSummary=list=>{const a=[...list].sort((x,y)=>x-y),n=a.length;return {n,mean:n?+(a.reduce((x,y)=>x+y,0)/n).toFixed(2):null,p95:n?+a[Math.ceil(n*.95)-1].toFixed(2):null,max:n?+a[n-1].toFixed(2):null};};
+ if(qaEnabled){const tick=now=>{if(qa&&qaLastRAF&&now-qaLastRAF<1500)qaPush(qa.raf,now-qaLastRAF);qaLastRAF=now;requestAnimationFrame(tick);};requestAnimationFrame(tick);}
+ function qaPaint(start,w,h,dpr,draws,triangles){
+  const mode=preview?'preview':'battle',key=[current.id,mode,w,h,dpr].join('|');
+  if(qa?.key!==key){qa={key,mode,id:current.id,w,h,dpr,draws,triangles,interval:[],cpu:[],raf:[],last:0,updated:0,frames:0};qaLastRAF=0;}
+  if(qa.last&&start-qa.last<1500)qaPush(qa.interval,start-qa.last);
+  qa.last=start;qaPush(qa.cpu,performance.now()-start);qa.frames++;qa.draws=Math.max(qa.draws,draws);qa.triangles=Math.max(qa.triangles,triangles);
+  if(start-qa.updated>=400||qa.frames===1){qa.updated=start;
+   canvas.dataset.qa=JSON.stringify({id:qa.id,mode:qa.mode,w:qa.w,h:qa.h,dpr:qa.dpr,frames:qa.frames,draws:qa.draws,triangles:qa.triangles,intervalMs:qaSummary(qa.interval),cpuSubmitMs:qaSummary(qa.cpu),browserRafMs:qaSummary(qa.raf),glError:gl.getError(),contextLost:gl.isContextLost(),loadMs:status.loadMs??null,cutawayMask:status.cutawayMask});
+  }
+ }
 const VS=`#version 300 es
 layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;layout(location=2) in vec2 uv;layout(location=3) in vec3 light;
 uniform float scale;uniform vec4 cam;uniform vec4 proj;uniform vec2 rot;uniform vec2 orbitCenter;uniform vec2 viewShift;uniform vec2 tip;uniform vec4 pull;out vec2 t;out vec3 n;out vec3 v;out vec3 w;out vec3 col;
@@ -92,7 +108,7 @@ async function load(id){
   if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return x;}));
  const draws=[],vbo={},buffers=[];let tris=0,cutBounds=[];
  for(const node of g.nodes){
-  const cut=JAYOCutaway.enabled(id,node)?JAYOCutaway.partition(node,g,buf,bin,id):null;
+  const cut=JAYOCutaway.enabled(id,node)?JAYOCutaway.partition(node,g,buf,bin,id,id==='sunstone'||id==='paradise'?16:8):null;
   if(cut)cutBounds.push(...cut.bounds);
   for(const p of g.meshes[node.mesh].primitives){
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);
@@ -122,6 +138,10 @@ function framing(next){frameOffset=next;if(current&&box&&!preview&&!failed){if(r
 function panHorizontal(x){defensePan=Number.isFinite(x)?x:0;if(current&&box&&!preview&&!failed&&!up){lastDraw=performance.now();paint(lastDraw);}}
 function lift(l){if(l===up)return;up=l;if(current&&box&&!preview&&!failed){lastDraw=performance.now();if(!ranged())yaw*=1-l;paint(lastDraw);}}
 function paint(now=0){
+ // Don't paint mismatched assets even if a camera/framing callback runs while
+ // another arena is downloading or the preview canvas is being reparented.
+ if(!current||!box||failed||(preview?current.id!==preview.id:current.id!==box.id))return false;
+ const qaStart=qaEnabled?performance.now():0;let drawCount=0,triCount=0;
  const w=box.w,h=box.h,phone=matchMedia('(max-width:760px)').matches,dpr=Math.min(devicePixelRatio||1,phone?1.5:2,1920/Math.max(w,h)),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
  const projected=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(w-box.iw)/2,top:box.top,CX}:view();if(!projected)return;const {A,k,left,top}=projected,cx=projected.CX??CX;
@@ -133,8 +153,10 @@ function paint(now=0){
  const cutFrame=follow&&defensePan&&!up?{...follow,left:follow.left+defensePan}:follow;
  const hidden=!preview&&frameOffset.cutaway?JAYOCutaway.mask(cutFrame,yaw,frameOffset.fighters,current.cutBounds):0;
  status.cutawayMask=hidden;
- JAYOCutaway.visibleRuns(current.draws,hidden,(d,count)=>{gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.vertexTexture?2:d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,count,d.type,d.offset);});
+ JAYOCutaway.visibleRuns(current.draws,hidden,(d,count)=>{gl.bindVertexArray(d.vao);if(d.tex)gl.bindTexture(gl.TEXTURE_2D,d.tex);gl.uniform1i(u.points,d.vertexTexture?2:d.tex?0:1);gl.uniform1f(u.scale,d.scale);gl.uniform1i(u.kind,d.kind);gl.drawElements(gl.TRIANGLES,count,d.type,d.offset);if(qaEnabled){drawCount++;triCount+=count/3;}});
  gl.bindVertexArray(null);status.frames++;
+ if(canvas.dataset.arenaFrame!==current.id)canvas.dataset.arenaFrame=current.id;
+ if(qaEnabled)qaPaint(qaStart,w,h,dpr,drawCount,triCount);return true;
 }
 // Slow drift at rest; swings a few degrees with each attack so the depth is visible. 30 frames a second is enough at rest; laptops get 60 during the swing.
 function aim(now){if(ranged())return frameOffset.yaw||0;const cine=document.querySelector('#stage')?.dataset.cine;const drift=Math.sin(now/5200)*.03;return cine==='windup'?-.085:cine==='release'?-.03:cine==='impact'?.075:drift;}
@@ -142,18 +164,29 @@ function aim(now){if(ranged())return frameOffset.yaw||0;const cine=document.quer
 // It starts at one side each time an arena is picked, crosses over about 11 seconds, then drifts back.
 const PAN=.085,PAN_MS=11000;let preview=null,stash=null;
 function previewFrame(now){
- const w=preview.host.clientWidth,h=preview.host.clientHeight;if(!w||!h)return;
+ const w=preview.host.clientWidth,h=preview.host.clientHeight;if(!w||!h||current?.id!==preview.id)return;
  preview.began??=now;const k=reduced.matches?.5:(1-Math.cos((now-preview.began)/PAN_MS*Math.PI))/2;
  yaw=reduced.matches?0:PAN*(2*k-1);
- const iw=Math.max(w,h/preview.shape)*(1.10-.05*k),top=(h-iw*preview.shape)*preview.focus;box={id:current.id,w,h,iw,top};paint(now);canvas.classList.add('on');
+ const iw=Math.max(w,h/preview.shape)*(1.10-.05*k),top=(h-iw*preview.shape)*preview.focus;box={id:preview.id,w,h,iw,top};if(paint(now)){canvas.classList.add('on');status.previewId=preview.id;if(preview.host.dataset.loading!=='false')preview.host.dataset.loading='false';}
 }
 function startPreview(host,id,{shape=9/16,focus=.5}={}){
+ // Make the old frame invisible synchronously, even when the same map is
+ // selected again or when the browser has not yet scheduled its next paint.
+ host.dataset.loading='true';status.previewId=null;
  try{if(!gl&&!failed)init();}catch(e){failed=true;}
  if(failed){failStillIn(host,id);return;}
- if(!preview)stash=box;preview={host,shape,focus,began:null};if(canvas.parentElement!==host)host.prepend(canvas);
- if(wanted!==id)show(id);else run();
+ if(!preview)stash=box;
+ preview={host,id,shape,focus,began:null};canvas.classList.remove('on');
+ if(canvas.parentElement!==host)host.prepend(canvas);
+ show(id);run();
 }
-function stopPreview(){if(!preview)return;preview=null;box=stash;yaw=ranged()?frameOffset.yaw||0:0;document.querySelector('.arena-bg').prepend(canvas);}
+function stopPreview(){
+ if(!preview)return;
+ preview.host.dataset.loading='true';status.previewId=null;preview=null;box=stash;stash=null;
+ canvas.classList.remove('on');yaw=ranged()?frameOffset.yaw||0:0;
+ const host=document.querySelector('.arena-bg');host.prepend(canvas);
+ if(box?.id){failStillIn(host,box.id);if(current?.id===box.id&&!failed&&paint(performance.now()))canvas.classList.add('on');}
+}
 function frame(now){raf=0;if(!current||!(box||preview)||failed)return;
  if(preview){if(!document.hidden&&now-lastDraw>=(window.JAYOKeys?.on?14:31)){lastDraw=now;previewFrame(now);}raf=requestAnimationFrame(frame);return;}
  const stage=document.querySelector('#stage');
@@ -161,18 +194,47 @@ function frame(now){raf=0;if(!current||!(box||preview)||failed)return;
  raf=requestAnimationFrame(frame);}
 function run(){if(!current||!(box||preview)||failed)return;if(preview){if(!raf)raf=requestAnimationFrame(frame);return;}if(reduced.matches){yaw=ranged()?frameOffset.yaw||0:0;paint();}else if(!raf)raf=requestAnimationFrame(frame);}
 reduced.addEventListener?.('change',()=>{cancelAnimationFrame(raf);raf=0;run();});
-let wanted=null;
-async function show(id){
- // The arena on screen stays until the new one is ready to draw, so there is never a gap or a flat picture between them.
- wanted=id;if(!ARENA[id])return;if(failed){failStill(id);return;}
- try{if(!gl)init();const s=await load(id);if(wanted!==id||failed){free(s);return;}
-  const old=current;current=s;free(old);if(preview){preview.began=null;lastDraw=0;}status.ready=true;status.id=id;status.triangles=s.tris;if(box&&!preview){paint();canvas.classList.add('on');window.JAYORanges?.layout();}run();}
- catch(e){if(wanted===id){wanted=null;failStill(id);}status.error=String(e);console.warn('3D arena unavailable, using a still',e);}
+let wanted=null,loading=false;
+function show(id){
+ if(!ARENA[id])return;
+ wanted=id;status.error=null;
+ if(failed){failStill(id);return;}
+ if(current?.id===id){
+  status.ready=true;status.id=id;
+  if(!preview&&box?.id===id&&paint(performance.now()))canvas.classList.add('on');
+  run();return;
+ }
+ // In both preview and battlefield never display a stale 3D arena. Keep the
+ // selected still visible and permit only one GPU decode/upload at a time.
+ status.ready=false;canvas?.classList.remove('on');
+ if(!preview){const host=document.querySelector('.arena-bg');if(host)failStillIn(host,id);}
+ if(!loading)loadWanted();
+}
+async function loadWanted(){
+ loading=true;
+ try{
+  if(!gl)init();
+  while(wanted&&!failed&&current?.id!==wanted){
+   const id=wanted,start=performance.now();
+   try{
+    // Download first; discard obsolete requests without decoding or uploading.
+    await download(id);if(wanted!==id||failed)continue;
+    const s=await load(id);
+    if(wanted!==id||failed){free(s);continue;}
+    const old=current;current=s;free(old);
+    status.ready=true;status.id=id;status.triangles=s.tris;status.loadMs=+(performance.now()-start).toFixed(1);status.error=null;
+    if(preview?.id===id){preview.began=null;lastDraw=0;}
+    if(!preview&&box?.id===id&&paint(performance.now())){canvas.classList.add('on');window.JAYORanges?.layout();}
+    run();
+   }catch(e){if(wanted===id){wanted=null;failStill(id);status.error=String(e);console.warn('3D arena unavailable, using a still',e);}}
+  }
+ }catch(e){failed=true;if(wanted)failStill(wanted);status.error=String(e);}
+ finally{loading=false;}
 }
 // Only when the 3D arena can't be shown at all.
 const failStillIn=(host,id)=>{host.style.background='#101a24 url("assets/arenas/'+id+'.webp?v='+assetVersion(id)+'") center/cover';};
-function failStill(id){status.ready=false;canvas?.classList.remove('on');for(const h of [preview?.host,document.querySelector('.arena-bg')])if(h)failStillIn(h,id);}
-function layout(b){if(preview){stash=b;return;}box=b;if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed){paint();canvas.classList.add('on');run();}}
+function failStill(id){status.ready=false;status.previewId=null;canvas?.classList.remove('on');if(preview?.id===id){preview.host.dataset.loading='true';failStillIn(preview.host,id);}const host=document.querySelector('.arena-bg');if(host&&(!preview||box?.id===id))failStillIn(host,id);}
+function layout(b){if(preview){stash=b;return;}box=b;if(current?.id!==b.id){canvas?.classList.remove('on');const host=document.querySelector('.arena-bg');if(host)failStillIn(host,b.id);}if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed&&paint(performance.now())){canvas.classList.add('on');run();}}
 return {framing,panHorizontal,layout,view,frameFor,pull,lift,warm,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
 })();
 

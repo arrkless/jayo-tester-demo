@@ -13,7 +13,8 @@ const JAYOCutaway=(()=>{
  // floor radius and the maximum reachable fixed-lens camera distance.
  const profiles=Object.freeze({future:10.1,coliseum:10,jade:12.2,paradise:12});
  function enabled(id,node){return id==='sunstone'?node.name==='props'||node.name==='exterior_ruins':Object.hasOwn(profiles,id)&&(['props','PropsFine','back','BackFine'].includes(node.name)||(id==='future'&&node.name==='FutureCityExterior')||(id==='coliseum'&&['ColiseumPremiumExterior','ColiseumPremiumLandscape','ColiseumPremiumSkyline'].includes(node.name))||(id==='jade'&&['JadePremiumExterior','JadePremiumLandscape','JadePremiumSkyline'].includes(node.name))||(id==='paradise'&&['ParadisePremiumExterior','ParadisePremiumLandscape','ParadisePremiumSkyline'].includes(node.name)));}
- function partition(node,g,buf,bin,id='sunstone'){
+ function partition(node,g,buf,bin,id='sunstone',sectors=8){
+  if(sectors!==8&&sectors!==16)throw Error("Unsupported arena cutaway sector count");
   const ps=g.meshes[node.mesh].primitives,accessor=ps[0].attributes.POSITION;
   if(ps.some(p=>p.attributes.POSITION!==accessor))throw Error('Arena architecture position layout changed');
   const pos=reader(g,buf,bin,accessor),n=pos.count,parent=Int32Array.from({length:n},(_,i)=>i),seen=new Map(),scale=node.scale?.[0]??1;
@@ -55,13 +56,13 @@ const JAYOCutaway=(()=>{
     if(b.max[1]<(((id==="jade"&&node.name==="JadePremiumExterior")||(id==="paradise"&&node.name==="ParadisePremiumExterior"))?-.95:.35)||Math.hypot(x,z)<radius*.72||nearest>reach||
        (sx>radius*1.45&&sz>radius*1.45&&nearest<radius*.5))continue;
    }
-   b.group=1<<((Math.round(Math.atan2(z,x)/(Math.PI/4))+8)%8);bounds.push(b);
+   b.group=1<<((Math.round(Math.atan2(z,x)/(2*Math.PI/sectors))+sectors)%sectors);bounds.push(b);
   }
-  const groups=Uint8Array.from({length:n},(_,i)=>components.get(root(i)).group);
+  const groups=(sectors===16?Uint16Array:Uint8Array).from({length:n},(_,i)=>components.get(root(i)).group);
   return {groups,bounds};
  }
  function split(g,buf,bin,primitive,groups){
-  const ix=reader(g,buf,bin,primitive.indices),codes=[0,...Array.from({length:8},(_,i)=>1<<i)],buckets=codes.map(()=>[]);
+  const ix=reader(g,buf,bin,primitive.indices),codes=[0,...Array.from({length:groups.BYTES_PER_ELEMENT===2?16:8},(_,i)=>1<<i)],buckets=codes.map(()=>[]);
   for(let i=0;i<ix.count;i+=3){const a=ix.at(i),b=ix.at(i+1),c=ix.at(i+2),group=groups[a];if(groups[b]!==group||groups[c]!==group)throw Error('Architecture triangle split');buckets[codes.indexOf(group)].push(a,b,c);}
   const Type=ix.type===5125?Uint32Array:ix.type===5121?Uint8Array:Uint16Array,indices=new Type(ix.count),sections=[];let at=0;
   buckets.forEach((b,i)=>{if(!b.length)return;indices.set(b,at);sections.push({count:b.length,offset:at*Type.BYTES_PER_ELEMENT,cutGroup:codes[i]});at+=b.length;});

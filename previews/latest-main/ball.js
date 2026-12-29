@@ -14,6 +14,7 @@ window.JAYOBall=(()=>{
   METEOR:{axis:[.12,.05,-1],turns:6.5},
   'LOW SKIM':{axis:[.06,.14,1],turns:3.8},
   // A tight spiral turns about the line it flies on.
+  BOUNCE:{axis:[.12,.08,1],turns:5.2},
   SPIRAL:{axis:[1,.04,.06],turns:9},
   DRIVEN:{axis:[1,.05,.08],turns:4.2}
  });

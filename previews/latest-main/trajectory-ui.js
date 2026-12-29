@@ -17,6 +17,7 @@ const JAYOTrajectory=(()=>{
   if(path==='HIGH ARC')y-=wave*Math.min(100,stageHeight*.18);
   if(path==='CURVE')y-=wave*42;
   if(path==='LOW SKIM')y+=wave*30;
+  if(path==='BOUNCE'){const bounce=.78,ground=Math.max(from.y,to.y)+Math.min(40,stageHeight*.10);y=t<=bounce?from.y+(ground-from.y)*Math.pow(t/bounce,1.24):ground+(to.y-ground)*((t-bounce)/(1-bounce));}
   // Heavy topspin: climbs early, hangs, then dives at the opponent's feet.
   if(path==='TOPSPIN')y-=Math.sin(Math.PI*Math.pow(t,.72))*(1-t*t*t)*Math.min(120,stageHeight*.23);
   // 'DRIVEN', a headed volley, keeps the straight line: from the forehead flat down to the feet.
@@ -93,3 +94,4 @@ const JAYOTrajectory=(()=>{
 })();
 if(typeof window!=='undefined')window.JAYOTrajectory=JAYOTrajectory;
 if(typeof module!=='undefined')module.exports=JAYOTrajectory;
+

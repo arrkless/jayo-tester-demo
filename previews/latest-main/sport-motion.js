@@ -49,6 +49,7 @@ const JAYOSportMotion=(()=>{
  };
  // authored: the clip that ships inside the player's own model. Everything else is posed in rigs.js (introPose).
  const playerIntros={
+"men-cricket-jasprit-bumrah":{"name":"Bumrah_Intro","label":"Bumrah Intro","duration":1.2,"authored":"Bumrah_Intro"},"men-baseball-aaron-judge":{"name":"Judge_Intro","label":"Judge Intro","duration":1.2,"authored":"Judge_Intro"},"men-baseball-mookie-betts":{"name":"Betts_Intro","label":"Betts Intro","duration":1.2,"authored":"Betts_Intro"},"men-gridiron-odell-beckham-jr":{"name":"OBJ_Intro","label":"OBJ Intro","duration":1.2,"authored":"OBJ_Intro"},
   'men-soccer-lionel-messi':{name:'Messi_Arms_Wide',label:'Jogs up, arms wide open',duration:1.85,authored:'Arms_Wide'},
   'men-soccer-erling-haaland':{name:'Haaland_Flex',label:'Flexes both arms',duration:1.8},
   'men-cricket-virat-kohli':{name:'Kohli_Bat_Raise',label:'Raises his bat overhead',duration:1.8},
@@ -72,6 +73,7 @@ const JAYOSportMotion=(()=>{
  // After a win it plays up close and keeps going from `loop` seconds until the next battle. Around a signature only the first `short`
  // seconds play (1.2 unless said otherwise), easing back to the idle stance.
  const wins={
+"men-cricket-jasprit-bumrah":{"name":"Bumrah_Win","label":"Bumrah Win","duration":2.4,"authored":"Bumrah_Win","loop":1},"men-baseball-aaron-judge":{"name":"Judge_Win","label":"Judge Win","duration":2.4,"authored":"Judge_Win","loop":1},"men-baseball-mookie-betts":{"name":"Betts_Win","label":"Betts Win","duration":2.4,"authored":"Betts_Win","loop":1},"men-gridiron-odell-beckham-jr":{"name":"OBJ_Win","label":"OBJ Win","duration":2.4,"authored":"OBJ_Win","loop":1},
   // Original shared victory, not a real athlete reference.
   'men-track-usain-bolt':{name:'Bolt_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},
   'women-track-shacarri-richardson':{name:'Richardson_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},

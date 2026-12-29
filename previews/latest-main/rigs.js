@@ -3,6 +3,10 @@
 let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
 window.JAYORigs = (() => {
 const manifest={
+"men-cricket-jasprit-bumrah":"assets/rigs/Jasprit_Bumrah.glb.pack?v=four-release-1",
+"men-baseball-aaron-judge":"assets/rigs/Aaron_Judge.glb.pack?v=four-release-1",
+"men-baseball-mookie-betts":"assets/rigs/Mookie_Betts.glb.pack?v=four-release-1",
+"men-gridiron-odell-beckham-jr":"assets/rigs/Odell_Beckham_Jr.glb.pack?v=four-release-1",
   "men-soccer-cristiano-ronaldo": "assets/rigs/Cristiano_Ronaldo.glb.pack?v=meshy75-jayo18-r1",
   "men-soccer-erling-haaland": "assets/rigs/Erling_Haaland.glb.pack?v=meshy75-jayo18-r2-ball-free",
   "men-soccer-gianluigi-donnarumma": "assets/rigs/Gianluigi_Donnarumma.glb.pack?v=meshy75-jayo18-r1",
@@ -26,7 +30,8 @@ const manifest={
 };
 const HAALAND='men-soccer-erling-haaland',KEEPER='men-soccer-gianluigi-donnarumma',DEFENDER='men-soccer-virgil-van-dijk',RONALDO='men-soccer-cristiano-ronaldo',MESSI='men-soccer-lionel-messi';
 // Fighters built on Haaland's skeleton that ship their own keyframed clips. Every tennis, basketball, baseball and American football player is one.
-const custom=id=>id===KEEPER||id===DEFENDER||id===RONALDO||id===MESSI||/-(tennis|basketball|baseball|gridiron|track|golf)-/.test(id);
+const four=id=>["men-cricket-jasprit-bumrah", "men-baseball-aaron-judge", "men-baseball-mookie-betts", "men-gridiron-odell-beckham-jr"].includes(id);
+const custom=id=>four(id)||id===KEEPER||id===DEFENDER||id===RONALDO||id===MESSI||/-(tennis|basketball|baseball|gridiron|track|golf)-/.test(id);
 const frontal=id=>id===HAALAND||custom(id)||manifest[id]?.includes('meshy75-jayo18');
 const battleBase=(side,id)=>side==='p'?(frontal(id)?-.38:-2.31):.52;
 // The neutral pose reads like a collectible photographed from slightly above:
@@ -452,15 +457,15 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
  let b=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
  const vertexCount=repaired?.count||j.accessors[prim.attributes.POSITION].count;
  let correctionBuffer=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
- let [indices,a]=acc(prim.indices),ib=keepBuffer();if(repaired?.v3){indices=repaired.indices;a={...a,count:indices.length,componentType:5125};}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,skinRepair:!!repaired,surfaceRepair:!!repaired?.v3,topologyRepair:!!repaired?.topology,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
- const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
+ let [indices,a]=acc(prim.indices),ib=keepBuffer();if(repaired?.v3){indices=repaired.indices;a={...a,count:indices.length,componentType:5125};}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,equipment:!!prim.extras?.jayoEquipment,skinRepair:!!repaired,surfaceRepair:!!repaired?.v3,topologyRepair:!!repaired?.topology,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
+ const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const authoredFour=j.extras?.jayoFourRelease?{...clips}:null;const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  // Haaland's idle is a continuous three-beat timeline instead of restarting
  // at the last authored frame (whose chest/head keys are not loop-closed).
- if((athlete?.id===HAALAND||j.extras?.jayoRetarget)&&clips.Idle?.duration>0){
+ if(!authoredFour&&(athlete?.id===HAALAND||j.extras?.jayoRetarget)&&clips.Idle?.duration>0){
   clips.Idle.idleBeat=clips.Idle.duration;
   clips.Idle.duration=3*clips.Idle.idleBeat;
  }
- try{if(!j.extras?.jayoRetarget&&primitives.length===1)corrections=await loadCorrectives(url,primitives[0].vertexCount);}catch(err){console.warn('JAYO corrective load fallback:',err);}
+ try{if(j.extras?.jayoFourRelease||!j.extras?.jayoRetarget&&primitives.length===1)corrections=await loadCorrectives(url,primitives[0].vertexCount);}catch(err){console.warn('JAYO corrective load fallback:',err);}
  for(const name of ['Sidestep_Dodge','Duck_Dodge','Jump_Dodge'])clips[name]={procedural:name,duration:1,channels:[]};
  // A racket is carried, lowered and kept clear of the head the same way as a bat.
  const baseball=athlete?.sport==='baseball',racket=baseball||athlete?.sport==='tennis',lefty=racket&&window.JAYOSportMotion?.preferredSide(athlete)==='left',hasBat=racket||athlete?.sport==='golf'||url.includes('Virat_Kohli');
@@ -517,6 +522,20 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
   const whole=clips[c.name]=c.authored&&clips[c.authored]?{...clips[c.authored],base:c.authored,cosmetic:true,win:true,camera:c.camera,loop:c.loop,duration:c.duration}:{procedural:c.name,choreo:true,win:true,camera:c.camera,loop:c.loop,duration:c.duration,channels:[]};
   const short=window.JAYOSportMotion.shortOf(c);clips[short.name]={celebration:true,choreo:true,part:whole,duration:short.seconds,channels:[]};
  }
+ if(authoredFour){
+  Object.assign(clips,authoredFour);
+  const a=athlete.id, bowler=a==='men-cricket-jasprit-bumrah',receiver=a==='men-gridiron-odell-beckham-jr',hitter=athlete.sport==='baseball';
+  const alias=(to,from)=>{if(authoredFour[from])clips[to]={...authoredFour[from],base:from};};
+  alias('Cannon_Shot',bowler?'Thunder_Yorker':receiver?'Route_Cutter':'Line_Drive');
+  alias('Cover_Drive',bowler?'Bowling_Rally_Return':receiver?'Receiver_Return':'Line_Drive');
+  alias('Body_Shield',receiver?'Hand_Block':'Glancing_Deflect');alias('Forward_Block',bowler?'Glancing_Deflect':'Bunt');
+  if(bowler){alias('Cricket_Rally_Ready','Bowling_Rally_Ready');alias('Cricket_Rally_Control','Bowling_Rally_Control');alias('Cricket_Rally_Return','Bowling_Rally_Return');}
+  if(hitter){alias('Rally_Return','Line_Drive');alias('Glancing_Deflect','Bunt');}
+  if(receiver){alias('Rally_Return','Receiver_Return');alias('Glancing_Deflect','Hand_Block');}
+  const spec=window.JAYOSportMotion?.win(athlete);if(spec&&clips[spec.name])clips[spec.name]={...clips[spec.name],win:true,loop:Math.min(1,clips[spec.name].duration*.65),camera:spec.camera};
+  if(spec&&clips[spec.name])clips.Victory={...clips[spec.name],base:spec.name};
+  for(const c of window.JAYOSportMotion?.allCelebrations(athlete)||[]){if(clips[c.name]){const short=window.JAYOSportMotion.shortOf(c);clips[short.name]={...clips[c.name],base:c.name,part:clips[c.name],duration:Math.min(short.seconds,clips[c.name].duration),celebration:true};}}
+ }
  // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
  // Retarget joint motion without flipping the mesh, then transfer sparse
  // pre-skin corrective deltas to nearby reflected rest vertices.
@@ -572,7 +591,7 @@ function sampleCorrectives(model,clip,t,out){
   add(a,(1-w)*mix);if(b!==a)add(b,w*mix);
  }
  if(clip==='Idle'&&desc.idleBeat){const [a,b,w]=idleLoopKeys(model,t);addAt(a,1-w);addAt(b,w);}else addAt(t,1);
- if(mirrorClip(model,clip)&&model.mirrorMap){const src=model.mirrorScratch;src.set(out);for(let i=0;i<model.mirrorMap.length;i++){const j=model.mirrorMap[i]*3,k=i*3;if(j<0){out[k]=out[k+1]=out[k+2]=0;}else{out[k]=-src[j];out[k+1]=src[j+1];out[k+2]=src[j+2];}}}
+ if(!model.j.extras?.jayoFourRelease&&mirrorClip(model,clip)&&model.mirrorMap){const src=model.mirrorScratch;src.set(out);for(let i=0;i<model.mirrorMap.length;i++){const j=model.mirrorMap[i]*3,k=i*3;if(j<0){out[k]=out[k+1]=out[k+2]=0;}else{out[k]=-src[j];out[k+1]=src[j+1];out[k+2]=src[j+2];}}}
  return true;
 }
 function sample(c,t){let x=c.input,y=c.output,n=c.n;let i=0;while(i<x.length-1&&x[i+1]<=t)i++;if(i===x.length-1||c.kind==='STEP')return Array.from(y.slice(i*n,i*n+n));let f=(t-x[i])/(x[i+1]-x[i]);f=Math.max(0,Math.min(1,f));let a=Array.from(y.slice(i*n,i*n+n)),b=Array.from(y.slice((i+1)*n,(i+2)*n));if(c.path==='rotation'){if(dot(a,b)<0)b=b.map(v=>-v);return norm(a.map((v,k)=>v+(b[k]-v)*f));}return a.map((v,k)=>v+(b[k]-v)*f);}
@@ -1164,6 +1183,7 @@ function choreoPose(model,c,t){
 // No legacy vertex-index palm morphs are applied to a different mesh.
 function recoverEquipmentHand(model){
  const sport=model.athlete?.sport;
+ if(model.j.extras?.jayoFourRelease&&!model.hasBat)return null;
  if(model.hasBat||model.racket||['cricket','tennis','baseball','golf'].includes(sport))return 'R'; // canonical right grip; skeleton() mirrors left-handers
  return null;
 }
@@ -1318,7 +1338,7 @@ function athleticIdleCandidate(model,values,t){
 function poseRaw(model,sourceClip,t){if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
  if(!idleKeys)values[i][c.path]=sample(c,t);
  else{const [a,b,w]=idleKeys,p=sample(c,a);if(w<=0)values[i][c.path]=p;else{let q=sample(c,b);if(c.path==='rotation'&&dot(p,q)<0)q=q.map(x=>-x);const v=p.map((x,k)=>x+(q[k]-x)*w);values[i][c.path]=c.path==='rotation'?norm(v):v;}}
- }}if(sourceClip===model.clips.Idle)values=athleticIdleCandidate(model,values,t);return model.lefty?flip(model,values):values;}
+ }}if(sourceClip===model.clips.Idle&&!model.j.extras?.jayoFourRelease)values=athleticIdleCandidate(model,values,t);return model.lefty?flip(model,values):values;}
 // Anatomical two-bone cradle: wrists land high across the torso, elbows
 // point down/out instead of curling both fists toward the hips.
 function chestCradle(model,values,idle,amount,kind='arm'){
@@ -1379,6 +1399,7 @@ function chestCradle(model,values,idle,amount,kind='arm'){
  function pose(model,sourceClip,t,canonical=false){
  if(sourceClip.part){const v=pose(model,sourceClip.part,t,canonical),k=Math.min(1,(sourceClip.duration-t)/.24);return k>=1?v:blendPose(poseRaw(model,model.clips.Idle,0),v,k<=0?0:k*k*(3-2*k));}
  const raw=poseRaw(model,sourceClip,t);
+ if(model.j.extras?.jayoFourRelease&&!sourceClip.procedural&&!sourceClip.choreo)return raw;
  const arm=sourceClip===model.clips.Arm_Grab,limp=sourceClip===model.clips.Limp;
  if(arm||limp){const f=Math.max(0,Math.min(1,t/(sourceClip.duration||1))),envelope=Math.min(1,f/.22,(1-f)/.22),idle=poseRaw(model,model.clips.Idle,0);chestCradle(model,raw,idle,envelope*envelope*(3-2*envelope),arm?'arm':'leg');}
  const values=animeAttackPose(model,sourceClip,raw,t);
@@ -2305,8 +2326,8 @@ function sampleBrakeDust(t) {
   if(cueMix>.005){const readyName=active.keeper?'Capture_Ready':window.JAYOSportMotion?.rally(active.athlete?.sport||(active.hasBat?'cricket':'soccer'),'ready')||'Capture_Ready';const ready=pose(active,active.clips[readyName]||active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70*cueMix);}
  }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);setBones(active,lastBones);for(let p of active.primitives){
  const hasCorrection=!!active.corrections?.clips?.[c.base||(c.procedural?'Idle':clip)];
- if(hasCorrection||fatigueMix>0||p.dirty||previousDelta){
-  sampleCorrectives(active,clip,t,p.delta);if(['Arm_Grab','Limp'].includes(c.base||clip))for(let i=0;i<p.delta.length;i++)p.delta[i]*=.25;
+ if(!p.equipment&&(hasCorrection||fatigueMix>0||p.dirty||previousDelta)){
+  sampleCorrectives(active,clip,t,p.delta);if(!active.j.extras?.jayoFourRelease&&['Arm_Grab','Limp'].includes(c.base||clip))for(let i=0;i<p.delta.length;i++)p.delta[i]*=.25;
   if(fatigueMix>0){if(!p.fatigueDelta||p.fatigueDelta.length!==p.delta.length)p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(active,fatigueName,fatigueTime,p.fatigueDelta);for(let i=0;i<p.delta.length;i++)p.delta[i]=p.delta[i]*(1-fatigueMix)+p.fatigueDelta[i]*fatigueMix;}
   if(previousDelta&&previousDelta.length===p.delta.length&&blendFactor<1)for(let i=0;i<p.delta.length;i++)p.delta[i]=previousDelta[i]*(1-blendFactor)+p.delta[i]*blendFactor;
   gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);p.dirty=hasCorrection||fatigueMix>0||!!previousDelta;
@@ -2324,7 +2345,7 @@ function sampleBrakeDust(t) {
    // Anchor the projectile and charge to the actual striking foot. Body,
    // injury, header and cricket anchors keep their anatomical geometry.
    if(key==='foot'&&ha&&window.JAYOSportMotion?.preferredSide(active.athlete)==='left')item=['foot.L',[-item[1][0],item[1][1],item[1][2]]];
-   if(key==='racket')item=[item[0],[item[1][0]+gripShift(active),item[1][1],item[1][2]]];
+   if(key==='racket'&&!active.j.extras?.jayoFourRelease)item=[item[0],[item[1][0]+gripShift(active),item[1][1],item[1][2]]];
    if(key==='racket'&&active.lefty)item=['hand.L',[-item[1][0],item[1][1],item[1][2]]];
    const i=active.skin.joints.findIndex(j=>active.j.nodes[j].name===item[0]);if(i<0)return null;
    const bones=at!==null&&active.clips[clip]?skeleton(active,pose(active,active.clips[clip],Math.min(at,active.clips[clip].duration))):lastBones;
@@ -2390,7 +2411,7 @@ function sampleBrakeDust(t) {
    const c=item.center||[0,0,0],shift=I();shift[12]=-c[0];shift[13]=-c[1];shift[14]=-c[2];const m=mul(vp,shift);
    gl.uniformMatrix4fv(locVP,false,m);gl.uniform3fv(locEye,[eye[0]+c[0],eye[1]+c[1],eye[2]+c[2]]);setBones(model,skeleton(model,item.pose(model)));
    for(const p of model.primitives){
-    if(item.clip&&model.corrections){sampleCorrectives(model,item.clip,item.clipTime||0,p.delta);
+    if(item.clip&&model.corrections&&!p.equipment){sampleCorrectives(model,item.clip,item.clipTime||0,p.delta);
      if(item.mix?.w>0){const d=p.fatigueDelta?.length===p.delta.length?p.fatigueDelta:p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(model,item.mix.clip,item.mix.time,d);for(let i=0;i<d.length;i++)p.delta[i]+=(d[i]-p.delta[i])*item.mix.w;}
      gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);}
     gl.bindVertexArray(p.vao);gl.uniform4fv(locColor,p.color);gl.uniform1i(locBase,0);gl.uniform1i(locRough,1);gl.uniform1i(locHasBase,!!p.base);gl.uniform1i(locHasRough,!!p.rough);gl.uniform1f(locRoughness,p.roughness);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.base);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,p.rough);gl.drawElements(gl.TRIANGLES,p.count,p.type,0);}

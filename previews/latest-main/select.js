@@ -13,6 +13,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
  // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
  const STAND={
+"men-cricket-jasprit-bumrah":{"az":-0.28,"feet":[0,0,0],"reach":[1.45,1.45,3.85]},"men-baseball-aaron-judge":{"az":-0.28,"feet":[0,0,0],"reach":[1.45,1.45,3.85]},"men-baseball-mookie-betts":{"az":-0.28,"feet":[0,0,0],"reach":[1.45,1.45,3.85]},"men-gridiron-odell-beckham-jr":{"az":-0.28,"feet":[0,0,0],"reach":[1.45,1.45,3.85]},
   [HAALAND]:{az:-.30,feet:[.034,0,.079],reach:[1.02,1.15,3.27]},
   'women-tennis-coco-gauff':{az:-.34,feet:[0.087,0,0.062],reach:[.92,1.35,3.18]},
   'men-tennis-carlos-alcaraz':{az:-.34,feet:[0.1682,0,-0.0132],reach:[.9,.8,3.18]},
@@ -58,7 +59,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  const TIGER_STAND=Object.freeze({"upper_arm.L":[-0.31340823925634476,0.6506334148811203,-0.41169369718338544,0.5558414654430207],"forearm.L":[0.13206897824309619,0.1476593056372386,-0.14563231370855145,0.969301678348102],"upper_arm.R":[-0.1927536448281693,-0.7940142209360219,0.08614764203725989,0.570057920853871],"forearm.R":[0.6501507906495628,-0.17726761981975087,0.2686591799997966,0.6882604052123189],"hand.R":[-0.36628234579806435,0.299120443968245,0.6090743508207894,0.6367045141422678]});
  function standing(model,id,t,mix){
   const golf=id==='men-golf-tiger-woods'&&model.j.extras?.jayoGolf;
-  const idle=golf||model.j.extras?.jayoRetarget?model.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(golf?(TIGER_STAND[n.name]||n.rotation||[0,0,0,1]):(n.rotation||[0,0,0,1]))],scale:[...(n.scale||[1,1,1])]})):view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));
+  const idle=model.j.extras?.jayoFourRelease?view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1)):golf||model.j.extras?.jayoRetarget?model.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(golf?(TIGER_STAND[n.name]||n.rotation||[0,0,0,1]):(n.rotation||[0,0,0,1]))],scale:[...(n.scale||[1,1,1])]})):view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));
   if(!mix)return idle;
   let victory=view.pose(model,model.clips[mix.clip],mix.time);
   if(golf){
@@ -219,29 +220,20 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  const arenaRow=root.querySelector('.arena-row'),arenaHost=document.getElementById('arenaPreview'),arenaName=document.getElementById('arenaPreviewName');
  const availableArenas=ARENAS.filter(a=>a.available&&!a.comingSoon),arenaCards=[];
  const arenaAsset=id=>'assets/arenas/'+id+'.webp?v='+({sunstone:7,future:9,coliseum:10,jade:8,paradise:9}[id]||7);
- let arenaPreviewRaf=0;
- function stopArenaPreview(){cancelAnimationFrame(arenaPreviewRaf);arenaPreviewRaf=0;window.JAYOArena3D?.stopPreview();}
+ function stopArenaPreview(){arenaHost.dataset.loading="true";window.JAYOArena3D?.stopPreview();}
  function chooseArena(id,focus=false){
   const a=availableArenas.find(a=>a.id===id);if(!a)return;
+  // Hide the preceding canvas before changing the label or requesting a model.
+  arenaHost.dataset.loading='true';arenaHost.style.background='#101a24 url("'+arenaAsset(id)+'") center/cover';
   arena=a.id;arenaName.textContent=a.name;
   for(const c of arenaCards){const on=c.dataset.arena===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;if(on&&focus)c.focus();}
-  cancelAnimationFrame(arenaPreviewRaf);arenaPreviewRaf=0;
-  arenaHost.dataset.loading='true';arenaHost.style.background='#101a24 url("'+arenaAsset(id)+'") center/cover';
-  const renderer=window.JAYOArena3D;if(!renderer)return;
-  renderer.preview(arenaHost,id);
-  const started=performance.now();
-  function watch(now){
-   if(step!=='arena'||arena!==id)return;
-   const status=renderer.status();
-   if(status.ready&&status.id===id){arenaHost.dataset.loading='false';return;}
-   if(now-started<20000)arenaPreviewRaf=requestAnimationFrame(watch);
-  }
-  arenaPreviewRaf=requestAnimationFrame(watch);
+  // The renderer reveals its canvas only after it paints the requested arena.
+  window.JAYOArena3D?.preview(arenaHost,id);
  }
  for(const a of availableArenas){
   const c=document.createElement('button'),img=document.createElement('img'),label=document.createElement('b');
   c.type='button';c.className='arena-card';c.dataset.arena=a.id;c.setAttribute('role','radio');c.setAttribute('aria-label',a.name);
-  c.setAttribute('aria-checked','false');c.tabIndex=-1;img.src=arenaAsset(a.id);img.alt='';img.loading='lazy';img.decoding='async';label.textContent=a.name;
+  c.setAttribute('aria-checked','false');c.tabIndex=-1;img.src=arenaAsset(a.id);img.alt='';img.loading='eager';img.decoding='async';img.fetchPriority='low';label.textContent=a.name;
   c.append(img,label);c.onclick=()=>chooseArena(a.id);
   c.onkeydown=e=>{const delta={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!delta)return;e.preventDefault();chooseArena(availableArenas[(availableArenas.indexOf(a)+delta+availableArenas.length)%availableArenas.length].id,true);};
   arenaCards.push(c);arenaRow.append(c);

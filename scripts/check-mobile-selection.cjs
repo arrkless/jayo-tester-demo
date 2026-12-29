@@ -34,6 +34,47 @@ const motion=require(path.join(root,'sport-motion.js'));
   assert.equal(seen.size,24);assert.equal(errors.length,0,errors.join('\n'));
   // Compare visible pedestal + athlete on a representative selection for QA.
   await page.screenshot({path:process.env.JAYO_SCREENSHOT||'selection-mobile-final.png'});
+  // Before the first arena tap all five card images must already move. Measure
+  // actual computed transforms and clip geometry, not merely a CSS declaration.
+  const thumbSample=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.arena-card'),c=>{
+   const media=c.querySelector('.arena-thumb'),img=media.querySelector('img'),label=c.querySelector('b');
+   const m=media.getBoundingClientRect(),r=img.getBoundingClientRect(),l=label.getBoundingClientRect(),s=getComputedStyle(img);
+   return {id:c.dataset.arena,asset:img.getAttribute('src'),decoded:img.complete&&img.naturalWidth===1280,
+    clip:getComputedStyle(media).overflow==='hidden',covers:m.width>0&&m.height>0&&r.left<=m.left+1&&r.right>=m.right-1&&r.top<=m.top+1&&r.bottom>=m.bottom-1,
+    labelClear:l.height>0&&l.top>=m.bottom-1,animation:s.animationName,duration:s.animationDuration,transform:s.transform,
+    bounds:[m.x,m.y,m.width,m.height,l.x,l.y,l.width,l.height]};
+  }));
+  const arenaIds=['sunstone','future','coliseum','jade','paradise'];
+  const thumbnails=async(width,height)=>{
+   await page.setViewportSize({width,height});
+   const a=await thumbSample();await wait(800);const b=await thumbSample();await wait(1000);const c=await thumbSample();
+   assert.deepEqual(a.map(x=>x.id),arenaIds);
+   for(let n=0;n<5;n++){
+    for(const t of [a[n],b[n],c[n]]){assert(t.decoded&&t.clip&&t.covers&&t.labelClear,t.id+' thumbnail crop/label/asset '+width+'x'+height+': '+JSON.stringify(t));assert.equal(t.animation,'arenaThumbnailPan');assert.equal(t.duration,'10s');assert.deepEqual(t.bounds,a[n].bounds,t.id+' card or label moves');}
+    assert(a[n].transform!==b[n].transform||b[n].transform!==c[n].transform,a[n].id+' not moving before selection');
+   }
+   assert.equal(await page.locator('.arena-step canvas').count(),0,'no WebGL preview canvas');
+   console.log('MAP THUMBNAILS PASS: '+width+'x'+height+' all five panning before first tap, clipped to stable cards and labels, same predecoded WebPs, no preview canvases');
+  };
+  assert((await thumbSample()).every(t=>t.animation==='none'),'thumbnail animation must be off on fighter screen');
+  await page.getByRole('button',{name:'Choose arena',exact:true}).click({timeout:45000});
+  await page.getByRole('heading',{name:'Choose your arena',exact:true}).waitFor({state:'visible',timeout:45000});
+  await thumbnails(390,844);
+  await thumbnails(844,390);
+  for(const id of arenaIds){
+   await page.locator('.arena-card[data-arena="'+id+'"]').click();
+   assert.equal(await page.locator('.arena-card[aria-checked="true"]').getAttribute('data-arena'),id);
+   assert.equal(await page.locator('.arena-big .arena-render:not([hidden])').getAttribute('data-arena'),id);
+   assert((await thumbSample()).every(t=>t.animation==='arenaThumbnailPan'&&t.covers&&t.labelClear),'thumbnail motion or clipping lost after selecting '+id);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert((await thumbSample()).every(t=>t.animation==='none'&&t.transform==='none'),'reduced motion must disable all five thumbnails');
+  assert.equal(await page.locator('.arena-big .arena-render:not([hidden])').evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.getByRole('button',{name:'Back to fighters',exact:true}).click();
+  assert((await thumbSample()).every(t=>t.animation==='none'),'thumbnails continued animating outside map selection');
+  assert.equal(errors.length,0,errors.join('\n'));
+
   console.log('MOBILE BROWSER PASS: 24/24 live selected rigs, spotlight + winning clip, textured pedestal; 390x844 DPR3 emulation, adaptive render DPR<=1.5, no context loss/GL error');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

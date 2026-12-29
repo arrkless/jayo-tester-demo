@@ -30,25 +30,34 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  const ids=['sunstone','future','coliseum','jade','paradise'];
  const manifest=JSON.parse(read('runtime-manifest.json')),availability=manifest.arenaAvailability;
  const baked=manifest.arenaSelectorPreviews;
- assert.equal(baked.version,'arena-preview-4','map fixes: intentional preview revisions must update the cache contract');
+ assert.equal(baked.version,'arena-preview-5','map fixes: intentional preview revisions must update the cache contract');
  assert.deepEqual(baked.size,[1280,720]);assert.deepEqual(baked.assets.map(a=>a.id),ids);
  assert(read('index.html').includes('select.js?v='+manifest.selectionMobile.version+'"'),'stale arena selector JavaScript cache key');
  assert(read('index.html').includes('select.css?v='+manifest.selectionMobile.version+'"'),'stale arena selector CSS cache key');
  assert(/\.arena-big\s+\.arena-render\[hidden\]\s*\{[^}]*display\s*:\s*none\s*!important/.test(read('select.css')),'inactive frames must be hidden');
  assert(!/JAYOArena3D\?\.preview\(/.test(read('select.js')),'do not restore the picker image-to-WebGL handoff');
  // Map fixes: the 11-second camera-like pan is a compositor transform on the selected
- // decoded hero only, never an animation on cards or a new GLB/canvas request.
+ // decoded hero and five independently clipped thumbnails, without new GLB/canvas requests.
  const motion=baked.motion,css=read('select.css');
- assert.deepEqual(motion,{type:'compositor-only selected-frame pan',durationMs:11000,direction:'alternate',translatePercent:1.8,overscanScale:1.05,reducedMotion:'static',thumbnails:'static'});
+ assert.deepEqual(motion,{type:'compositor-only selected-frame pan',durationMs:11000,direction:'alternate',translatePercent:1.8,overscanScale:1.05,reducedMotion:'static',thumbnails:{"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":2.8,"overscanScale":1.07,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0}});
  const heroSelector='#opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden])';
  const heroRules=css.split(heroSelector).slice(1).map(x=>x.slice(x.indexOf('{')+1,x.indexOf('}')));
  assert.equal(heroRules.length,2,'pan and reduced-motion rules must target only the visible selected hero');
  assert(/animation:\s*arenaPreviewPan 11s ease-in-out infinite alternate;/.test(heroRules[0]),'preserve gentle 11-second pan');
- assert(/will-change:\s*transform/.test(heroRules[0]),'only selected frame promoted to compositor');
+ assert(/will-change:\s*transform/.test(heroRules[0]),'selected hero promoted to compositor');
  assert(/@keyframes arenaPreviewPan\s*\{\s*from\{transform:translate3d\(-1\.8%,0,0\) scale\(1\.05\)\}\s*to\{transform:translate3d\(1\.8%,0,0\) scale\(1\.05\)\}/.test(css),'pan endpoints or overscan changed');
  assert(motion.translatePercent<(motion.overscanScale-1)*50,'overscan must cover travel without unpainted edges');
  assert(/@media\s*\(prefers-reduced-motion:reduce\)\s*\{\s*#opponentSelect\[data-step="arena"\] \.arena-big \.arena-render:not\(\[hidden\]\)\s*\{[^}]*animation:none!important;transform:none!important;will-change:auto/.test(css),'reduced motion must disable both pan and overscan');
- assert(!/\.arena-card[^{}]*\{[^}]*animation:\s*arenaPreviewPan/.test(css),'map card thumbnails must stay static');
+ const thumbSelector='#opponentSelect[data-step="arena"]:not([hidden]) .arena-card .arena-thumb img';
+ const thumbRules=css.split(thumbSelector).slice(1).map(x=>x.slice(x.indexOf('{')+1,x.indexOf('}')));
+ assert.equal(thumbRules.length,2,'thumbnail motion must be limited to visible arena picker and reduced-motion override');
+ assert(/animation:\s*arenaThumbnailPan 10s ease-in-out infinite alternate;/.test(thumbRules[0]),'all 5 thumbnails must pan immediately, independent of selection');
+ assert(!/will-change|background-image|filter:/.test(thumbRules[0]),'no forced persistent layers or extra rendering work for thumbnails');
+ assert(/@keyframes arenaThumbnailPan\s*\{\s*from\{transform:translate3d\(-2\.8%,0,0\) scale\(1\.07\)\}\s*to\{transform:translate3d\(2\.8%,0,0\) scale\(1\.07\)\}/.test(css),'thumbnail pan endpoints');
+ assert(motion.thumbnails.translatePercent<(motion.thumbnails.overscanScale-1)*50,'thumbnail overscan prevents exposed edges');
+ assert(/\.arena-card \.arena-thumb\{[^}]*overflow:hidden;contain:paint/.test(css),'moving pixels must stay inside static thumbnail window');
+ assert(/\.arena-card \.arena-thumb img\{[^}]*position:absolute;inset:0;[^}]*width:100%;height:100%/.test(css),'pan cannot move labels or resize cards');
+ assert(/@media \(prefers-reduced-motion:reduce\)\{\s*#opponentSelect\[data-step="arena"\]:not\(\[hidden\]\) \.arena-card \.arena-thumb img\{\s*animation:none!important;transform:none!important/.test(css),'reduced motion disables all five thumbnails');
  // Map fixes baseline: a deliberate arena GLB edit must regenerate its preview and update this fingerprint.
  const sourceGlbSha256={"sunstone":"a1e523e6d5b3096443c32d4e2777de176826a6ffddaabeff7b47c7c9d0022acf","future":"b3dd0a5b65569db744061e4d0af00f7b5ea6530d4cc1a6f3f8d91a08012dc9b9","coliseum":"3381815f2cd2f4aa25262225bcd98ed238a02eab808761d285af7108b5bab2c9","jade":"8226c9f023dadf5baf9db28a76d4c1e632d057347fa915b9b74a851e80290aa9","paradise":"0f1cafabf37f7eb34a1fcf50fe8453ace2e9e96ef65153c87d03c80262540fb9"};
  let bytes=0;for(const a of baked.assets){const file=fs.readFileSync(path.join(root,a.file));assert.equal(file.length,a.bytes);assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),a.sha256);bytes+=file.length;
@@ -70,12 +79,14 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
   g.boxes[1].onclick();assert.equal(on(),7);assert.deepEqual(both(g),[V,T]);
   g.start.onclick();assert.equal(g.S.state.step,'opponent');assert.equal(g.start.disabled,true);await new Promise(r=>setImmediate(r));assert.equal(g.S.state.step,'arena');assert.equal(g.start.disabled,false);assert.equal(g.arenaCards.length,5);assert.equal(g.decodes.length,10);assert.equal(g.arenaHost.dataset.previewMode,'baked');
   assert.deepEqual(g.arenaCards.map(c=>c.dataset.arena),ids);
+  const mountedThumbs=g.arenaCards.map(c=>{assert.equal(c.children.length,2);const [media,label]=c.children;assert.equal(media.className,'arena-thumb');assert.equal(media.attrs['aria-hidden'],'true');assert.equal(media.children.length,1);assert.equal(media.children[0].tag,'img');assert.equal(label.tag,'b');assert.equal(label.textContent,c.attrs['aria-label']);assert(media.children[0].src.includes('/previews/'+c.dataset.arena+'.webp'));return media;});
+  assert.equal(new Set(mountedThumbs).size,5,'all five clipped moving frames present before any selection');
   const mounted=g.arenaHost.children.filter(x=>x.className==='arena-render');
   assert.equal(mounted.length,5);
   const verify=(c)=>{const id=c.dataset.arena;assert.equal(c.attrs.role,'radio');assert.equal(g.S.state.arena,id);assert.equal(g.previews.length,0,'no preview WebGL canvas requests');assert.equal(g.arenaHost.dataset.renderedArena,id);
-   const hero=g.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(hero.length,1);assert.equal(hero[0],mounted.find(x=>x.dataset.arena===id));assert.equal(hero[0].src,c.children[0].src);assert(hero[0].src.includes('/previews/'+id+'.webp'));
+   const hero=g.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(hero.length,1);assert.equal(hero[0],mounted.find(x=>x.dataset.arena===id));assert.equal(hero[0].src,c.children[0].children[0].src);assert(hero[0].src.includes('/previews/'+id+'.webp'));
    assert.equal(g.arenaName.textContent,c.attrs['aria-label']);assert.deepEqual(g.arenaCards.filter(x=>x.attrs['aria-checked']==='true'),[c]);assert.equal(g.arenaHost.dataset.loading,'false');
-   assert.deepEqual(g.arenaHost.children.filter(x=>x.className==='arena-render'),mounted,'do not recreate preview DOM on tap');};
+   assert.deepEqual(g.arenaHost.children.filter(x=>x.className==='arena-render'),mounted,'do not recreate preview DOM on tap');assert.deepEqual(g.arenaCards.map(c=>c.children[0]),mountedThumbs,'do not recreate or restart thumbnail animations on tap');};
   const prewarmCount=g.warmed.length;
   for(const a of g.arenaCards)for(const b of g.arenaCards){a.onclick();verify(a);b.onclick();verify(b);orderedPairs++;}
   assert.equal(g.decodes.length,10,'selection never initiates new decodes');assert.equal(g.warmed.length,prewarmCount,'rapid taps must not prewarm every model');
@@ -100,7 +111,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  // A decode failure stays on one matching legacy still; never swap to a live canvas.
  const fallback=game(390,null,false,'fallback');fallback.open(true);fallback.start.onclick();await new Promise(r=>setImmediate(r));
  assert.equal(fallback.S.state.step,'arena');assert.equal(fallback.decodes.length,20);
- for(const c of fallback.arenaCards){c.onclick();const frame=fallback.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(frame.length,1);assert.equal(frame[0].src,c.children[0].src);assert(frame[0].src.includes('/arenas/'+c.dataset.arena+'.webp'));assert.equal(fallback.previews.length,0);}
+ for(const c of fallback.arenaCards){c.onclick();const frame=fallback.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(frame.length,1);assert.equal(frame[0].src,c.children[0].children[0].src);assert(frame[0].src.includes('/arenas/'+c.dataset.arena+'.webp'));assert.equal(fallback.previews.length,0);}
  // Stale scroll-settling frames and retargeting must not change the chosen athlete.
  for(const width of [390,1440])for(const stuck of [1,2,9]){
   const g=game(width);g.open(true);g.tabs[0].onclick();while(g.tick());
@@ -123,6 +134,6 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  assert.equal(vm.runInContext('setMap("unavailable").id',ctx),'sunstone');assert.equal(grounded,11);
  assert(read('app.js').includes('setMap(pick?.arena||map);newBattle(true)'));
  assert(read('app.js').includes('setMap(pick.arena||map);newBattle()'));
- console.log('MAP FIXES PASS: 150 ordered preview pairs across 6 widths, 30 map-start paths, slow/cancelled/fallback decode, asset/cache provenance, 11-second pan and reduced motion, preserved fighter choices and battle routing');
+ console.log('MAP FIXES PASS: 150 ordered preview pairs across 6 widths, 30 map-start paths, slow/cancelled/fallback decode, asset/cache provenance, 11-second hero + five 10-second thumbnail pans before selection, safe overscan and reduced motion, preserved fighter choices and battle routing');
 })().catch(e=>{console.error(e);process.exit(1)});
 

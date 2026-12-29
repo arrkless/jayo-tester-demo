@@ -273,13 +273,14 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   arenaWarmTimer=setTimeout(()=>{if(step==='arena'&&arena===id)window.JAYOArena3D?.warm(id);},450);
  }
  for(const a of availableArenas){
-  const c=document.createElement('button'),img=document.createElement('img'),hero=document.createElement('img'),label=document.createElement('b');
+  const c=document.createElement('button'),img=document.createElement('img'),hero=document.createElement('img'),label=document.createElement('b'),thumb=document.createElement('span');
   c.type='button';c.className='arena-card';c.dataset.arena=a.id;c.setAttribute('role','radio');c.setAttribute('aria-label',a.name);
   c.setAttribute('aria-checked','false');c.tabIndex=-1;
   hero.className='arena-render';hero.dataset.arena=a.id;hero.hidden=true;
   for(const frame of [hero,img]){frame.alt='';frame.loading='eager';frame.decoding='async';frame.fetchPriority='low';frame.src=previewAsset(a.id);}
   arenaHost.append(hero);arenaFrames.set(a.id,hero);arenaPairs.push({id:a.id,hero,thumb:img});label.textContent=a.name;
-  c.append(img,label);c.onclick=()=>chooseArena(a.id);
+  thumb.className='arena-thumb';thumb.setAttribute('aria-hidden','true');thumb.append(img);
+  c.append(thumb,label);c.onclick=()=>chooseArena(a.id);
   c.onkeydown=e=>{const delta={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!delta)return;e.preventDefault();chooseArena(availableArenas[(availableArenas.indexOf(a)+delta+availableArenas.length)%availableArenas.length].id,true);};
   arenaCards.push(c);arenaRow.append(c);
  }

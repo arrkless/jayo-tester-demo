@@ -4,6 +4,7 @@
 window.JAYOSelect=(()=>{
  // Tabs in order, and the ROSTER sports each one holds. A tab with nobody in it says so and can't be picked.
  const SPORTS=[['Football',['soccer']],['Cricket',['cricket']],['Tennis',['tennis']],['NFL',['nfl','football']],['NBA',['basketball','nba']],['MLB',['baseball']],['Track',['track']],['Golf',['golf']]];
+ const PEDESTAL_SKIN={'men-soccer-erling-haaland':'legendary','men-cricket-virat-kohli':'legendary','men-soccer-virgil-van-dijk':'epic','men-soccer-gianluigi-donnarumma':'rare'};
  const HAALAND='men-soccer-erling-haaland',athlete=id=>ROSTER.find(a=>a.id===id);
  // Left to right by sport, and within a sport in the order of index.html.
  function bySport(list){const k=c=>{const i=SPORTS.findIndex(s=>s[1].includes(athlete(c.dataset.id)?.sport));return i<0?SPORTS.length:i;};const all=list.map((c,i)=>[k(c),i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);all.forEach(c=>c.parentElement.append(c));return all;}
@@ -67,7 +68,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function standing(model,id,t,mix){
   const golf=id==='men-golf-tiger-woods'&&model.j.extras?.jayoGolf;
   let idle=model.j.extras?.jayoFourRelease&&model.hasBat?view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1)):golf||model.j.extras?.jayoRetarget?model.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(golf?(TIGER_STAND[n.name]||n.rotation||[0,0,0,1]):(n.rotation||[0,0,0,1]))],scale:[...(n.scale||[1,1,1])]})):view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));
-  if(id==='men-cricket-jasprit-bumrah')idle=view.blendPose(idle,view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1)),.25);
+  // Bumrah's selection is a collectible stand, not the empty-hands catching stance.
   if(!mix)return idle;
   let victory=view.pose(model,model.clips[mix.clip],mix.time);
   if(golf){
@@ -92,7 +93,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
    if(r.right<box.left-r.width||r.left>box.right+r.width)return null;
    let {unit,ped}=size(r,lift[id]);const model=(!narrow()||on)&&!moving?models[id]:null,t=calm.matches?0:now/1000,mix=introNow(id,model,now);let cx=r.left-box.left+r.width/2+dragOffset;
    pull[id]=(pull[id]??0)+((mix?1:0)-(pull[id]??0))*.2;
-   if(pull[id]>.002){const [lhs,rhs,up]=mix?.clip&&mix.clip!==window.JAYOSportMotion?.win(model?.athlete)?.name&&id!=='men-golf-tiger-woods'?[2.05,2.05,4.65]:(WIN_REACH[id]||STAND[id].reach),edge=box.width-4;
+   if(pull[id]>.002){const [lhs,rhs,up]=mix?.clip&&mix.clip!==window.JAYOSportMotion?.win(model?.athlete)?.name&&!['men-golf-tiger-woods','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr'].includes(id)?[2.05,2.05,4.65]:(WIN_REACH[id]||STAND[id].reach),edge=box.width-4;
     // Near the edge of a phone the fighter and pedestal also slide inward a little, so they need not shrink as much.
     const fit=Math.min(unit,(cx+SLIDE-4)/lhs,(edge+SLIDE-cx)/rhs,(r.bottom-box.top-top)/(up+ped*DECK)),to=Math.max(4+fit*lhs,Math.min(edge-fit*rhs,cx));
     unit+=(fit-unit)*pull[id];cx+=(to-cx)*pull[id];}
@@ -108,7 +109,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   if(view){const before=performance.now();view.draw(items,box.width,box.height,dpr);const selected=items.find(x=>x.on);previewFrame={dpr,liveModels:items.filter(x=>x.model).length,clip:selected?.mix?.clip||null,flash:selected?.flash||0,ms:performance.now()-before,seq:previewFrame.seq+1};if(selected?.mix?.clip&&selected.flash>.05&&previewFrame.liveModels===1&&!view.gl.isContextLost?.()&&!lastCelebration)lastCelebration={id:selected.id,...previewFrame};if(!view.gl.isContextLost?.())for(const item of items)if(item.model)cardOf(item.id).classList.add('is-3d');else cardOf(item.id).classList.remove('is-3d');}
  }
  // Sizes in model units: a fighter is 3.16 tall. The ones to the sides stand a little further back.
- const WIN_REACH={"men-soccer-erling-haaland":[1.15,1.27,3.55],"men-soccer-virgil-van-dijk":[1.21,1.43,3.46],"men-soccer-gianluigi-donnarumma":[1.8,1.87,3.52],"men-cricket-virat-kohli":[2.52,1.25,4.74],"men-tennis-carlos-alcaraz":[1.53,0.96,4.62],"men-soccer-cristiano-ronaldo":[1.23,1.13,3.85],"women-tennis-coco-gauff":[1.04,1.48,3.3],"men-gridiron-saquon-barkley":[1.05,1.45,3.54],"men-tennis-rafael-nadal":[1.23,1.23,4.41],"men-basketball-lebron-james":[1.17,1.23,4.32],"women-basketball-aja-wilson":[1.04,1.02,3.8],"men-basketball-shaquille-oneal":[1.23,1.23,3.32],"men-baseball-shohei-ohtani":[0.92,0.92,3.67],"men-basketball-stephen-curry":[0.98,1.02,3.8],"men-soccer-lionel-messi":[1.33,1.39,3.75],"men-gridiron-tom-brady":[0.94,1.04,3.32],"women-track-shacarri-richardson":[1.15,1.27,3.52],"men-track-usain-bolt":[1.17,1.25,3.49],"men-golf-tiger-woods":[1.23,0.97,3.35]};
+ const WIN_REACH={"men-cricket-jasprit-bumrah":[1.2,1.2,3.40],"men-gridiron-odell-beckham-jr":[1.25,1.25,3.40],"men-soccer-erling-haaland":[1.15,1.27,3.55],"men-soccer-virgil-van-dijk":[1.21,1.43,3.46],"men-soccer-gianluigi-donnarumma":[1.8,1.87,3.52],"men-cricket-virat-kohli":[2.52,1.25,4.74],"men-tennis-carlos-alcaraz":[1.53,0.96,4.62],"men-soccer-cristiano-ronaldo":[1.23,1.13,3.85],"women-tennis-coco-gauff":[1.04,1.48,3.3],"men-gridiron-saquon-barkley":[1.05,1.45,3.54],"men-tennis-rafael-nadal":[1.23,1.23,4.41],"men-basketball-lebron-james":[1.17,1.23,4.32],"women-basketball-aja-wilson":[1.04,1.02,3.8],"men-basketball-shaquille-oneal":[1.23,1.23,3.32],"men-baseball-shohei-ohtani":[0.92,0.92,3.67],"men-basketball-stephen-curry":[0.98,1.02,3.8],"men-soccer-lionel-messi":[1.33,1.39,3.75],"men-gridiron-tom-brady":[0.94,1.04,3.32],"women-track-shacarri-richardson":[1.15,1.27,3.52],"men-track-usain-bolt":[1.17,1.25,3.49],"men-golf-tiger-woods":[1.23,0.97,3.35]};
  const DECK=.215,SLIDE=26;
  function size(r,up){
   const phone=innerWidth<=760,ped=phone?2.1:2.6;
@@ -214,7 +215,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  }
  // Sport tabs jump to a card; never filter the full row.
  function initCarousel(){
-  for(const c of cards){c.hidden=false;const fig=c.querySelector('.sel-fig');if(!fig.querySelector('.sel-pedestal')){const img=document.createElement('img');img.className='sel-pedestal';img.alt='';img.decoding='async';img.src='assets/select/pedestal-rare.webp?v=selection-medium-1';fig.prepend(img);}}
+  for(const c of cards){c.hidden=false;const fig=c.querySelector('.sel-fig');if(!fig.querySelector('.sel-pedestal')){const img=document.createElement('img');img.className='sel-pedestal';img.alt='';img.decoding='async';img.src='assets/select/pedestal-'+(PEDESTAL_SKIN[c.dataset.id]||'rare')+'.webp?v=selection-medium-7';fig.prepend(img);}}
   row.style.setProperty('--n',shown.length);dots.innerHTML='<i></i>'.repeat(shown.length);
   for(const b of arrows)b.hidden=shown.length<2;
  }

@@ -3,10 +3,10 @@
 let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
 window.JAYORigs = (() => {
 const manifest={
-"men-cricket-jasprit-bumrah":"assets/rigs/Jasprit_Bumrah.glb.pack?v=three-v5-polish-1",
-"men-baseball-aaron-judge":"assets/rigs/Aaron_Judge.glb.pack?v=three-v5-polish-1",
-"men-baseball-mookie-betts":"assets/rigs/Mookie_Betts.glb.pack?v=three-v5-polish-1",
-"men-gridiron-odell-beckham-jr":"assets/rigs/Odell_Beckham_Jr.glb.pack?v=four-release-1",
+"men-cricket-jasprit-bumrah":"assets/rigs/Jasprit_Bumrah.glb.pack?v=three-v5-polish-1-celebration-6",
+"men-baseball-aaron-judge":"assets/rigs/Aaron_Judge.glb.pack?v=three-v5-polish-1-celebration-6",
+"men-baseball-mookie-betts":"assets/rigs/Mookie_Betts.glb.pack?v=three-v5-polish-1-celebration-6",
+"men-gridiron-odell-beckham-jr":"assets/rigs/Odell_Beckham_Jr.glb.pack?v=four-release-1-celebration-6",
   "men-soccer-cristiano-ronaldo": "assets/rigs/Cristiano_Ronaldo.glb.pack?v=meshy75-jayo18-r1",
   "men-soccer-erling-haaland": "assets/rigs/Erling_Haaland.glb.pack?v=meshy75-jayo18-r2-ball-free",
   "men-soccer-gianluigi-donnarumma": "assets/rigs/Gianluigi_Donnarumma.glb.pack?v=meshy75-jayo18-r1",
@@ -951,6 +951,13 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
   if(bowler){alias('Cricket_Rally_Ready','Bowling_Rally_Ready');alias('Cricket_Rally_Control','Bowling_Rally_Control');alias('Cricket_Rally_Return','Bowling_Rally_Return');}
   if(hitter){alias('Rally_Return','Line_Drive');alias('Glancing_Deflect','Bunt');}
   if(receiver){alias('Rally_Return','Receiver_Return');alias('Glancing_Deflect','Hand_Block');}
+  const featured={
+   'men-cricket-jasprit-bumrah':{'Bumrah_Win':'bowler-salute','Bumrah_Fist_Pump':'bowler-response'},
+   'men-baseball-aaron-judge':{'Judge_Win':'judge-salute'},
+   'men-baseball-mookie-betts':{'Betts_Win':'betts-salute'},
+   'men-gridiron-odell-beckham-jr':{'OBJ_Win':'receiver-flex','OBJ_Flex':'receiver-response'}
+  }[a]||{};
+  for(const [name,kind] of Object.entries(featured))clips[name]={featuredWin:kind,procedural:name,choreo:true,win:true,duration:2.4,loop:1,channels:[]};
   const spec=window.JAYOSportMotion?.win(athlete);if(spec&&clips[spec.name])clips[spec.name]={...clips[spec.name],win:true,loop:Math.min(1,clips[spec.name].duration*.65),camera:spec.camera};
   if(spec&&clips[spec.name])clips.Victory={...clips[spec.name],base:spec.name};
   for(const c of window.JAYOSportMotion?.allCelebrations(athlete)||[]){if(clips[c.name]){const short=window.JAYOSportMotion.shortOf(c);clips[short.name]={...clips[c.name],base:c.name,part:clips[c.name],duration:Math.min(short.seconds,clips[c.name].duration),celebration:true};}}
@@ -1761,7 +1768,36 @@ function athleticIdleCandidate(model,values,t){
  }
  return values;
 }
-function poseRaw(model,sourceClip,t){if(sourceClip.headReach)return headReachPose(model,sourceClip,t);if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
+// V6 presentation choreography: a grounded asymmetric wicket celebration,
+// bat-carry acknowledgements and receiver poses. No bone scaling, weapon transfer,
+// or change to combat timings. Hands are baked sculpts; don't imply finger animation.
+function featuredWinPose(model,c,t){
+ const armed=model.hasBat,rest=model.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]}));
+ const idle=armed?poseRaw(model,model.clips.Idle,0):rest, v=idle.map(a=>({translation:[...a.translation],rotation:[...a.rotation],scale:[...a.scale]}));
+ const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const x=v[k];m=mul(m,trs(x.translation,x.rotation,x.scale));q=mq(q,x.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ function swing(a,b){a=norm(a);b=norm(b);const d=Math.max(-1,Math.min(1,dot(a,b)));return d<-.999?[...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0]:norm([...cross(a,b),1+d]);}
+ function orient(n,q){const p=model.j.nodes[parents.get(ids.get(n))]?.name;get(n).rotation=p?mq(inv(world(p).q),q):q;}
+ function aim(n,child,target){const a=world(n),b=world(child);orient(n,mq(swing(sub(b.p,a.p),sub(target,a.p)),a.q));}
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},u=Math.max(0,Math.min(1,t/c.duration)),env=smooth(u/.18)*smooth((1-u)/.2);
+ if(env<1e-7)return idle;
+ const kind=c.featuredWin,side=armed?'L':kind==='bowler-response'?'L':'R',sign=side==='L'?1:-1;
+ const pump=Math.sin(Math.PI*2*Math.max(0,Math.min(1,(u-.18)/.64))),shape=kind==='bowler-salute'?[.43,.53,.26]:kind==='bowler-response'?[.29,.04,.43]:kind==='judge-salute'?[.65,.38,.20]:kind==='betts-salute'?[.48,.17,.48]:kind==='receiver-flex'?[.54,.31,.12]:[.61,.03,.38];
+ function rotate(n,x,y,z){for(const [i,k] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);get(n).rotation=mq(get(n).rotation,q);}}
+ rotate('chest',-.055*env,sign*(kind==='bowler-response'?.22:.13)*env,sign*.045*env);
+ rotate('head',-.065*env,sign*.12*env,0);
+ const A=world('upper_arm.'+side).p,B=world('forearm.'+side).p,C=world('hand.'+side).p,op=world('upper_arm.'+(side==='L'?'R':'L')).p;
+ const width=Math.hypot(...sub(A,op)),arm='upper_arm.'+side,elbow='forearm.'+side,hand='hand.'+side,l1=Math.hypot(...sub(B,A)),l2=Math.hypot(...sub(C,B));
+ const target=add(A,[sign*width*shape[0],width*(shape[1]+.09*pump),width*shape[2]]),delta=sub(target,A),d=Math.max(Math.abs(l1-l2)+.055,Math.min(l1+l2-.055,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,d));
+ const pole=add(A,[sign*width*.8,-width*.45,width*.04]),pv=sub(pole,A),perp=norm(sub(pv,scale(axis,dot(axis,pv)))),along=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-along*along));
+ aim(arm,elbow,add(A,add(scale(axis,along),scale(perp,h))));aim(elbow,hand,goal);
+ // The sculpt's palm stays attached to wrist; no invented finger closure.
+ const mixed=blendPose(idle,v,env);if(armed&&idle.jayoDualGrip)mixed.jayoDualGrip=Math.max(0,1-env*4)*idle.jayoDualGrip;return mixed;
+}
+
+function poseRaw(model,sourceClip,t){if(sourceClip.featuredWin)return featuredWinPose(model,sourceClip,t);if(sourceClip.headReach)return headReachPose(model,sourceClip,t);if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
  if(!idleKeys)values[i][c.path]=sample(c,t);
  else{const [a,b,w]=idleKeys,p=sample(c,a);if(w<=0)values[i][c.path]=p;else{let q=sample(c,b);if(c.path==='rotation'&&dot(p,q)<0)q=q.map(x=>-x);const v=p.map((x,k)=>x+(q[k]-x)*w);values[i][c.path]=c.path==='rotation'?norm(v):v;}}
  }}if(sourceClip===model.clips.Idle&&!model.j.extras?.jayoFourRelease)values=athleticIdleCandidate(model,values,t);const result=model.lefty?flip(model,values):values;if(sourceClip.dualGrip)result.jayoDualGrip=1;return result;}

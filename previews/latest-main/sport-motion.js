@@ -73,7 +73,7 @@ const JAYOSportMotion=(()=>{
  // After a win it plays up close and keeps going from `loop` seconds until the next battle. Around a signature only the first `short`
  // seconds play (1.2 unless said otherwise), easing back to the idle stance.
  const wins={
-"men-cricket-jasprit-bumrah":{"name":"Bumrah_Win","label":"Bumrah Win","duration":2.4,"authored":"Bumrah_Win","loop":1},"men-baseball-aaron-judge":{"name":"Judge_Win","label":"Judge Win","duration":2.4,"authored":"Judge_Win","loop":1},"men-baseball-mookie-betts":{"name":"Betts_Win","label":"Betts Win","duration":2.4,"authored":"Betts_Win","loop":1},"men-gridiron-odell-beckham-jr":{"name":"OBJ_Win","label":"OBJ Win","duration":2.4,"authored":"OBJ_Win","loop":1},
+"men-cricket-jasprit-bumrah":{"name":"Bumrah_Win","label":"Single-arm wicket acknowledgement","duration":2.4,"authored":"Bumrah_Win","loop":1},"men-baseball-aaron-judge":{"name":"Judge_Win","label":"Bat held securely, free-hand salute","duration":2.4,"authored":"Judge_Win","loop":1},"men-baseball-mookie-betts":{"name":"Betts_Win","label":"Compact bat-carry acknowledgement","duration":2.4,"authored":"Betts_Win","loop":1},"men-gridiron-odell-beckham-jr":{"name":"OBJ_Win","label":"One-arm receiver flex","duration":2.4,"authored":"OBJ_Win","loop":1},
   // Original shared victory, not a real athlete reference.
   'men-track-usain-bolt':{name:'Bolt_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},
   'women-track-shacarri-richardson':{name:'Richardson_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},
@@ -98,6 +98,8 @@ const JAYOSportMotion=(()=>{
  // More of them, as many as you like, listed per fighter with the same fields as above. One with no `loop` is never a win.
  // moments: only for one that doesn't suit every moment, such as ['before'].
  const celebrations={
+  'men-cricket-jasprit-bumrah':[{name:'Bumrah_Fist_Pump',label:'Low arm wicket acknowledgement',duration:2.4,loop:1,authored:'Bumrah_Fist_Pump'}],
+  'men-gridiron-odell-beckham-jr':[{name:'OBJ_Flex',label:'Receiver side acknowledgement',duration:2.4,loop:1,authored:'OBJ_Flex'}],
   'men-gridiron-travis-kelce':[{name:'Kelce_Cha_Cha',label:'Alternating cha-cha steps and shoulder sway',duration:3,loop:1,moments:['after','win'],camera:[{zoom:1.1,y:.4},{zoom:.85,y:.9}]}],
   'men-basketball-shaquille-oneal':[
    {name:'ONeal_Hand_Stare',label:'Stares at his shooting hand, amazed',duration:3,loop:1,authored:'Hand_Stare',camera:[{zoom:1.12,y:.30},{zoom:.94,y:.42},{zoom:.9,y:.85}]},

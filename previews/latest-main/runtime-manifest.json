@@ -846,16 +846,16 @@
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-6",
+    "version": "selection-medium-7",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
     "mobilePreview": "selected full rig only; neighboring WebP stills; deferred decode on carousel settle",
     "pedestal": "assets/select/pedestal-rare.webp",
     "pedestalBytes": 15470,
-    "celebrations": "random per settled selection; exclude last when alternatives exist; Victory fallback; reduced motion supported",
+    "celebrations": "Six distinct unilateral victory poses for Bumrah, Beckham, Judge and Betts; existing athlete celebration pools randomized without immediate repeat; reduced motion supported.",
     "fallbackPreviews": {
-      "version": "posed-idle-5",
+      "version": "posed-idle-6",
       "method": "Actual shipping lineup renderer, original stand offsets and camera, 2x supersampled Mesa GLES3 render, transparent WebP 512x512. Neutral collectible presentation for Bumrah and Beckham; authored idle for equipped hitters; no T-pose.",
       "assets": [
         {
@@ -933,13 +933,13 @@
         {
           "id": "men-cricket-jasprit-bumrah",
           "file": "assets/previews/men-cricket-jasprit-bumrah.webp",
-          "bytes": 18826,
-          "sha256": "3565c544235d188ab0bd622a5508655afad84c0ee49294caee8a9f541ad022f8",
+          "bytes": 10202,
+          "sha256": "ab189197bfdf372092de26e5481dda5ddddd81954e5f8261cf9670ed54cccba8",
           "bounds": [
-            165,
-            84,
-            357,
-            469
+            149,
+            87,
+            362,
+            466
           ]
         },
         {
@@ -1173,7 +1173,14 @@
           "sha256": "333148718f1f6e6c25b80041bee0160a0c9c0bb782f8b70bbeb9cbaf40831173"
         }
       ]
+    },
+    "pedestalSkins": {
+      "men-soccer-erling-haaland": "legendary",
+      "men-cricket-virat-kohli": "legendary",
+      "men-soccer-virgil-van-dijk": "epic",
+      "men-soccer-gianluigi-donnarumma": "rare",
+      "default": "rare"
     }
   },
-  "rigPresentationRevision": "rig-contact-6"
+  "rigPresentationRevision": "rig-celebration-7"
 }

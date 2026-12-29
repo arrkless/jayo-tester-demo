@@ -58,6 +58,7 @@ const pedestal=fs.readFileSync(path.join(root,'assets/select/pedestal-rare.webp'
  assert.equal(g.S.state.picked,next.dataset.id);
  }
  assert(g.cards.every(c=>c.querySelector('.sel-fig').children.some(x=>x.className==='sel-pedestal')));
+ const skin=id=>g.cards.find(c=>c.dataset.id===id).querySelector('.sel-fig').children.find(x=>x.className==='sel-pedestal').src;assert(skin('men-cricket-virat-kohli').includes('legendary.webp'));assert(skin('men-soccer-virgil-van-dijk').includes('epic.webp'));assert(skin('men-soccer-gianluigi-donnarumma').includes('rare.webp'));
  g.start.onclick();await new Promise(r=>setImmediate(r));assert.equal(g.S.state.step,'arena');
  assert.equal(g.arenaCards.length,5);assert.equal(g.previews.length,0);
  }

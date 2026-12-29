@@ -28,12 +28,14 @@ function preflight() {
   const ci = readRequired(workflow);
   assert(ci.includes('node ' + gate + ' --browser ' + browserDefault), 'MASTER MAP FIXES: required mobile browser gate removed');
   assert(!/continue-on-error:\s*true/.test(ci), 'MASTER MAP FIXES: workflow must not ignore failing checks');
+  assert(/\n  pull_request:\s*\n\s+branches:\s*\[main\]/.test(ci), 'MASTER MAP FIXES: required checks must run against pull requests to main');
   const release = readRequired('scripts/check-release.sh');
   assert(release.includes('node ' + gate + ' "$destination"'), 'MASTER MAP FIXES: required unit gate removed from release script');
   assert(ci.includes('bash scripts/check-release.sh site'), 'MASTER MAP FIXES: build no longer tests the actual release artifact');
   const deploy = ci.split(/\n  deploy:\s*\n/)[1] || '';
   assert(/needs:\s*\[\s*build\s*,\s*mobile-qa\s*\]/.test(deploy), 'MASTER MAP FIXES: Pages deploy must depend on both build and mobile QA');
   assert(!/^\s*if:\s*always\(\)/m.test(deploy), 'MASTER MAP FIXES: publication must not bypass failed gates');
+  assert(deploy.includes("if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"), 'MASTER MAP FIXES: only verified main may publish, never a PR');
 }
 function run(file, root) {
   const result = spawnSync(process.execPath, [path.join(repo, file), root], {

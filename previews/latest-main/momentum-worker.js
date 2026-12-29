@@ -1,5 +1,5 @@
 'use strict';
-importScripts('data.js?v=four-release-1','turn.js?v=head-injury-balance-2','probability.js?v=free-motion-1');
+importScripts('data.js?v=four-release-1','boosts.js?v=competitive-v9c','turn.js?v=competitive-v9c','probability.js?v=free-motion-1');
 onmessage=e=>{
  const q=e.data;
  try{

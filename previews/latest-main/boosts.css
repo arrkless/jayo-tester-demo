@@ -1,0 +1,7 @@
+#boostEditionPanel[hidden]{display:none}
+#boostEditionPanel{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:5px auto 0;max-width:min(96%,420px);font-size:11px;color:#dcecff}
+#boostEditionPanel label{white-space:nowrap}
+#boostEdition{flex:1;min-width:0;max-width:100%;color:#e6f2ff;background:#141e2c;border:1px solid #5b7699;border-radius:6px;padding:5px;font:inherit;min-height:32px}
+#boostEditionStatus{width:100%;color:#cbe5ff;overflow-wrap:anywhere}
+.boost-chip{font-size:10px;line-height:1.1;color:#b5dcff;overflow-wrap:anywhere}
+@media(max-width:460px){#boostEditionPanel{font-size:10px;margin-top:2px;gap:2px 6px}.boost-chip{font-size:9px}}

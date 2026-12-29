@@ -164,7 +164,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   clearTimeout(timer);const before=row.scrollLeft;
   timer=setTimeout(()=>{
    if(!resolve||step!=='opponent'||held)return;const off=Math.abs(row.scrollLeft-at(index()))>1;
-   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5)settle();else if(tries<3)center(tries<2,tries+1);else{going=null;choose(under());greet(picked);loadNear();}return;}
+   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5)settle();else if(tries<3)center(tries<2,tries+1);else{row.scrollTo({left:at(index()),behavior:'instant'});if(greeted!==picked)greet(picked);loadNear();}return;}
    if(off){choose(under());if(Math.abs(row.scrollLeft-at(index()))>1){center(true);return;}}
    going=null;if(greeted!==picked)greet(picked);loadNear();
   },going===null?140:260);
@@ -180,12 +180,26 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  if(typeof ResizeObserver==='function')new ResizeObserver(()=>center(false)).observe(row);
  for(const [d,name] of [[-1,'Previous fighter'],[1,'Next fighter']]){
   const b=document.createElement('button');b.type='button';b.className='sel-arrow '+(d<0?'prev':'next');b.setAttribute('aria-label',name);b.innerHTML='<svg viewBox="0 0 20 32" aria-hidden="true"><path d="'+(d<0?'M17 3 4 16l13 13':'M3 3l13 13L3 29')+'" fill="none" stroke="currentColor" stroke-width="4"/></svg>';
-  b.onclick=()=>pick(shown[(index()+d+shown.length)%shown.length].dataset.id);row.parentElement.append(b);arrows.push(b);
+  b.onclick=()=>pick(shown[(index()+d+shown.length)%shown.length].dataset.id,false,narrow());row.parentElement.append(b);arrows.push(b);
  }
 
  // ---- Who is in each box ----
  // Two different fighters always. Landing on the one in the other box swaps them; sliding on past gives the other box its fighter back.
  const boxes=[...root.querySelectorAll('.vs-box')],who=root.querySelector('.sel-who'),dots=root.querySelector('.sel-dots'),tabs=root.querySelector('.sel-tabs');
+ const editionPanel=document.getElementById('boostEditionPanel'),editionSelect=document.getElementById('boostEdition'),editionStatus=document.getElementById('boostEditionStatus');
+ const preferences=new Map();
+ function updateEdition(){
+  if(!editionPanel||!editionSelect||!editionStatus||!window.JAYOBoosts)return;
+  const a=athlete(holds('me')),items=window.JAYOBoosts.options(a).slice().sort((a,b)=>b.boost-a.boost||a.editionId.localeCompare(b.editionId));
+  editionPanel.hidden=!items.length;
+  if(!items.length){editionSelect.replaceChildren();editionStatus.textContent='';return;}
+  const chosen=preferences.has(a.id)?preferences.get(a.id):items[0].editionId;
+  editionSelect.replaceChildren(new Option('Standard (no permanent moment)',''),...items.map(e=>new Option((e.boost?'Moment +'+e.boost+'%':'Standard collectible')+' · '+e.editionId,e.editionId)));
+  editionSelect.value=items.some(e=>e.editionId===chosen)?chosen:'';
+  const profile=window.JAYOBoosts.active(a,8,1,'rotation',editionSelect.value||null,true);
+  editionStatus.textContent=window.JAYOBoosts.label(profile)||'No active boost';
+ }
+ editionSelect?.addEventListener('change',()=>{preferences.set(holds('me'),editionSelect.value);updateEdition();});
  const want={me:HAALAND,foe:VIRAT};let active='foe',spare=VIRAT,picked=VIRAT,greeted=null;
  const holds=slot=>slot!==active&&want[slot]===want[active]?spare:want[slot];
  const cardOf=id=>cards.find(c=>c.dataset.id===id),sportOf=id=>SPORTS.findIndex(s=>s[1].includes(athlete(id)?.sport));
@@ -216,11 +230,11 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='assets/faces/'+has+'.webp?v='+(['men-baseball-aaron-judge','men-baseball-mookie-betts','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr'].includes(has)?'posed-face-4':has==='men-golf-tiger-woods'?'tiger-stance-1':'master18-1');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
   who.firstElementChild.textContent=a.name;const subtitle=who.lastElementChild,isTennis=a.sport==='tennis';subtitle.textContent=isTennis?'':(a.playstyle || a.role);subtitle.style.display=isTennis?'none':'';
   [...dots.children].forEach((d,i)=>d.classList.toggle('on',i===index()));
-  [...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===sportOf(id));b.setAttribute('aria-pressed',i===sportOf(id));});revealSport(sportOf(id));
+  [...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===sportOf(id));b.setAttribute('aria-pressed',i===sportOf(id));});revealSport(sportOf(id));updateEdition();
  }
- function pick(id,focus){
+ function pick(id,focus,instant=false){
   const again=id===picked&&!!intro[id];choose(id);if(!again)greet(id);
-  if(focus)cardOf(id).focus({preventScroll:true});center(true);previewNear();if(!narrow())loadNear();
+  if(focus)cardOf(id).focus({preventScroll:true});center(!instant);previewNear();if(!narrow())loadNear();
  }
  function edit(slot){
   if(slot===active)return;const now={me:holds('me'),foe:holds('foe')};Object.assign(want,now);active=slot;spare=now[slot];pick(now[slot]);
@@ -285,7 +299,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
    warmArenaPreviews().then(()=>{if(ticket!==previewTicket||step!=='opponent'||!resolve)return;start.disabled=false;showArena();});
    return;
   }
-  const both={me:holds('me'),foe:holds('foe'),arena};window.JAYORigs.set('p',both.me);window.JAYORigs.set('e',both.foe);stopArenaPreview();window.JAYORigs.keepOnly([both.me,both.foe]);done(both);
+  const both={me:holds('me'),foe:holds('foe'),arena,...(editionSelect?.value?{editionId:editionSelect.value}:{})};window.JAYORigs.set('p',both.me);window.JAYORigs.set('e',both.foe);stopArenaPreview();window.JAYORigs.keepOnly([both.me,both.foe]);done(both);
  };
  back.onclick=()=>{
   if(step==='arena'){show();center(false);greet(picked);loadNear();window.JAYOArena3D?.prepare(map.id);return;}
@@ -339,7 +353,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  }
  function open(first=false){
   if(resolve)return Promise.resolve(null);
-  cancelable=!first;root.hidden=false;active='foe';document.documentElement.classList.add('sel-open');document.getElementById('battle-root').inert=true;
+  cancelable=!first;root.hidden=false;window.JAYOBoosts?.refresh(ROSTER).then(()=>{if(!root.hidden&&step==='opponent')updateEdition();});active='foe';document.documentElement.classList.add('sel-open');document.getElementById('battle-root').inert=true;
   if(!first){want.me=defaultIds[0];want.foe=rivals[0];}arena=map?.id||JAYO_ACTIVE_ARENA;
   spare=want.foe;show('opponent');greet(want.foe);pick(want.foe);center(false);lift={};pull={};
   if(!view)ready();

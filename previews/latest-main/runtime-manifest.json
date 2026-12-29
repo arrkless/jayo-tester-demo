@@ -846,7 +846,7 @@
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-5",
+    "version": "selection-medium-6",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,

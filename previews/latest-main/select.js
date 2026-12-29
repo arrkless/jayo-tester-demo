@@ -39,7 +39,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  let arena=JAYO_ACTIVE_ARENA,step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 
  // Play the athlete's own winning move once when the selection settles. No gameplay wait.
- const EASE=190,intro={},lastWin={};let previewFrame={dpr:0,liveModels:0,clip:null,flash:0,ms:0,seq:0};
+ const EASE=190,intro={},lastWin={};let previewFrame={dpr:0,liveModels:0,clip:null,flash:0,ms:0,seq:0},lastCelebration=null;
  const winClip=model=>{
   const id=model.athlete.id,all=(window.JAYOSportMotion?.celebrationsFor(model.athlete,'win')||[]).filter(c=>model.clips[c.name]);
   const fresh=all.filter(c=>c.name!==lastWin[id]),pool=fresh.length?fresh:all;
@@ -47,7 +47,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   if(!model.clips[name])return null;
   lastWin[id]=name;return name;
  };
- function greet(id){if(greeted&&greeted!==id)delete intro[greeted];greeted=id;if(!calm.matches)intro[id]={due:true,w:0};}
+ function greet(id){if(greeted&&greeted!==id)delete intro[greeted];greeted=id;lastCelebration=null;if(!calm.matches)intro[id]={due:true,w:0};}
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
  function introNow(id,model,now){
   const s=intro[id];if(!s||!model||calm.matches||id!==picked)return null;
@@ -55,8 +55,8 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   if(!s.clip)s.clip=winClip(model);const name=s.clip,clip=model.clips[name];if(!clip)return null;
   const dt=Math.min(100,now-(s.seen??now));s.seen=now;
   if(s.due&&id!==picked){s.due=false;return null;}
-  if(s.due){if(lift[id]<.85)return null;s.due=false;s.from=now;}
-  const time=(now-(s.from??-1e9))/1000,end=clip.duration+.20;
+  if(s.due){if(lift[id]<.85)return null;s.due=false;s.elapsed=0;}
+  s.elapsed=(s.elapsed??0)+dt;const time=s.elapsed/1000,end=clip.duration+.20;
   const on=id===picked&&time<end-EASE/1000;
   s.w=Math.max(0,Math.min(1,s.w+(on?dt:-dt)/EASE));
   const flash=id===picked?smooth(time/.09)*(1-smooth((time-.24)/.85)):0;
@@ -104,7 +104,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
    return {id,model,ped,on,x:cx,y:r.bottom-box.top-unit*(ped*DECK+(1-lift[id])*.3),unit,az:STAND[id].az+(calm.matches?0:Math.sin(now/2600)*.05*lift[id]),dim:.55*(1-lift[id]),flash:mix?.flash||0,
     clip:'Idle',clipTime:model?t%(model.clips.Idle.duration||1):0,center:model?STAND[id].feet:null,mix,pose:m=>standing(m,id,t,mix)};
   }).filter(Boolean).sort((p,q)=>lift[p.id]-lift[q.id]);
-  if(view){const before=performance.now();view.draw(items,box.width,box.height,dpr);const selected=items.find(x=>x.on);previewFrame={dpr,liveModels:items.filter(x=>x.model).length,clip:selected?.mix?.clip||null,flash:selected?.flash||0,ms:performance.now()-before,seq:previewFrame.seq+1};if(!view.gl.isContextLost?.())for(const item of items)if(item.model)cardOf(item.id).classList.add('is-3d');else cardOf(item.id).classList.remove('is-3d');}
+  if(view){const before=performance.now();view.draw(items,box.width,box.height,dpr);const selected=items.find(x=>x.on);previewFrame={dpr,liveModels:items.filter(x=>x.model).length,clip:selected?.mix?.clip||null,flash:selected?.flash||0,ms:performance.now()-before,seq:previewFrame.seq+1};if(selected?.mix?.clip&&selected.flash>.05&&previewFrame.liveModels===1&&!view.gl.isContextLost?.()&&!lastCelebration)lastCelebration={id:selected.id,...previewFrame};if(!view.gl.isContextLost?.())for(const item of items)if(item.model)cardOf(item.id).classList.add('is-3d');else cardOf(item.id).classList.remove('is-3d');}
  }
  // Sizes in model units: a fighter is 3.16 tall. The ones to the sides stand a little further back.
  const WIN_REACH={"men-soccer-erling-haaland":[1.15,1.27,3.55],"men-soccer-virgil-van-dijk":[1.21,1.43,3.46],"men-soccer-gianluigi-donnarumma":[1.8,1.87,3.52],"men-cricket-virat-kohli":[2.52,1.25,4.74],"men-tennis-carlos-alcaraz":[1.53,0.96,4.62],"men-soccer-cristiano-ronaldo":[1.23,1.13,3.85],"women-tennis-coco-gauff":[1.04,1.48,3.3],"men-gridiron-saquon-barkley":[1.05,1.45,3.54],"men-tennis-rafael-nadal":[1.23,1.23,4.41],"men-basketball-lebron-james":[1.17,1.23,4.32],"women-basketball-aja-wilson":[1.04,1.02,3.8],"men-basketball-shaquille-oneal":[1.23,1.23,3.32],"men-baseball-shohei-ohtani":[0.92,0.92,3.67],"men-basketball-stephen-curry":[0.98,1.02,3.8],"men-soccer-lionel-messi":[1.33,1.39,3.75],"men-gridiron-tom-brady":[0.94,1.04,3.32],"women-track-shacarri-richardson":[1.15,1.27,3.52],"men-track-usain-bolt":[1.17,1.25,3.49],"men-golf-tiger-woods":[1.23,0.97,3.35]};
@@ -122,7 +122,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // Exact, not offsetWidth: that is rounded, and ten cards along the row would be a few pixels out.
  const wide=()=>shown[0]?.getBoundingClientRect().width||1,at=i=>Math.max(0,i)*wide();
  let going=null,timer=0,held=false,was=0,dragOffset=0; // going: where the row is being taken, null when a finger or wheel moves it. held: a finger is on it. was: card width when last centered.
- function center(smooth,tries=0){if(index()<0)return;const to=at(index());going=to;was=wide();row.scrollTo({left:to,behavior:smooth&&!calm.matches?'smooth':'instant'});settle(tries);}
+ function center(smooth,tries=0){if(index()<0)return;const to=at(index());going=to;was=wide();row.scrollTo({left:to,behavior:smooth&&!calm.matches&&Math.abs(row.scrollLeft-to)<=3*was?'smooth':'instant'});settle(tries);}
  const under=()=>shown[Math.max(0,Math.min(shown.length-1,Math.round(row.scrollLeft/wide())))].dataset.id;
  // One carousel across every sport; short pulls select one, longer pulls several.
  function swipeTarget(dx,dy,width,from,count){
@@ -163,7 +163,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   clearTimeout(timer);const before=row.scrollLeft;
   timer=setTimeout(()=>{
    if(!resolve||step!=='opponent'||held)return;const off=Math.abs(row.scrollLeft-at(index()))>1;
-   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5)settle();else if(tries<3)center(tries<2,tries+1);return;}
+   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5)settle();else if(tries<3)center(tries<2,tries+1);else{going=null;choose(under());greet(picked);loadNear();}return;}
    if(off){choose(under());if(Math.abs(row.scrollLeft-at(index()))>1){center(true);return;}}
    going=null;if(greeted!==picked)greet(picked);loadNear();
   },going===null?140:260);
@@ -347,7 +347,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   return new Promise(r=>{resolve=r;});
  }
  initCarousel();
- return {open,ready,first,prewarm,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models),frame:{...previewFrame}};},_view:()=>view};
+ return {open,ready,first,prewarm,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models),frame:{...previewFrame},lastCelebration:lastCelebration?{...lastCelebration}:null};},_view:()=>view};
 })();
 
 

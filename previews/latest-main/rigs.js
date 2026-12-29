@@ -47,7 +47,7 @@ const repairV4=new Set(['Gianluigi_Donnarumma','Lionel_Messi','Rafael_Nadal','Sh
 const repairV5=new Set(["Carlos_Alcaraz","Cristiano_Ronaldo","Erling_Haaland","Gianluigi_Donnarumma","LeBron_James","Lionel_Messi","Rafael_Nadal","Shaquille_ONeal","Shohei_Ohtani","Stephen_Curry","Tiger_Woods","Tom_Brady","Virgil_van_Dijk"]);
 const repairURL=url=>{const clean=url.split("?")[0],name=clean.split("/").pop().replace(".glb.pack","");return clean.replace(".glb.pack",repairV5.has(name)?".repair-v5.pack?v=5":repairV4.has(name)?".repair-v4.pack?v=4":".repair-v3.pack?v=3");};
 const downloads=new Map(),packed=new Map(),pinned=new Set(),queue=[];
-const filesOf=url=>!url?[]:url.includes('kelce-v1')?[url]:url.includes('meshy75-jayo18')?[url,repairURL(url)]:[url,url.replace('.glb.','.jcm.')];
+const filesOf=url=>!url?[]:url.includes('/Travis_Kelce.glb.pack')?[url]:url.includes('meshy75-jayo18')?[url,repairURL(url)]:[url,url.replace('.glb.','.jcm.')];
 const mobile=typeof navigator!=='undefined'&&navigator.deviceMemory&&navigator.deviceMemory<=2;
 const PACK_LIMIT=(mobile?16:24)*1024*1024,DECODE_LIMIT=(mobile?24:40)*1024*1024;
 const touch=(map,key,rec)=>{map.delete(key);map.set(key,rec);return rec;};
@@ -2463,6 +2463,7 @@ function sampleBrakeDust(t) {
 const views={p:makeRenderer(document.querySelector('#pFighter'),'p'),e:makeRenderer(document.querySelector('#eFighter'),'e')};
 return {lift:l=>{rigOverhead=l;},preload,keepOnly,cacheStats,lineup:host=>{const v=makeRenderer(host,'lineup');return v.draw?v:null;},contact:side=>views[side].contact?.()||false,cue:(side,on)=>views[side].cue?.(on),move:(side,x,y)=>views[side].moveTo?.(x,y),freeLocomotion:(side,params)=>views[side].freeLocomotion?.(params),haltFree:side=>views[side].haltFree?.(),positionMove:(side,params)=>views[side].positionMove?.(params),clearMotion:(side,x=0,y=0)=>views[side].clearMotion?.(x,y),verifyInjury:(side,region)=>views[side].verifyInjury?.(region)||{ok:false,error:'WebGL unavailable'},health:(side,hp,injury,severity)=>views[side].health?.(hp,injury,severity),hitStop:(side,ms)=>views[side].hitStop?.(ms),recoveryDuration:side=>views[side].recoveryDuration?.()||0,presentationDuration:(side,name)=>views[side].presentationDuration?.(name)||0,status:side=>views[side].status?.()||{ready:false,clips:[]},verifyOne:(side,name)=>views[side].verifyOne?.(name)||{name,ok:false,error:'WebGL unavailable'},set:(side,id)=>views[side].set(id),play:(side,clip,freeze,timing,screenSide)=>views[side].play(clip,freeze,timing,screenSide),anchor:(side,key,at)=>views[side].anchor?.(key,at)||null,camera:(side,phase)=>Object.entries(views).forEach(([k,v])=>v.camera(k===side?phase:'idle')),reset:()=>Object.values(views).forEach(v=>{v.clearMotion?.();v.reset();v.camera('idle');})};
 })();
+
 
 
 

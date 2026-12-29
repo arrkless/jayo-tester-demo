@@ -707,7 +707,7 @@
     "fullRigAssetsUnchanged": true
   },
   "selectorCelebration": {
-    "version": "selection-medium-2",
+    "version": "selection-medium-3",
     "onceOnSelection": true,
     "clip": "random eligible win clip once per settled selection; avoid immediate repeats; shared Victory fallback",
     "light": "Single fading upper spotlight, no strobe",
@@ -846,7 +846,7 @@
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-2",
+    "version": "selection-medium-3",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,

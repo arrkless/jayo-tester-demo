@@ -8,10 +8,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const motion=require(path.join(root,'sport-motion.js'));
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch({headless:true,...(process.env.JAYO_CHROMIUM?{executablePath:process.env.JAYO_CHROMIUM}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
-  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.warn(m.text());});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.warn(m.text());});page.on('response',r=>{if(r.status()>=400)console.warn('HTTP',r.status(),r.url());});
   await page.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded'});
   // Use the same entry widgets as the public demo.
   await page.getByRole('button',{name:'Open Box',exact:true}).click({timeout:45000});
@@ -22,8 +22,8 @@ const motion=require(path.join(root,'sport-motion.js'));
   for(let i=0;i<24;i++){
    const id=await page.evaluate(()=>window.JAYOSelect.state.picked);assert(!seen.has(id),'carousel repeated '+id);seen.add(id);
    const started=Date.now();
-   await page.waitForFunction(id=>{const s=window.JAYOSelect.state,c=document.querySelector('.sel-card[aria-checked="true"]');return s.picked===id&&s.frame.liveModels===1&&s.frame.clip&&s.frame.flash>.05&&c?.classList.contains('is-3d');},id,{timeout:30000});
-   const first=await page.evaluate(()=>{const s=window.JAYOSelect.state,c=document.querySelector('.sel-card[aria-checked="true"]'),p=c.querySelector('.sel-pedestal'),gl=window.JAYOSelect._view().gl;return {frame:s.frame,pedestal:p.complete&&p.naturalWidth===768&&p.naturalHeight===256&&p.getBoundingClientRect().width>0,glError:gl.getError(),lost:gl.isContextLost(),loaded:s.loaded.length};});
+   await page.waitForFunction(id=>{const s=window.JAYOSelect.state,c=document.querySelector('.sel-card[aria-checked="true"]');return s.picked===id&&s.frame.liveModels===1&&s.lastCelebration?.id===id&&s.lastCelebration.clip&&s.lastCelebration.flash>.05&&c?.classList.contains('is-3d');},id,{timeout:30000}).catch(async e=>{console.error('SELECTOR TIMEOUT',id,await page.evaluate(()=>({state:window.JAYOSelect.state,row:document.querySelector('.sel-row').scrollLeft,card:document.querySelector('.sel-card[aria-checked=true]')?.className})));throw e;});
+   const first=await page.evaluate(()=>{const s=window.JAYOSelect.state,c=document.querySelector('.sel-card[aria-checked="true"]'),p=c.querySelector('.sel-pedestal'),gl=window.JAYOSelect._view().gl;return {frame:s.lastCelebration,pedestal:p.complete&&p.naturalWidth===768&&p.naturalHeight===256&&p.getBoundingClientRect().width>0,glError:gl.getError(),lost:gl.isContextLost(),loaded:s.loaded.length};});
    assert(first.pedestal,id+' pedestal texture unavailable');assert.equal(first.glError,0,id+' GL error');assert(!first.lost,id+' context lost');assert(first.frame.dpr<=1.5&&first.frame.dpr>=1,id+' DPR');
    const allowed=motion.celebrationsFor({id},'win').map(x=>x.name);assert((allowed.length?allowed:['Victory']).includes(first.frame.clip),id+' clip '+first.frame.clip);
    const samples=[];for(let j=0;j<5;j++){await wait(55);const s=await page.evaluate(()=>window.JAYOSelect.state.frame);assert(s.liveModels<=1);samples.push(s.ms);}

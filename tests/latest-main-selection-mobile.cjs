@@ -38,6 +38,14 @@ for(const id of idList){const athlete={id},allowed=M.celebrationsFor(athlete,'wi
 }
 assert.equal(context.pickWin({athlete:{id:'unknown'},clips:{}}),null);
 assert.equal(context.pickWin({athlete:{id:'men-basketball-stephen-curry'},clips:{Curry_Sleep:{duration:3}}}),'Curry_Sleep');
+// A stalled compositor frame must not skip the entire spotlight or victory.
+const introSrc=sel.slice(sel.indexOf(' function greet('),sel.indexOf(' // Golf'));
+const lag=vm.createContext({intro:{},greeted:null,lastCelebration:null,calm:{matches:false},held:false,going:null,lift:{athlete:1},picked:'athlete',cardOf:()=>({classList:{contains:()=>true}}),winClip:()=> 'Victory',EASE:190});
+vm.runInContext(introSrc+';globalThis.trigger=greet;globalThis.sample=introNow',lag);
+lag.trigger('athlete');const stallModel={clips:{Victory:{duration:2}}};
+lag.sample('athlete',stallModel,100);
+const afterStall=lag.sample('athlete',stallModel,2100);assert(afterStall&&afterStall.flash>.05&&afterStall.time<=.1,'spotlight survives a two-second frame stall');
+assert(lag.sample('athlete',stallModel,2200).w>0);
 const pedestal=fs.readFileSync(path.join(root,'assets/select/pedestal-rare.webp'));assert.equal(pedestal.toString('ascii',8,12),'WEBP');assert(pedestal.length<25000);
 (async()=>{
  for(const width of [320,390,430]){

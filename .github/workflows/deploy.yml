@@ -18,11 +18,11 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Set up Node.js for injury regression gate
+      - name: Set up Node.js for master release regression gates
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Assemble and test injury animations and mechanics (required)
+      - name: Assemble and run master unit gates — map fixes, injury and mechanics (required)
         run: bash scripts/check-release.sh site
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
@@ -43,9 +43,9 @@ jobs:
       - name: Verify all 24 head injury animations at iPhone and Android viewport sizes
         timeout-minutes: 20
         run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" node scripts/check-mobile-head.cjs previews/latest-main mobile-head-results
-      - name: Verify all 24 athlete-selection celebrations and textured pedestal
+      - name: Master mobile map gate — five thumbnail pans in portrait and landscape + 24 athlete celebrations
         timeout-minutes: 12
-        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" JAYO_SCREENSHOT="mobile-head-results/selection-mobile-final.png" node scripts/check-mobile-selection.cjs previews/latest-main
+        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" JAYO_SCREENSHOT="mobile-head-results/selection-mobile-final.png" node tests/master-map-fixes.cjs --browser previews/latest-main
       - name: Upload mobile animation QA evidence
         if: always()
         uses: actions/upload-artifact@v4

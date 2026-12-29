@@ -13,5 +13,10 @@ if [ -d previews ]; then cp -R previews/. "$destination/"; fi
 for f in index.html app.js turn.js; do test -f "$destination/$f"; done
 # GitHub refuses files over 100 MB.
 test -z "$(find "$destination" -type f -size +95M)"
-for t in tests/*.cjs; do node "$t" "$destination"; done
+# Explicitly required; missing map tests must fail instead of disappearing from a glob.
+node tests/master-map-fixes.cjs "$destination"
+for t in tests/*.cjs; do
+  case "$t" in tests/master-map-fixes.cjs|tests/latest-main-arenas.cjs|tests/latest-main-arena-mobile-camera.cjs|tests/latest-main-arena-preview-transition.cjs) continue;; esac
+  node "$t" "$destination"
+done
 touch "$destination/.nojekyll"

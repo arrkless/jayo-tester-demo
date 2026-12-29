@@ -6,9 +6,9 @@ const T='men-golf-tiger-woods',H='men-soccer-erling-haaland',V='men-cricket-vira
 function game(width,ids=null,calm=false,decodeMode='immediate'){
  let timers=[],W=width<=760?width:width-40,docs={};const got=[],played=[];
  const el=(tag,over={})=>{const e=Object.assign({tag,q:{},children:[],dataset:{},attrs:{},style:{setProperty(){}},on:{},cls:new Set(),textContent:'',hidden:false,
-  classList:{add:c=>e.cls.add(c),remove:c=>e.cls.delete(c),toggle:(c,v)=>v?e.cls.add(c):e.cls.delete(c)},setAttribute(k,v){e.attrs[k]=String(v);},getAttribute:k=>e.attrs[k]??null,insertAdjacentHTML(){},
-  addEventListener(t,f){e.on[t]=f;},append(...x){for(const c of x){c.parentElement&&(c.parentElement.children=c.parentElement.children.filter(q=>q!==c));c.parentElement=e;e.children.push(c);}},focus(){},getBoundingClientRect:()=>({left:0,right:W,width:W,top:0,bottom:100}),
-  querySelector:k=>(e.q??={})[k]??=el(k),querySelectorAll:()=>[],get childElementCount(){return e.children.length;},get firstElementChild(){return e.children[0]||(e.append(el('b'),el('small')),e.children[0]);},get lastElementChild(){return e.children.at(-1);},set innerHTML(v){e.children=[];for(const _ of v.matchAll(/<i>/g))e.append(el('i'));}},over);return e;};
+  classList:{contains:c=>e.cls.has(c),add:c=>e.cls.add(c),remove:c=>e.cls.delete(c),toggle:(c,v)=>v?e.cls.add(c):e.cls.delete(c)},setAttribute(k,v){e.attrs[k]=String(v);},getAttribute:k=>e.attrs[k]??null,insertAdjacentHTML(){},
+  addEventListener(t,f){e.on[t]=f;},prepend(...x){for(const c of x){c.parentElement=e;e.children.unshift(c);}},append(...x){for(const c of x){c.parentElement&&(c.parentElement.children=c.parentElement.children.filter(q=>q!==c));c.parentElement=e;e.children.push(c);}},focus(){},getBoundingClientRect:()=>({left:0,right:W,width:W,top:0,bottom:100}),
+  querySelector:k=>k==='.sel-pedestal'?e.children.find(x=>x.className==='sel-pedestal')||null:(e.q??={})[k]??=el(k),querySelectorAll:()=>[],get childElementCount(){return e.children.length;},get firstElementChild(){return e.children[0]||(e.append(el('b'),el('small')),e.children[0]);},get lastElementChild(){return e.children.at(-1);},set innerHTML(v){e.children=[];for(const _ of v.matchAll(/<i>/g))e.append(el('i'));}},over);return e;};
  const html=read('index.html');ids??=[...html.matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]);
  const row=el('row',{clientWidth:W,scrollLeft:0,scrollWidth:100000,stuck:0,scrollTo({left,behavior}){if(this.stuck>0&&behavior==='smooth'){this.stuck--;return;}this.scrollLeft=left;}}),stage=el('stage');stage.append(row);
  const wide=W*(width<=760?.5:.26);
@@ -32,8 +32,8 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  const baked=manifest.arenaSelectorPreviews;
  assert.equal(baked.version,'arena-preview-4','map fixes: intentional preview revisions must update the cache contract');
  assert.deepEqual(baked.size,[1280,720]);assert.deepEqual(baked.assets.map(a=>a.id),ids);
- assert(read('index.html').includes('select.js?v='+baked.version+'"'),'stale arena selector JavaScript cache key');
- assert(read('index.html').includes('select.css?v='+baked.version+'"'),'stale arena selector CSS cache key');
+ assert(read('index.html').includes('select.js?v='+manifest.selectionMobile.version+'"'),'stale arena selector JavaScript cache key');
+ assert(read('index.html').includes('select.css?v='+manifest.selectionMobile.version+'"'),'stale arena selector CSS cache key');
  assert(/\.arena-big\s+\.arena-render\[hidden\]\s*\{[^}]*display\s*:\s*none\s*!important/.test(read('select.css')),'inactive frames must be hidden');
  assert(!/JAYOArena3D\?\.preview\(/.test(read('select.js')),'do not restore the picker image-to-WebGL handoff');
  // Map fixes: the 11-second camera-like pan is a compositor transform on the selected
@@ -111,7 +111,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
   const ids=[H,V,...Array.from({length:n-2},(_,i)=>'x'+i)],g=game(w,ids);g.open(true);g.tabs[4].onclick();
   assert(g.cards.length===n);assert(g.got.length<n||n<=4);
   for(const c of g.cards){c.onclick();assert.equal(g.S.state.picked,c.dataset.id);assert(Math.abs(g.row.scrollLeft-g.cards.indexOf(c)*g.w)<.01);assert.notEqual(...both(g));}
-  await new Promise(r=>setImmediate(r));assert.equal(new Set(g.got).size,g.got.length);assert(g.got.includes(g.cards.at(-1).dataset.id));assert(g.got.length<=(w<761?7:9));
+  while(g.tick());await new Promise(r=>setImmediate(r));assert.equal(new Set(g.got).size,g.got.length);assert(g.got.includes(g.cards.at(-1).dataset.id));assert(g.got.length<=(w<761?7:9));
  }
  assert(!/\b(rare|epic|legendary)\b/i.test(read('index.html').split('id="battle-root"')[0]),'no rarity labels');
  assert(/hudName\(a\.name\)/.test(read('app.js')),'long names are shortened in the health panels');
@@ -125,3 +125,4 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  assert(read('app.js').includes('setMap(pick.arena||map);newBattle()'));
  console.log('MAP FIXES PASS: 150 ordered preview pairs across 6 widths, 30 map-start paths, slow/cancelled/fallback decode, asset/cache provenance, 11-second pan and reduced motion, preserved fighter choices and battle routing');
 })().catch(e=>{console.error(e);process.exit(1)});
+

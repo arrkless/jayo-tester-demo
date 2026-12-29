@@ -707,9 +707,9 @@
     "fullRigAssetsUnchanged": true
   },
   "selectorCelebration": {
-    "version": "victory-spotlight-1",
+    "version": "selection-medium-2",
     "onceOnSelection": true,
-    "clip": "Existing athlete-specific win; shared Victory fallback",
+    "clip": "random eligible win clip once per settled selection; avoid immediate repeats; shared Victory fallback",
     "light": "Single fading upper spotlight, no strobe",
     "reducedMotion": "Static preview",
     "rigAssetsUnchanged": true,
@@ -719,7 +719,7 @@
     "version": "athlete-swipe-2",
     "stage": "continuous full-roster athlete carousel",
     "longHorizontalSwipe": "advance by drag distance across sports",
-    "shortHorizontalSwipe": "next or previous athlete; 16–26px threshold",
+    "shortHorizontalSwipe": "next or previous athlete; 16\u201326px threshold",
     "sportTabs": "jump shortcuts only",
     "direction": "left next; right previous",
     "noWrap": true,
@@ -844,5 +844,15 @@
       "reducedMotion": "static",
       "thumbnails": "static"
     }
+  },
+  "selectionMobile": {
+    "version": "selection-medium-2",
+    "mobileDprMoving": 1,
+    "mobileDprSettled": 1.5,
+    "battleAssetsUnchanged": true,
+    "mobilePreview": "selected full rig only; neighboring WebP stills; deferred decode on carousel settle",
+    "pedestal": "assets/select/pedestal-rare.webp",
+    "pedestalBytes": 15470,
+    "celebrations": "random per settled selection; exclude last when alternatives exist; Victory fallback; reduced motion supported"
   }
 }

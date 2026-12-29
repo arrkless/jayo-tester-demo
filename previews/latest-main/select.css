@@ -72,22 +72,6 @@ html.sel-open{overflow:hidden}
 .arena-big{position:absolute;inset:3px;background:#101a24;overflow:hidden;clip-path:polygon(25px 0,calc(100% - 25px) 0,100% 25px,100% calc(100% - 25px),calc(100% - 25px) 100%,25px 100%,0 calc(100% - 25px),0 25px)}
 .arena-big .arena-render{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
 .arena-big .arena-render[hidden]{display:none!important}
-/* Map fixes: restore the old 11-second gentle pan, but only animate the
-   already-decoded selected hero. Overscan prevents empty edges; no WebGL swap. */
-#opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden]){
- transform-origin:center;
- animation:arenaPreviewPan 11s ease-in-out infinite alternate;
- will-change:transform;
-}
-@keyframes arenaPreviewPan{
- from{transform:translate3d(-1.8%,0,0) scale(1.05)}
- to{transform:translate3d(1.8%,0,0) scale(1.05)}
-}
-@media (prefers-reduced-motion:reduce){
- #opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden]){
-  animation:none!important;transform:none!important;will-change:auto;
- }
-}
 .arena-name{position:absolute;z-index:2;left:0;bottom:0;display:flex;align-items:center;gap:12px;padding:16px 70px 20px 34px;background:linear-gradient(90deg,#05080dcc 60%,transparent);font-size:clamp(25px,3.7vw,54px);font-weight:900;font-style:italic;text-transform:uppercase;line-height:1}
 .arena-name::before{content:"";width:.34em;height:.86em;background:var(--lime);transform:skewX(-18deg)}
 .arena-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1vw,16px)}
@@ -158,4 +142,24 @@ html.sel-open{overflow:hidden}
  .arena-card b{font-size:clamp(11px,3.3vw,16px);min-height:2.6em;display:grid;place-items:center;padding:4px}
  .arena-card img{height:clamp(46px,10vh,86px)}
  .arena-name{font-size:clamp(22px,6vw,34px)}
+}
+
+
+/* Textured Meshy pedestal, baked at the unchanged selection-camera angle.
+   One 768px transparent image, shared by all cards; no GLB or GPU upload. */
+.sel-pedestal{display:block;position:absolute;left:calc(50% + var(--dx,0px));bottom:var(--pedestal-bottom,0px);width:var(--pedestal-width,100%);max-width:none;height:auto;transform:translateX(-50%);pointer-events:none;filter:brightness(var(--preview-bright,1))}
+
+/* Preserve the approved selected-arena camera-like preview pan. */
+#opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden]){
+ animation:arenaPreviewPan 11s ease-in-out infinite alternate;
+ will-change:transform;
+}
+@keyframes arenaPreviewPan{
+ from{transform:translate3d(-1.8%,0,0) scale(1.05)}
+ to{transform:translate3d(1.8%,0,0) scale(1.05)}
+}
+@media (prefers-reduced-motion:reduce){
+ #opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden]){
+ animation:none!important;transform:none!important;will-change:auto
+ }
 }

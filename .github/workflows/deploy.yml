@@ -43,6 +43,9 @@ jobs:
       - name: Verify all 24 head injury animations at iPhone and Android viewport sizes
         timeout-minutes: 20
         run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" node scripts/check-mobile-head.cjs previews/latest-main mobile-head-results
+      - name: Verify all 24 athlete-selection celebrations and textured pedestal
+        timeout-minutes: 12
+        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" JAYO_SCREENSHOT="mobile-head-results/selection-mobile-final.png" node scripts/check-mobile-selection.cjs previews/latest-main
       - name: Upload mobile animation QA evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -60,3 +63,4 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+

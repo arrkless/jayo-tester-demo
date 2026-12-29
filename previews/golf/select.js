@@ -197,7 +197,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   picked=want[active]=id;const a=athlete(id);
   for(const c of cards){const on=c.dataset.id===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;}
   for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='assets/faces/'+has+'.webp?v='+(has==='men-golf-tiger-woods'?'tiger-stance-1':'master18-1');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
-  who.firstElementChild.textContent=a.name;who.lastElementChild.textContent=a.role;
+  who.firstElementChild.textContent=a.name;who.lastElementChild.textContent=a.playstyle || a.role;
   [...dots.children].forEach((d,i)=>d.classList.toggle('on',i===index()));
   [...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===sportOf(id));b.setAttribute('aria-pressed',i===sportOf(id));});revealSport(sportOf(id));
  }

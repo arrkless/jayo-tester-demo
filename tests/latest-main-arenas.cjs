@@ -15,20 +15,24 @@ function game(width,ids=null,calm=false){
  const cards=ids.map(id=>{const c=el('card',{getBoundingClientRect:()=>({left:0,right:wide,width:wide,top:0,bottom:100})});c.dataset.id=id;c.querySelector('.sel-name b').textContent=id.split('-').pop();row.append(c);return c;});
  const boxes=['me','foe'].map(s=>{const b=el('box');b.dataset.slot=s;return b;}),rootEl=el('root'),q=rootEl.querySelector;
  rootEl.querySelector=k=>k==='.sel-row'?row:k==='.sel-stage'?stage:q(k);rootEl.querySelectorAll=k=>k==='.sel-card'?cards:k==='.vs-box'?boxes:[];
- const document={documentElement:el('html'),getElementById:id=>id==='opponentSelect'?rootEl:docs[id]??=el(id,{children:[el('span')]}),createElement:t=>el(t)};
- const previews=[],prepared=[];let previewStatus={ready:false,id:null};const win={JAYOArena3D:{preview:(host,id)=>previews.push(id),status:()=>previewStatus,stopPreview(){},prepare:id=>prepared.push(id)},JAYORigs:{set:(s,id)=>played.push(s+' '+id),preload:async()=>{},keepOnly:k=>played.push('keep '+k.length),lineup:()=>({gl:{},free(){},drop:id=>{got.splice(got.indexOf(id),1);},load:async id=>(got.push(id),{athlete:{id}})})}};
+ const decodes=[];const document={documentElement:el('html'),getElementById:id=>id==='opponentSelect'?rootEl:docs[id]??=el(id,{children:[el('span')]}),createElement:t=>el(t,t==='img'?{decode(){decodes.push(this.src);return Promise.resolve();}}:{})};
+ const previews=[],prepared=[],warmed=[];let previewStatus={ready:false,id:null};const win={JAYOArena3D:{preview:(host,id)=>previews.push(id),status:()=>previewStatus,stopPreview(){},warm:id=>warmed.push(id),prepare:id=>prepared.push(id)},JAYORigs:{set:(s,id)=>played.push(s+' '+id),preload:async()=>{},keepOnly:k=>played.push('keep '+k.length),lineup:()=>({gl:{},free(){},drop:id=>{got.splice(got.indexOf(id),1);},load:async id=>(got.push(id),{athlete:{id}})})}};
  const ctx=vm.createContext({window:win,document,matchMedia:()=>({matches:calm}),innerWidth:width,performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:f=>timers.push(f),clearTimeout(){timers=[];},console,setMap(){},map:{id:'jade'},rivals:[V],defaultIds:[H],Image:function(){return el('img');}});
  let src=read('select.js');if(ids.some(i=>i.startsWith('x')))src=src.replace('const STAND={','const STAND={...window.X,');
  vm.runInContext(read('data.js')+';for(let i=0;i<20;i++)ROSTER.push({id:"x"+i,name:"X "+i,role:"Guard",sport:i%2?"nba":"nfl"});'+src,ctx);
  const S=win.JAYOSelect;let out;const open=first=>{out=S.open(first);};
- return {S,row,cards:row.children,boxes,tabs:q('.sel-tabs').children,start:docs.selStart,back:docs.selBack,got,played,open,get out(){return out;},w:wide,previews,prepared,arenaCards:q('.arena-row').children,arenaHost:docs.arenaPreview,arenaName:docs.arenaPreviewName,stage,arrows:stage.children.filter(c=>c.cls.size||/arrow/.test(c.className||'')),
+ return {S,row,cards:row.children,boxes,tabs:q('.sel-tabs').children,start:docs.selStart,back:docs.selBack,got,played,open,get out(){return out;},w:wide,previews,prepared,warmed,decodes,arenaCards:q('.arena-row').children,arenaHost:docs.arenaPreview,arenaName:docs.arenaPreviewName,stage,arrows:stage.children.filter(c=>c.cls.size||/arrow/.test(c.className||'')),
   tick(){const t=timers;timers=[];t.forEach(f=>f());return t.length;},
   swipe(dx){const evt={button:0,isPrimary:true,pointerId:1,clientX:200,clientY:100,target:{closest:()=>null},cancelable:true,preventDefault(){}};stage.on.pointerdown(evt);stage.on.pointermove({...evt,clientX:200+dx});stage.on.pointerup({...evt,clientX:200+dx});this.tick();}};
 }
 const both=g=>[g.S.state.warrior,g.S.state.opponent];
 (async()=>{
  const ids=['sunstone','future','coliseum','jade','paradise'];
- const availability=JSON.parse(read('runtime-manifest.json')).arenaAvailability;
+ const manifest=JSON.parse(read('runtime-manifest.json')),availability=manifest.arenaAvailability;
+ const baked=manifest.arenaSelectorPreviews;
+ assert.equal(baked.version,'arena-preview-3');assert.deepEqual(baked.assets.map(a=>a.id),ids);
+ let bytes=0;for(const a of baked.assets){const file=fs.readFileSync(path.join(root,a.file));assert.equal(file.length,a.bytes);assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),a.sha256);bytes+=file.length;}
+ assert(bytes<650000,'all five mobile preview assets within 650 KB budget');
  assert.equal(availability.selectionEnabled,true);assert.deepEqual(availability.available.map(a=>a.id),ids);assert.deepEqual(availability.comingSoon,[]);
  for(const width of [320,390,430,768,1440]){
   const g=game(width);g.open(true);
@@ -42,9 +46,9 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
   g.swipe(g.w*2.1);assert.equal(g.S.state.picked,g.cards[Math.max(0,Math.min(g.cards.indexOf(d)+3,g.cards.length-1)-2)].dataset.id);
   golf.onclick();g.boxes[0].onclick();assert.equal(on(),0);assert.deepEqual(both(g),[H,T]);g.tabs[1].onclick();assert.deepEqual(both(g),[V,T]);
   g.boxes[1].onclick();assert.equal(on(),7);assert.deepEqual(both(g),[V,T]);
-  g.start.onclick();assert.equal(g.S.state.step,'arena');assert.equal(g.arenaCards.length,5);
+  g.start.onclick();assert.equal(g.S.state.step,'opponent');assert.equal(g.start.disabled,true);await new Promise(r=>setImmediate(r));assert.equal(g.S.state.step,'arena');assert.equal(g.start.disabled,false);assert.equal(g.arenaCards.length,5);assert.equal(g.decodes.length,10);assert.equal(g.arenaHost.dataset.previewMode,'baked');
   assert.deepEqual(g.arenaCards.map(c=>c.dataset.arena),ids);
-  for(const c of g.arenaCards){assert.equal(c.attrs.role,'radio');c.onclick();assert.equal(g.S.state.arena,c.dataset.arena);assert.equal(g.previews.at(-1),c.dataset.arena);assert(g.arenaHost.style.background.includes(c.dataset.arena+'.webp'));assert.equal(g.arenaCards.filter(c=>c.attrs['aria-checked']==='true').length,1);}
+  for(const c of g.arenaCards){assert.equal(c.attrs.role,'radio');c.onclick();assert.equal(g.S.state.arena,c.dataset.arena);assert.equal(g.previews.length,0);assert.equal(g.arenaHost.dataset.renderedArena,c.dataset.arena);const hero=g.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(hero.length,1);assert.equal(hero[0].dataset.arena,c.dataset.arena);assert.equal(hero[0].src,c.children[0].src);assert(hero[0].src.includes('/previews/'+c.dataset.arena+'.webp'));assert.equal(g.arenaCards.filter(c=>c.attrs['aria-checked']==='true').length,1);}
   assert.equal(g.S.state.arena,'paradise');g.arenaCards[4].onkeydown({key:'ArrowRight',preventDefault(){}});assert.equal(g.S.state.arena,'sunstone');
   g.back.onclick();assert.equal(g.S.state.step,'opponent');assert.deepEqual(both(g),[V,T]);assert.equal(g.prepared.at(-1),'jade');
   g.start.onclick();assert.equal(g.S.state.step,'arena');g.arenaCards[4].onclick();g.start.onclick();
@@ -74,5 +78,5 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  assert.equal(vm.runInContext('setMap("unavailable").id',ctx),'sunstone');assert.equal(grounded,11);
  assert(read('app.js').includes('setMap(pick?.arena||map);newBattle(true)'));
  assert(read('app.js').includes('setMap(pick.arena||map);newBattle()'));
- console.log('Arena selection: 5 widths, all 5 maps, 25 map-start paths, back/cancel, keyboard navigation, preserved fighter choices, continuous swipes, actual battle routing PASS');
+ console.log('Predecoded arena selection: 5 widths, all 5 maps, 25 map-start paths, back/cancel, keyboard navigation, preserved fighter choices, continuous swipes, actual battle routing PASS');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -3,9 +3,9 @@
 let rigOverhead=0; // 0 normal camera, 1 looking down (overhead.js)
 window.JAYORigs = (() => {
 const manifest={
-"men-cricket-jasprit-bumrah":"assets/rigs/Jasprit_Bumrah.glb.pack?v=four-release-1",
-"men-baseball-aaron-judge":"assets/rigs/Aaron_Judge.glb.pack?v=four-release-1",
-"men-baseball-mookie-betts":"assets/rigs/Mookie_Betts.glb.pack?v=four-release-1",
+"men-cricket-jasprit-bumrah":"assets/rigs/Jasprit_Bumrah.glb.pack?v=three-v5-polish-1",
+"men-baseball-aaron-judge":"assets/rigs/Aaron_Judge.glb.pack?v=three-v5-polish-1",
+"men-baseball-mookie-betts":"assets/rigs/Mookie_Betts.glb.pack?v=three-v5-polish-1",
 "men-gridiron-odell-beckham-jr":"assets/rigs/Odell_Beckham_Jr.glb.pack?v=four-release-1",
   "men-soccer-cristiano-ronaldo": "assets/rigs/Cristiano_Ronaldo.glb.pack?v=meshy75-jayo18-r1",
   "men-soccer-erling-haaland": "assets/rigs/Erling_Haaland.glb.pack?v=meshy75-jayo18-r2-ball-free",
@@ -458,7 +458,7 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
  const vertexCount=repaired?.count||j.accessors[prim.attributes.POSITION].count;
  let correctionBuffer=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
  let [indices,a]=acc(prim.indices),ib=keepBuffer();if(repaired?.v3){indices=repaired.indices;a={...a,count:indices.length,componentType:5125};}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,equipment:!!prim.extras?.jayoEquipment,skinRepair:!!repaired,surfaceRepair:!!repaired?.v3,topologyRepair:!!repaired?.topology,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
- const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}const authoredFour=j.extras?.jayoFourRelease?{...clips}:null;const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
+ const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}if(j.extras?.jayoGripLateralAxes)for(const n of ["All_Rise", "Baseball_Rally_Control", "Baseball_Rally_Ready", "Baseball_Rally_Return", "Bunt", "Bunt_Shot", "Capture_Control", "Capture_Ready", "Gap_Shot", "Glancing_Deflect", "High_Heat", "Home_Run", "Home_Run_Blast", "Idle", "Line_Drive", "Mookie_Magic", "Precision_Homer", "Pull_Shot", "Rally_Return", "Safety_Squeeze", "Swing_Miss", "Ultimate_Attack"])if(clips[n])clips[n].dualGrip=true;const authoredFour=j.extras?.jayoFourRelease?{...clips}:null;const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  // Haaland's idle is a continuous three-beat timeline instead of restarting
  // at the last authored frame (whose chest/head keys are not loop-closed).
  if(!authoredFour&&(athlete?.id===HAALAND||j.extras?.jayoRetarget)&&clips.Idle?.duration>0){
@@ -1399,7 +1399,7 @@ function chestCradle(model,values,idle,amount,kind='arm'){
  function pose(model,sourceClip,t,canonical=false){
  if(sourceClip.part){const v=pose(model,sourceClip.part,t,canonical),k=Math.min(1,(sourceClip.duration-t)/.24);return k>=1?v:blendPose(poseRaw(model,model.clips.Idle,0),v,k<=0?0:k*k*(3-2*k));}
  const raw=poseRaw(model,sourceClip,t);
- if(model.j.extras?.jayoFourRelease&&!sourceClip.procedural&&!sourceClip.choreo)return raw;
+ if(model.j.extras?.jayoFourRelease&&!sourceClip.procedural&&!sourceClip.choreo){if(sourceClip.dualGrip)raw.jayoDualGrip=true;return raw;}
  const arm=sourceClip===model.clips.Arm_Grab,limp=sourceClip===model.clips.Limp;
  if(arm||limp){const f=Math.max(0,Math.min(1,t/(sourceClip.duration||1))),envelope=Math.min(1,f/.22,(1-f)/.22),idle=poseRaw(model,model.clips.Idle,0);chestCradle(model,raw,idle,envelope*envelope*(3-2*envelope),arm?'arm':'leg');}
  const values=animeAttackPose(model,sourceClip,raw,t);
@@ -2009,7 +2009,12 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
  breathe();holdBatLow(hop);
  return {values,name,time,mix:mix*.30};
 }
-function skeleton(model,values){if(model.lefty)values=flip(model,values);let j=model.j;let matrices=[];function walk(i,p){let v=values[i],m=mul(p,trs(v.translation,v.rotation,v.scale));matrices[i]=m;for(let k of j.nodes[i].children||[])walk(k,m);}for(let root of j.scenes[j.scene||0].nodes)walk(root,I());let bones=new Float32Array(24*16);for(let k=0;k<24;k++)bones.set(k<model.skin.joints.length?mul(matrices[model.skin.joints[k]],model.ibm.slice(k*16,k*16+16)):I(),k*16);return bones;}
+function skeleton(model,values){const dualGrip=values.jayoDualGrip&&model.j.extras?.jayoGripLateralAxes;if(model.lefty)values=flip(model,values);let j=model.j;let matrices=[];function walk(i,p){let v=values[i],m=mul(p,trs(v.translation,v.rotation,v.scale));matrices[i]=m;for(let k of j.nodes[i].children||[])walk(k,m);}for(let root of j.scenes[j.scene||0].nodes)walk(root,I());
+ // V5 baseball equipment-only shaft lock: retarget the right grip axis to
+ // the two actual cavity centres after interpolation. No body skin weights
+ // are bound to grip.R on these two assets. One-hand/catch poses stay authored.
+ if(dualGrip){const a=matrices[13],b=matrices[9],d=sub([a[12],a[13],a[14]],[b[12],b[13],b[14]]);if(Math.hypot(...d)>.06){const y=norm(d),oldx=[a[0],a[1],a[2]],oldz=[a[8],a[9],a[10]],u=sub(oldx,y.map(q=>q*dot(oldx,y))),x=Math.hypot(...u)>.001?norm(u):norm(cross(y,oldz)),z=cross(x,y);a.set(x,0);a.set(y,4);a.set(z,8);}}
+ let bones=new Float32Array(24*16);for(let k=0;k<24;k++)bones.set(k<model.skin.joints.length?mul(matrices[model.skin.joints[k]],model.ibm.slice(k*16,k*16+16)):I(),k*16);return bones;}
 
  // Approved anime brake V3. Pure particle sampling; the transparent underlay
  // never participates in hitboxes, distances, input, timing or game state.

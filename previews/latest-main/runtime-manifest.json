@@ -1,5 +1,5 @@
 {
-  "build": "JAYO 24-athlete expansion / Rig V6 four-athlete corrective packs",
+  "build": "JAYO 24-athlete expansion / V5 three-athlete anatomy and polish",
   "engine": "Far Range Control S",
   "startUnits": 8,
   "rigs": [
@@ -147,31 +147,31 @@
       "runtimeID": "men-cricket-jasprit-bumrah",
       "name": "Jasprit_Bumrah",
       "file": "Jasprit_Bumrah.glb.pack",
-      "bytes": 1453375,
-      "sha256": "50b96e9048f164aed3caa2705b2b7e72c8ea3f5673e2141ff4c1216a3ff108c1",
+      "bytes": 1495935,
+      "sha256": "e1b8eb67e66f7f1a12ddbf971cf7ccc3c43c8e72a8ffa79227aa7801ebb42ef5",
       "correctiveFile": "Jasprit_Bumrah.jcm.pack",
-      "correctiveBytes": 30469,
-      "correctiveSHA256": "b9405ea85614e54cca92aeb6db22a1264a8573f90f97943aaec074b8a8262baa"
+      "correctiveBytes": 6388,
+      "correctiveSHA256": "8ea6cc2e6f50f07ec737dfc1c10f16e432ba06504f76804ce7568e69ceeb8bb1"
     },
     {
       "runtimeID": "men-baseball-aaron-judge",
       "name": "Aaron_Judge",
       "file": "Aaron_Judge.glb.pack",
-      "bytes": 1782705,
-      "sha256": "b1ac8a9be6da1ffbf86790f3a456cabd7fe94d6f7623c91a2407356da070558c",
+      "bytes": 1807072,
+      "sha256": "a4adfe07886382f9837009c08a479ecef2846cca06d6475f22174a0a72d28dc8",
       "correctiveFile": "Aaron_Judge.jcm.pack",
-      "correctiveBytes": 249698,
-      "correctiveSHA256": "8e111f2b90d4ccfd7de723d3254fca2cbaba3110f4c2e9202b41bbc1f899b6bb"
+      "correctiveBytes": 55783,
+      "correctiveSHA256": "d17d918ade8f79bc8008a10dc6dbb29b940888c4e67e712dae6fe5ba3ae12523"
     },
     {
       "runtimeID": "men-baseball-mookie-betts",
       "name": "Mookie_Betts",
       "file": "Mookie_Betts.glb.pack",
-      "bytes": 1558887,
-      "sha256": "a207dc23f8f2f7608bd4357a5fa4c6b96f30201f2c1ea5b2540409e06021021a",
+      "bytes": 1669644,
+      "sha256": "494875611853e4806da16731064b8e89a4170a474b03a73bdb4b921c8d7ed406",
       "correctiveFile": "Mookie_Betts.jcm.pack",
-      "correctiveBytes": 80801,
-      "correctiveSHA256": "cf237148e46238ddbabcb49c875c5d7ffd5a35a620d544023a80f1ef4a17f6be"
+      "correctiveBytes": 65133,
+      "correctiveSHA256": "8c8d33d7d2a807df728643a479d87210f904710c5339093559616cf65478ef41"
     },
     {
       "runtimeID": "men-gridiron-odell-beckham-jr",

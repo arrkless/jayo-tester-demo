@@ -70,8 +70,8 @@ html.sel-open{overflow:hidden}
 /* Notched corners: a lime plate with the picture inset by the line width. */
 .arena-frame{--n:26px;position:relative;min-height:0;background:var(--lime);clip-path:polygon(var(--n) 0,calc(100% - var(--n)) 0,100% var(--n),100% calc(100% - var(--n)),calc(100% - var(--n)) 100%,var(--n) 100%,0 calc(100% - var(--n)),0 var(--n))}
 .arena-big{position:absolute;inset:3px;background:#101a24;overflow:hidden;clip-path:polygon(25px 0,calc(100% - 25px) 0,100% 25px,100% calc(100% - 25px),calc(100% - 25px) 100%,25px 100%,0 calc(100% - 25px),0 25px)}
-.arena-big .arena-3d{position:absolute;inset:0;width:100%;height:100%;opacity:0}
-.arena-big .arena-3d.on{opacity:1}
+.arena-big .arena-render{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
+.arena-big .arena-render[hidden]{display:none!important}
 .arena-name{position:absolute;z-index:2;left:0;bottom:0;display:flex;align-items:center;gap:12px;padding:16px 70px 20px 34px;background:linear-gradient(90deg,#05080dcc 60%,transparent);font-size:clamp(25px,3.7vw,54px);font-weight:900;font-style:italic;text-transform:uppercase;line-height:1}
 .arena-name::before{content:"";width:.34em;height:.86em;background:var(--lime);transform:skewX(-18deg)}
 .arena-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1vw,16px)}

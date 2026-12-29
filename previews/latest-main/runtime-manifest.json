@@ -793,5 +793,47 @@
     "threeVersusThreeUnchanged": true,
     "newPairs": 86,
     "oldPairTariffsPreserved": true
+  },
+  "arenaSelectorPreviews": {
+    "version": "arena-preview-3",
+    "mode": "predecoded Blender renders of the shipping mobile GLBs",
+    "size": [
+      1280,
+      720
+    ],
+    "selection": "synchronous pre-mounted frame; no WebGL preview or image-to-canvas handoff",
+    "battleRenderer": "unchanged; selected GLB is prewarmed after 450ms of stable selection",
+    "assets": [
+      {
+        "id": "sunstone",
+        "file": "assets/arenas/previews/sunstone.webp",
+        "bytes": 115722,
+        "sha256": "e97643ac48060732b417a790ab20a8314e982d5fe3eaeeb64d8a743327a150fa"
+      },
+      {
+        "id": "future",
+        "file": "assets/arenas/previews/future.webp",
+        "bytes": 91262,
+        "sha256": "d26be77072ff1a232ddf12516f0219fc2253eb03ffe51342953dcc000dfa8a7e"
+      },
+      {
+        "id": "coliseum",
+        "file": "assets/arenas/previews/coliseum.webp",
+        "bytes": 90164,
+        "sha256": "7fdd40f3be6f252e51e02580445754ffec53b89bb5c0792b5d07382d124a04eb"
+      },
+      {
+        "id": "jade",
+        "file": "assets/arenas/previews/jade.webp",
+        "bytes": 127032,
+        "sha256": "19ef9435ecdfd5a3230aa0729598a65a56aa09d98a31c4d6ba8a5474950fea20"
+      },
+      {
+        "id": "paradise",
+        "file": "assets/arenas/previews/paradise.webp",
+        "bytes": 100334,
+        "sha256": "e453a3c70db6fd279a8fe29586d20e2901766e649fc72d2ca0116a53fba682d1"
+      }
+    ]
   }
 }

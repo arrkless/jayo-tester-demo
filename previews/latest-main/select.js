@@ -216,28 +216,44 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   c.onkeydown=e=>{const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d)return;e.preventDefault();pick(shown[(index()+d+shown.length)%shown.length].dataset.id,true);};
  });
 
- // One live arena canvas, loaded on demand. The correct still stays visible until its 3D scene is ready.
+ // Rendered from the shipping GLBs: all five frames are decoded before the arena picker opens.
+ // Keep the frames mounted so switching maps never swaps a canvas, uploads meshes, or paints a placeholder.
  const arenaRow=root.querySelector('.arena-row'),arenaHost=document.getElementById('arenaPreview'),arenaName=document.getElementById('arenaPreviewName');
- const availableArenas=ARENAS.filter(a=>a.available&&!a.comingSoon),arenaCards=[];
+ const availableArenas=ARENAS.filter(a=>a.available&&!a.comingSoon),arenaCards=[],arenaFrames=new Map(),arenaPairs=[];
  const arenaAsset=id=>'assets/arenas/'+id+'.webp?v='+({sunstone:7,future:9,coliseum:10,jade:8,paradise:9}[id]||7);
- function stopArenaPreview(){arenaHost.dataset.loading="true";window.JAYOArena3D?.stopPreview();}
+ const previewAsset=id=>'assets/arenas/previews/'+id+'.webp?v=1';
+ let previewsReady=false,previewLoading=null,previewTicket=0,arenaWarmTimer;
+ arenaHost.dataset.previewMode='baked';arenaHost.dataset.loading='true';
+ function decodeFrame(img){return typeof img.decode==='function'?img.decode():Promise.resolve();}
+ function warmArenaPreviews(){
+  if(!previewLoading)previewLoading=Promise.all(arenaPairs.map(async({id,hero,thumb})=>{
+   try{await Promise.all([decodeFrame(hero),decodeFrame(thumb)]);}
+   catch(e){hero.src=thumb.src=arenaAsset(id);try{await Promise.all([decodeFrame(hero),decodeFrame(thumb)]);}catch(e){console.warn('Arena preview unavailable',id,e);}}
+  })).then(()=>{previewsReady=true;arenaHost.dataset.loading='false';});
+  return previewLoading;
+ }
+ function stopArenaPreview(){clearTimeout(arenaWarmTimer);previewTicket++;start.disabled=false;}
  function chooseArena(id,focus=false){
   const a=availableArenas.find(a=>a.id===id);if(!a)return;
-  // Hide the preceding canvas before changing the label or requesting a model.
-  arenaHost.dataset.loading='true';arenaHost.style.background='#101a24 url("'+arenaAsset(id)+'") center/cover';
-  arena=a.id;arenaName.textContent=a.name;
+  arena=a.id;arenaName.textContent=a.name;arenaHost.dataset.renderedArena=id;
+  for(const [key,img] of arenaFrames)img.hidden=key!==id;
   for(const c of arenaCards){const on=c.dataset.arena===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;if(on&&focus)c.focus();}
-  // The renderer reveals its canvas only after it paints the requested arena.
-  window.JAYOArena3D?.preview(arenaHost,id);
+  // Fetch the chosen battle model only after the selection settles; no preview GPU work.
+  clearTimeout(arenaWarmTimer);
+  arenaWarmTimer=setTimeout(()=>{if(step==='arena'&&arena===id)window.JAYOArena3D?.warm(id);},450);
  }
  for(const a of availableArenas){
-  const c=document.createElement('button'),img=document.createElement('img'),label=document.createElement('b');
+  const c=document.createElement('button'),img=document.createElement('img'),hero=document.createElement('img'),label=document.createElement('b');
   c.type='button';c.className='arena-card';c.dataset.arena=a.id;c.setAttribute('role','radio');c.setAttribute('aria-label',a.name);
-  c.setAttribute('aria-checked','false');c.tabIndex=-1;img.src=arenaAsset(a.id);img.alt='';img.loading='eager';img.decoding='async';img.fetchPriority='low';label.textContent=a.name;
+  c.setAttribute('aria-checked','false');c.tabIndex=-1;
+  hero.className='arena-render';hero.dataset.arena=a.id;hero.hidden=true;
+  for(const frame of [hero,img]){frame.alt='';frame.loading='eager';frame.decoding='async';frame.fetchPriority='low';frame.src=previewAsset(a.id);}
+  arenaHost.append(hero);arenaFrames.set(a.id,hero);arenaPairs.push({id:a.id,hero,thumb:img});label.textContent=a.name;
   c.append(img,label);c.onclick=()=>chooseArena(a.id);
   c.onkeydown=e=>{const delta={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!delta)return;e.preventDefault();chooseArena(availableArenas[(availableArenas.indexOf(a)+delta+availableArenas.length)%availableArenas.length].id,true);};
   arenaCards.push(c);arenaRow.append(c);
  }
+ warmArenaPreviews();
  function show(){step='opponent';root.dataset.step='opponent';title.textContent='Choose your battle';start.firstElementChild.textContent='Choose arena';back.hidden=!cancelable;back.setAttribute('aria-label','Back to battle');root.scrollTop=0;stopArenaPreview();}
  function showArena(){
   clearSwipe();clearTimeout(timer);step='arena';root.dataset.step='arena';title.textContent='Choose your arena';start.firstElementChild.textContent='Start battle';back.hidden=false;back.setAttribute('aria-label','Back to fighters');root.scrollTop=0;chooseArena(arena);
@@ -248,7 +264,12 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   const r=resolve;resolve=null;r?.(id);
  }
  start.onclick=()=>{
-  if(step==='opponent'){showArena();return;}
+  if(step==='opponent'){
+   if(previewsReady){showArena();return;}
+   const ticket=++previewTicket;start.disabled=true;start.firstElementChild.textContent='Loading arenas…';
+   warmArenaPreviews().then(()=>{if(ticket!==previewTicket||step!=='opponent'||!resolve)return;start.disabled=false;showArena();});
+   return;
+  }
   const both={me:holds('me'),foe:holds('foe'),arena};window.JAYORigs.set('p',both.me);window.JAYORigs.set('e',both.foe);stopArenaPreview();window.JAYORigs.keepOnly([both.me,both.foe]);done(both);
  };
  back.onclick=()=>{

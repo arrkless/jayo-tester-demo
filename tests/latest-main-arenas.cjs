@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(path.join(process.argv[2]||'site','latest-main')),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const T='men-golf-tiger-woods',H='men-soccer-erling-haaland',V='men-cricket-virat-kohli',D='men-soccer-virgil-van-dijk',G='men-soccer-gianluigi-donnarumma';
-function game(width,ids=null,calm=false){
+function game(width,ids=null,calm=false,decodeMode='immediate'){
  let timers=[],W=width<=760?width:width-40,docs={};const got=[],played=[];
  const el=(tag,over={})=>{const e=Object.assign({tag,q:{},children:[],dataset:{},attrs:{},style:{setProperty(){}},on:{},cls:new Set(),textContent:'',hidden:false,
   classList:{add:c=>e.cls.add(c),remove:c=>e.cls.delete(c),toggle:(c,v)=>v?e.cls.add(c):e.cls.delete(c)},setAttribute(k,v){e.attrs[k]=String(v);},getAttribute:k=>e.attrs[k]??null,insertAdjacentHTML(){},
@@ -15,13 +15,13 @@ function game(width,ids=null,calm=false){
  const cards=ids.map(id=>{const c=el('card',{getBoundingClientRect:()=>({left:0,right:wide,width:wide,top:0,bottom:100})});c.dataset.id=id;c.querySelector('.sel-name b').textContent=id.split('-').pop();row.append(c);return c;});
  const boxes=['me','foe'].map(s=>{const b=el('box');b.dataset.slot=s;return b;}),rootEl=el('root'),q=rootEl.querySelector;
  rootEl.querySelector=k=>k==='.sel-row'?row:k==='.sel-stage'?stage:q(k);rootEl.querySelectorAll=k=>k==='.sel-card'?cards:k==='.vs-box'?boxes:[];
- const decodes=[];const document={documentElement:el('html'),getElementById:id=>id==='opponentSelect'?rootEl:docs[id]??=el(id,{children:[el('span')]}),createElement:t=>el(t,t==='img'?{decode(){decodes.push(this.src);return Promise.resolve();}}:{})};
+ const decodes=[],pending=[];const document={documentElement:el('html'),getElementById:id=>id==='opponentSelect'?rootEl:docs[id]??=el(id,{children:[el('span')]}),createElement:t=>el(t,t==='img'?{decode(){decodes.push(this.src);if(decodeMode==='controlled')return new Promise(resolve=>pending.push(resolve));if(decodeMode==='fallback'&&this.src.includes('/previews/'))return Promise.reject(Error('test: baked image unavailable'));return Promise.resolve();}}:{})};
  const previews=[],prepared=[],warmed=[];let previewStatus={ready:false,id:null};const win={JAYOArena3D:{preview:(host,id)=>previews.push(id),status:()=>previewStatus,stopPreview(){},warm:id=>warmed.push(id),prepare:id=>prepared.push(id)},JAYORigs:{set:(s,id)=>played.push(s+' '+id),preload:async()=>{},keepOnly:k=>played.push('keep '+k.length),lineup:()=>({gl:{},free(){},drop:id=>{got.splice(got.indexOf(id),1);},load:async id=>(got.push(id),{athlete:{id}})})}};
  const ctx=vm.createContext({window:win,document,matchMedia:()=>({matches:calm}),innerWidth:width,performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:f=>timers.push(f),clearTimeout(){timers=[];},console,setMap(){},map:{id:'jade'},rivals:[V],defaultIds:[H],Image:function(){return el('img');}});
  let src=read('select.js');if(ids.some(i=>i.startsWith('x')))src=src.replace('const STAND={','const STAND={...window.X,');
  vm.runInContext(read('data.js')+';for(let i=0;i<20;i++)ROSTER.push({id:"x"+i,name:"X "+i,role:"Guard",sport:i%2?"nba":"nfl"});'+src,ctx);
  const S=win.JAYOSelect;let out;const open=first=>{out=S.open(first);};
- return {S,row,cards:row.children,boxes,tabs:q('.sel-tabs').children,start:docs.selStart,back:docs.selBack,got,played,open,get out(){return out;},w:wide,previews,prepared,warmed,decodes,arenaCards:q('.arena-row').children,arenaHost:docs.arenaPreview,arenaName:docs.arenaPreviewName,stage,arrows:stage.children.filter(c=>c.cls.size||/arrow/.test(c.className||'')),
+ return {S,row,cards:row.children,boxes,tabs:q('.sel-tabs').children,start:docs.selStart,back:docs.selBack,got,played,open,get out(){return out;},w:wide,previews,prepared,warmed,decodes,pending,arenaCards:q('.arena-row').children,arenaHost:docs.arenaPreview,arenaName:docs.arenaPreviewName,stage,arrows:stage.children.filter(c=>c.cls.size||/arrow/.test(c.className||'')),
   tick(){const t=timers;timers=[];t.forEach(f=>f());return t.length;},
   swipe(dx){const evt={button:0,isPrimary:true,pointerId:1,clientX:200,clientY:100,target:{closest:()=>null},cancelable:true,preventDefault(){}};stage.on.pointerdown(evt);stage.on.pointermove({...evt,clientX:200+dx});stage.on.pointerup({...evt,clientX:200+dx});this.tick();}};
 }
@@ -30,11 +30,20 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  const ids=['sunstone','future','coliseum','jade','paradise'];
  const manifest=JSON.parse(read('runtime-manifest.json')),availability=manifest.arenaAvailability;
  const baked=manifest.arenaSelectorPreviews;
- assert.equal(baked.version,'arena-preview-3');assert.deepEqual(baked.assets.map(a=>a.id),ids);
- let bytes=0;for(const a of baked.assets){const file=fs.readFileSync(path.join(root,a.file));assert.equal(file.length,a.bytes);assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),a.sha256);bytes+=file.length;}
+ assert.equal(baked.version,'arena-preview-3','map fixes: intentional preview revisions must update the cache contract');
+ assert.deepEqual(baked.size,[1280,720]);assert.deepEqual(baked.assets.map(a=>a.id),ids);
+ assert(read('index.html').includes('select.js?v='+baked.version+'"'),'stale arena selector JavaScript cache key');
+ assert(read('index.html').includes('select.css?v='+baked.version+'"'),'stale arena selector CSS cache key');
+ assert(/\.arena-big\s+\.arena-render\[hidden\]\s*\{[^}]*display\s*:\s*none\s*!important/.test(read('select.css')),'inactive frames must be hidden');
+ assert(!/JAYOArena3D\?\.preview\(/.test(read('select.js')),'do not restore the picker image-to-WebGL handoff');
+ // Map fixes baseline: a deliberate arena GLB edit must regenerate its preview and update this fingerprint.
+ const sourceGlbSha256={"sunstone":"a1e523e6d5b3096443c32d4e2777de176826a6ffddaabeff7b47c7c9d0022acf","future":"b3dd0a5b65569db744061e4d0af00f7b5ea6530d4cc1a6f3f8d91a08012dc9b9","coliseum":"3381815f2cd2f4aa25262225bcd98ed238a02eab808761d285af7108b5bab2c9","jade":"8226c9f023dadf5baf9db28a76d4c1e632d057347fa915b9b74a851e80290aa9","paradise":"0f1cafabf37f7eb34a1fcf50fe8453ace2e9e96ef65153c87d03c80262540fb9"};
+ let bytes=0;for(const a of baked.assets){const file=fs.readFileSync(path.join(root,a.file));assert.equal(file.length,a.bytes);assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),a.sha256);bytes+=file.length;
+ const glb=fs.readFileSync(path.join(root,'assets/arenas/'+a.id+'.glb'));
+ assert.equal(require('node:crypto').createHash('sha256').update(glb).digest('hex'),sourceGlbSha256[a.id],'arena GLB changed: rebake preview and update provenance for '+a.id);}
  assert(bytes<650000,'all five mobile preview assets within 650 KB budget');
  assert.equal(availability.selectionEnabled,true);assert.deepEqual(availability.available.map(a=>a.id),ids);assert.deepEqual(availability.comingSoon,[]);
- for(const width of [320,390,430,768,1440]){
+ let orderedPairs=0;for(const width of [320,390,430,768,844,1440]){
   const g=game(width);g.open(true);
   const on=()=>[...g.tabs].findIndex(b=>b.cls.has('on'));
   assert.deepEqual(both(g),[H,V]);assert.equal(on(),1);assert(g.cards.every(c=>!c.hidden));assert(g.arrows.every(b=>!b.hidden));
@@ -48,7 +57,16 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
   g.boxes[1].onclick();assert.equal(on(),7);assert.deepEqual(both(g),[V,T]);
   g.start.onclick();assert.equal(g.S.state.step,'opponent');assert.equal(g.start.disabled,true);await new Promise(r=>setImmediate(r));assert.equal(g.S.state.step,'arena');assert.equal(g.start.disabled,false);assert.equal(g.arenaCards.length,5);assert.equal(g.decodes.length,10);assert.equal(g.arenaHost.dataset.previewMode,'baked');
   assert.deepEqual(g.arenaCards.map(c=>c.dataset.arena),ids);
-  for(const c of g.arenaCards){assert.equal(c.attrs.role,'radio');c.onclick();assert.equal(g.S.state.arena,c.dataset.arena);assert.equal(g.previews.length,0);assert.equal(g.arenaHost.dataset.renderedArena,c.dataset.arena);const hero=g.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(hero.length,1);assert.equal(hero[0].dataset.arena,c.dataset.arena);assert.equal(hero[0].src,c.children[0].src);assert(hero[0].src.includes('/previews/'+c.dataset.arena+'.webp'));assert.equal(g.arenaCards.filter(c=>c.attrs['aria-checked']==='true').length,1);}
+  const mounted=g.arenaHost.children.filter(x=>x.className==='arena-render');
+  assert.equal(mounted.length,5);
+  const verify=(c)=>{const id=c.dataset.arena;assert.equal(c.attrs.role,'radio');assert.equal(g.S.state.arena,id);assert.equal(g.previews.length,0,'no preview WebGL canvas requests');assert.equal(g.arenaHost.dataset.renderedArena,id);
+   const hero=g.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(hero.length,1);assert.equal(hero[0],mounted.find(x=>x.dataset.arena===id));assert.equal(hero[0].src,c.children[0].src);assert(hero[0].src.includes('/previews/'+id+'.webp'));
+   assert.equal(g.arenaName.textContent,c.attrs['aria-label']);assert.deepEqual(g.arenaCards.filter(x=>x.attrs['aria-checked']==='true'),[c]);assert.equal(g.arenaHost.dataset.loading,'false');
+   assert.deepEqual(g.arenaHost.children.filter(x=>x.className==='arena-render'),mounted,'do not recreate preview DOM on tap');};
+  const prewarmCount=g.warmed.length;
+  for(const a of g.arenaCards)for(const b of g.arenaCards){a.onclick();verify(a);b.onclick();verify(b);orderedPairs++;}
+  assert.equal(g.decodes.length,10,'selection never initiates new decodes');assert.equal(g.warmed.length,prewarmCount,'rapid taps must not prewarm every model');
+  g.tick();assert.deepEqual(g.warmed.slice(prewarmCount),['paradise'],'only settled map prewarms battle model');
   assert.equal(g.S.state.arena,'paradise');g.arenaCards[4].onkeydown({key:'ArrowRight',preventDefault(){}});assert.equal(g.S.state.arena,'sunstone');
   g.back.onclick();assert.equal(g.S.state.step,'opponent');assert.deepEqual(both(g),[V,T]);assert.equal(g.prepared.at(-1),'jade');
   g.start.onclick();assert.equal(g.S.state.step,'arena');g.arenaCards[4].onclick();g.start.onclick();
@@ -56,6 +74,20 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
   for(const id of ids){g.open(false);g.start.onclick();assert.equal(g.S.state.arena,'jade');g.arenaCards.find(c=>c.dataset.arena===id).onclick();g.start.onclick();assert.equal((await g.out).arena,id);}
   g.open(false);g.start.onclick();g.arenaCards[0].onclick();g.back.onclick();g.back.onclick();assert.equal(await g.out,null);assert.equal(g.prepared.at(-1),'jade');
  }
+ assert.equal(orderedPairs,150,'all 25 ordered pairs across 6 widths');
+ // Delayed decode: don't expose the picker until ALL ten card/hero decode promises finish.
+ const cold=game(390,null,false,'controlled');cold.open(true);cold.start.onclick();
+ assert.equal(cold.S.state.step,'opponent');assert.equal(cold.start.disabled,true);assert.equal(cold.pending.length,10);
+ cold.pending.slice(0,9).forEach(r=>r());await new Promise(r=>setImmediate(r));assert.equal(cold.S.state.step,'opponent');assert.equal(cold.arenaHost.dataset.loading,'true');
+ cold.pending[9]();await new Promise(r=>setImmediate(r));assert.equal(cold.S.state.step,'arena');assert.equal(cold.start.disabled,false);assert.equal(cold.previews.length,0);
+ // Back while loading: a late decode MUST NOT reopen a cancelled selector.
+ const cancelled=game(390,null,false,'controlled');cancelled.open(false);cancelled.start.onclick();cancelled.back.onclick();
+ assert.equal(await cancelled.out,null);cancelled.pending.forEach(r=>r());await new Promise(r=>setImmediate(r));assert.equal(cancelled.S.state.open,false);assert.equal(cancelled.S.state.step,'opponent');
+ cancelled.open(false);cancelled.start.onclick();assert.equal(cancelled.S.state.step,'arena');
+ // A decode failure stays on one matching legacy still; never swap to a live canvas.
+ const fallback=game(390,null,false,'fallback');fallback.open(true);fallback.start.onclick();await new Promise(r=>setImmediate(r));
+ assert.equal(fallback.S.state.step,'arena');assert.equal(fallback.decodes.length,20);
+ for(const c of fallback.arenaCards){c.onclick();const frame=fallback.arenaHost.children.filter(x=>x.className==='arena-render'&&!x.hidden);assert.equal(frame.length,1);assert.equal(frame[0].src,c.children[0].src);assert(frame[0].src.includes('/arenas/'+c.dataset.arena+'.webp'));assert.equal(fallback.previews.length,0);}
  // Stale scroll-settling frames and retargeting must not change the chosen athlete.
  for(const width of [390,1440])for(const stuck of [1,2,9]){
   const g=game(width);g.open(true);g.tabs[0].onclick();while(g.tick());
@@ -78,5 +110,5 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  assert.equal(vm.runInContext('setMap("unavailable").id',ctx),'sunstone');assert.equal(grounded,11);
  assert(read('app.js').includes('setMap(pick?.arena||map);newBattle(true)'));
  assert(read('app.js').includes('setMap(pick.arena||map);newBattle()'));
- console.log('Predecoded arena selection: 5 widths, all 5 maps, 25 map-start paths, back/cancel, keyboard navigation, preserved fighter choices, continuous swipes, actual battle routing PASS');
+ console.log('MAP FIXES PASS: 150 ordered preview pairs across 6 widths, 30 map-start paths, slow/cancelled/fallback decode, asset/cache provenance, preserved fighter choices and battle routing');
 })().catch(e=>{console.error(e);process.exit(1)});

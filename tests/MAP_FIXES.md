@@ -1,0 +1,24 @@
+# Map fixes — required release regression gate
+
+Do not remove, skip or weaken these checks when updating athletes, gameplay or arena assets. The tester hosting workflow runs the public copies before publishing; the master repository's Map fixes check runs the corresponding tests on main pushes and pull requests.
+
+| Check | Master test | Tester deployment test |
+| --- | --- | --- |
+| Preview first-frame, asset and routing | `web-demo/choose-opponent/tests/choose-screen.cjs` | `tests/latest-main-arenas.cjs` |
+| Camera clipping / cutaways / geometry | `web-demo/choose-opponent/tests/arena-mobile-camera.cjs` | `tests/latest-main-arena-mobile-camera.cjs` |
+| Renderer preview/battle handoff / obsolete requests | `web-demo/choose-opponent/tests/arena-preview-transition.cjs` | `tests/latest-main-arena-preview-transition.cjs` |
+
+Protected contract:
+- All five arenas unlocked: Sunstone Ruins, Future City, Sky Coliseum, Jade Summit, Paradise Pier.
+- Decode all five actual-model WebP card and hero pairs before opening the arena picker. Keep exactly one matching mounted hero, selected label and radio state; never swap a static image for a live WebGL preview on tap. Only a settled selection prewarms the battle GLB.
+- 150 ordered map transitions at six widths; all 30 map-start paths; delayed decode, cancellation, failure fallback, rapid taps, keyboard and back navigation. Cache-key and preview file integrity checks; GLB fingerprints prevent an arena being replaced without explicitly rebaking its preview. Total preview transfer budget 650,000 bytes.
+- Run camera clearance at nine battle viewport sizes, including actual 376 × 509 portrait and 613 × 304 landscape canvas sizes; all five maps with swept fighter positions, distances and headings. Confirm protected floor/sky geometry, triangle preservation, fixed lens, no foreground obstruction or fighter sightline occlusion from eligible retained cutaway geometry, no full-arena cut, and mobile budgets of at most 200,000 triangles and 40 visible draw calls.
+- Preserve the original renderer tests: one live battle arena, no stale frame on switching, safe GLB decode/upload, and valid geometry draws.
+
+For an intentional arena redesign, regenerate the corresponding real-GLB preview, update its manifest asset hash and byte count and the map-fixes GLB fingerprint, then run all three checks. Do not simply update the fingerprint against an unchanged preview. For an intentional preview-cache revision, change the manifest and both selector cache keys together and update the test contract deliberately.
+
+## Manual browser smoke gate
+
+Before approving a public release, open the deployed build, confirm the selector cache key and all five images are decoded; test all 25 ordered map pairs in 320 × 568, 390 × 844 and 844 × 390 viewports. Start each arena in portrait and landscape; move left/right around the ring, verify the live frame matches the arena, cutaway masks react, and WebGL reports no error or lost context. Inspect camera framing and keep a physical-phone performance check separate from browser emulation.
+
+Verified December 29, 2026 on the published 24-athlete build: 75/75 live browser preview transitions; 10/10 battle configurations; 0 WebGL errors or lost contexts in sampled camera movements. This does not claim coverage of every possible visual state on physical phones.

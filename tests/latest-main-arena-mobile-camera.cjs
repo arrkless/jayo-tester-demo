@@ -24,7 +24,7 @@ for(const id of ids){
  assert(bounds.length>0);
  let intactDraws=0,intactTriangles=0;C.visibleRuns(sections,0,(_s,count)=>{intactDraws++;intactTriangles+=count/3;});assert.equal(intactDraws,originalDraws);assert.equal(intactTriangles,total);assert.equal(C.mask(null,0,null,bounds),0);const setupMs=performance.now()-start;
  let cases=0,hidden=0,clear=0,seen=0,fullCut=0,peakDraws=0,peakTriangles=0;
- const timings=[],unit=O.floorUnit(id),dims=[[320,300],[360,500],[390,338],[390,590],[430,360],[420,644],[844,235]],hist=new Array(allMask+1).fill(0);
+ const timings=[],unit=O.floorUnit(id),dims=[[320,300],[360,500],[376,509],[390,338],[390,590],[430,360],[420,644],[613,304],[844,235]],hist=new Array(allMask+1).fill(0);
  for(const [w,h] of dims)for(const r of [0,2,4,6,8.2])for(let k=0;k<24;k++){
   const a=k*Math.PI/12,p={x:r*Math.cos(a),z:r*Math.sin(a)};
   for(let j=0;j<24;j++)for(const d of [2.5,4,7.5,10,14]){
@@ -42,7 +42,7 @@ for(const id of ids){
    peakDraws=Math.max(peakDraws,draws);peakTriangles=Math.max(peakTriangles,triangles);
   }
  }
- assert(hidden>0);assert.equal(fullCut,0,'all cutaway sectors cut simultaneously');assert(peakTriangles<=total);
+ assert(hidden>0);assert.equal(fullCut,0,'all cutaway sectors cut simultaneously');assert(peakTriangles<=total);assert(total<=200000,'mobile map triangle budget');assert(peakDraws<=40,'mobile visible draw-call budget');
  timings.sort((a,b)=>a-b);
  const res={id,eligible,triangles:total,originalDraws,partitionedSections:sections.length,bounds:bounds.length,setupAndTriangleAuditMs:+setupMs.toFixed(2),cases,hidden,clear,sectors,activeSectorBits:seen,peakDraws,peakTriangles,p95CutawayMs:+timings[Math.ceil(timings.length*.95)-1].toFixed(3),maxCutawayMs:+timings.at(-1).toFixed(3),viewports:dims};
  results.push(res);console.log(JSON.stringify(res));

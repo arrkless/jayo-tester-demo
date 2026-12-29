@@ -380,29 +380,37 @@
   },
   "arenaAvailability": {
     "active": "sunstone",
-    "selectionEnabled": false,
-    "comingSoon": [
+    "selectionEnabled": true,
+    "available": [
+      {
+        "id": "sunstone",
+        "name": "Sunstone Ruins",
+        "status": "Available"
+      },
       {
         "id": "future",
         "name": "Future City",
-        "status": "Coming Soon"
+        "status": "Available"
       },
       {
         "id": "coliseum",
         "name": "Sky Coliseum",
-        "status": "Coming Soon"
+        "status": "Available"
       },
       {
         "id": "jade",
         "name": "Jade Summit",
-        "status": "Coming Soon"
+        "status": "Available"
       },
       {
         "id": "paradise",
         "name": "Paradise Pier",
-        "status": "Coming Soon"
+        "status": "Available"
       }
-    ]
+    ],
+    "comingSoon": [],
+    "preview": "Single shared 3D canvas; on-demand arena load, static fallback while loading",
+    "selectionVersion": "arena-unlock-1"
   },
   "selectionPose": {
     "Tiger_Woods": "upright club-side stance",
@@ -672,10 +680,17 @@
   },
   "cameraCutaway": {
     "version": "cutaway-2",
-    "arena": "sunstone",
+    "arena": "all",
     "camera": "fixed lower 4.8-unit height, 12.2-unit distance, 55-degree duel",
     "occlusion": "eight architectural sectors; full foreground frustum and fighter sightlines",
-    "overview": "full arena"
+    "overview": "full arena",
+    "arenas": [
+      "sunstone",
+      "future",
+      "coliseum",
+      "jade",
+      "paradise"
+    ]
   },
   "freeLocomotion": {
     "version": "locomotion-2",

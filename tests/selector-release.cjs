@@ -22,7 +22,8 @@ for(const [root,expected] of [[master,18],[golf,19]]){
   const b=fs.readFileSync(path.join(root,'assets','rigs',r.file));assert.equal(b.length,r.bytes);assert.equal(crypto.createHash('sha256').update(b).digest('hex'),r.sha256);
  }
  assert.equal(roster.some(a=>a.id==='men-golf-tiger-woods'),expected===19);
- assert(read('index.html').includes('select.js?v=athlete-swipe-2'));assert(read('index.html').includes('select.css?v=athlete-swipe-2'));
+ // The tennis subtitle hotfix changed the JS cache key, not the swipe implementation.
+ assert(read('index.html').includes('select.js?v=tennis-no-subtitle-1'));assert(read('index.html').includes('select.css?v=athlete-swipe-2'));assert(read('select.js').includes("isTennis=a.sport==='tennis'"));
  assert.equal(m.freeLocomotion.version,'locomotion-2');assert.equal(m.neutralMovement.version,'movement-balance-2');assert.equal(m.movementBalance.pairs,expected*(expected-1)/2);assert.equal(m.neutralMovement.distancePerEnergy,2);
  run('paid-neutral-movement.cjs',root);
  run('movement-balance.cjs',root);

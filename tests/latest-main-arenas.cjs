@@ -28,6 +28,8 @@ function game(width,ids=null,calm=false){
 const both=g=>[g.S.state.warrior,g.S.state.opponent];
 (async()=>{
  const ids=['sunstone','future','coliseum','jade','paradise'];
+ const availability=JSON.parse(read('runtime-manifest.json')).arenaAvailability;
+ assert.equal(availability.selectionEnabled,true);assert.deepEqual(availability.available.map(a=>a.id),ids);assert.deepEqual(availability.comingSoon,[]);
  for(const width of [320,390,430,768,1440]){
   const g=game(width);g.open(true);
   const on=()=>[...g.tabs].findIndex(b=>b.cls.has('on'));

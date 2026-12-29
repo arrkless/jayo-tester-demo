@@ -65,6 +65,8 @@ function verifyUnit(root) {
   assert.match(camera, /PASS: all 5 arenas \d+ camera states/);
   const transition = run(tests[2], root);
   assert.match(transition, /PASS: 25 ordered preview pairs, slow-fetch rapid taps, obsolete decode, first-frame visibility, and preview-to-battle transition/);
+  for (const id of arenas) assert(transition.includes('CUTAWAY RENDERER ' + id + ': 96 fixed camera states, 16 dodge-pan shifts'), id + ': missing actual renderer cutout coverage');
+  assert.match(transition, /CUTAWAY RENDERER PASS: all 5 arenas, 480 fixed camera states, 80 dodge-pan shifts, exact visible index ranges, protected geometry, full preview\/overview and restored battle cutouts/);
   console.log('MASTER MAP FIXES PASS: all five pre-selection pans, 150 picker transitions, 30 starts, >=319680 camera states, renderer handoff');
 }
 function verifyBrowser(root) {

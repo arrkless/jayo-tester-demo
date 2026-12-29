@@ -719,7 +719,7 @@
     "version": "athlete-swipe-2",
     "stage": "continuous full-roster athlete carousel",
     "longHorizontalSwipe": "advance by drag distance across sports",
-    "shortHorizontalSwipe": "next or previous athlete; 16–26px threshold",
+    "shortHorizontalSwipe": "next or previous athlete; 16\u201326px threshold",
     "sportTabs": "jump shortcuts only",
     "direction": "left next; right previous",
     "noWrap": true,
@@ -846,7 +846,7 @@
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-4",
+    "version": "selection-medium-5",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
@@ -855,8 +855,8 @@
     "pedestalBytes": 15470,
     "celebrations": "random per settled selection; exclude last when alternatives exist; Victory fallback; reduced motion supported",
     "fallbackPreviews": {
-      "version": "posed-idle-4",
-      "method": "Actual shipping lineup renderer, authored idle pose, original stand offsets and camera, 2x supersampled Mesa GLES3 render, transparent WebP 512x512, equipped stance; no T-pose.",
+      "version": "posed-idle-5",
+      "method": "Actual shipping lineup renderer, original stand offsets and camera, 2x supersampled Mesa GLES3 render, transparent WebP 512x512. Neutral collectible presentation for Bumrah and Beckham; authored idle for equipped hitters; no T-pose.",
       "assets": [
         {
           "id": "men-baseball-aaron-judge",
@@ -933,13 +933,13 @@
         {
           "id": "men-cricket-jasprit-bumrah",
           "file": "assets/previews/men-cricket-jasprit-bumrah.webp",
-          "bytes": 16770,
-          "sha256": "e36aa1c4ac38df7fac1453b19c3b62cde44ba562e01b3aa2b73f5a9f5d486cab",
+          "bytes": 18826,
+          "sha256": "3565c544235d188ab0bd622a5508655afad84c0ee49294caee8a9f541ad022f8",
           "bounds": [
-            189,
-            85,
-            325,
-            470
+            165,
+            84,
+            357,
+            469
           ]
         },
         {
@@ -969,13 +969,13 @@
         {
           "id": "men-gridiron-odell-beckham-jr",
           "file": "assets/previews/men-gridiron-odell-beckham-jr.webp",
-          "bytes": 17714,
-          "sha256": "27b79bc4db97fa95167fbecdac662259c4f0b23007fa1e80e3042f46955a4408",
+          "bytes": 18934,
+          "sha256": "c23af991f0f585d0c1ae987258b51f4fac86051b9749f25121807eb7f64f23aa",
           "bounds": [
             185,
-            101,
-            338,
-            471
+            99,
+            326,
+            469
           ]
         },
         {
@@ -1174,5 +1174,6 @@
         }
       ]
     }
-  }
+  },
+  "rigPresentationRevision": "rig-contact-6"
 }

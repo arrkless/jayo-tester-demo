@@ -66,7 +66,8 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  const TIGER_STAND=Object.freeze({"upper_arm.L":[-0.31340823925634476,0.6506334148811203,-0.41169369718338544,0.5558414654430207],"forearm.L":[0.13206897824309619,0.1476593056372386,-0.14563231370855145,0.969301678348102],"upper_arm.R":[-0.1927536448281693,-0.7940142209360219,0.08614764203725989,0.570057920853871],"forearm.R":[0.6501507906495628,-0.17726761981975087,0.2686591799997966,0.6882604052123189],"hand.R":[-0.36628234579806435,0.299120443968245,0.6090743508207894,0.6367045141422678]});
  function standing(model,id,t,mix){
   const golf=id==='men-golf-tiger-woods'&&model.j.extras?.jayoGolf;
-  const idle=model.j.extras?.jayoFourRelease?view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1)):golf||model.j.extras?.jayoRetarget?model.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(golf?(TIGER_STAND[n.name]||n.rotation||[0,0,0,1]):(n.rotation||[0,0,0,1]))],scale:[...(n.scale||[1,1,1])]})):view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));
+  let idle=model.j.extras?.jayoFourRelease&&model.hasBat?view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1)):golf||model.j.extras?.jayoRetarget?model.j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(golf?(TIGER_STAND[n.name]||n.rotation||[0,0,0,1]):(n.rotation||[0,0,0,1]))],scale:[...(n.scale||[1,1,1])]})):view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1));
+  if(id==='men-cricket-jasprit-bumrah')idle=view.blendPose(idle,view.pose(model,model.clips.Idle,t%(model.clips.Idle.duration||1)),.25);
   if(!mix)return idle;
   let victory=view.pose(model,model.clips[mix.clip],mix.time);
   if(golf){

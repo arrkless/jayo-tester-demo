@@ -167,9 +167,11 @@ html.sel-open{overflow:hidden}
 
 /* Animate the same five predecoded WebPs, not additional 3D scenes. Each
    thumbnail has its own clipped image viewport; the label/border never moves.
-   No will-change on idle cards: transform animation is compositor eligible. */
+   Promote only the five small, visible thumbnails. No persistent layers outside the picker. */
 #opponentSelect[data-step="arena"]:not([hidden]) .arena-card .arena-thumb img{
  animation:arenaThumbnailPan 10s ease-in-out infinite alternate;
+ animation-delay:-1.5s;
+ will-change:transform;
 }
 #opponentSelect[data-step="arena"]:not([hidden]) .arena-card:nth-child(2n) .arena-thumb img{animation-delay:-3s}
 #opponentSelect[data-step="arena"]:not([hidden]) .arena-card:nth-child(3n) .arena-thumb img{animation-delay:-5s}
@@ -179,6 +181,6 @@ html.sel-open{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){
  #opponentSelect[data-step="arena"]:not([hidden]) .arena-card .arena-thumb img{
-  animation:none!important;transform:none!important
+  animation:none!important;transform:none!important;will-change:auto
  }
 }

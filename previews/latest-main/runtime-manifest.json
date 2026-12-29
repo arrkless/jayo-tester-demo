@@ -795,7 +795,7 @@
     "oldPairTariffsPreserved": true
   },
   "arenaSelectorPreviews": {
-    "version": "arena-preview-5",
+    "version": "arena-preview-6",
     "mode": "predecoded Blender renders of the shipping mobile GLBs",
     "size": [
       1280,
@@ -842,11 +842,11 @@
       "translatePercent": 1.8,
       "overscanScale": 1.05,
       "reducedMotion": "static",
-      "thumbnails": {"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":2.8,"overscanScale":1.07,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0}
+      "thumbnails": {"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":2.8,"overscanScale":1.07,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0,"initialDelayMs":-1500,"promotion":"visible picker only"}
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-7-arena-thumbs-1",
+    "version": "selection-medium-7-arena-thumbs-2",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,

@@ -18,6 +18,65 @@ const motion=require(path.join(root,'sport-motion.js'));
   await page.getByRole('button',{name:'Enter Fight',exact:true}).click({timeout:45000});
   await page.locator('#opponentSelect').waitFor({state:'visible'});
   const ids=await page.locator('.sel-card').evaluateAll(cs=>cs.map(c=>c.dataset.id));assert.equal(ids.length,24);
+  // Measure real rendered motion. A mobile software renderer can start a CSS
+  // animation asynchronously: wait for running animations/frames and measured
+  // travel rather than declaring success after a fixed sleep.
+  const thumbSample=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.arena-card'),c=>{
+   const media=c.querySelector('.arena-thumb'),img=media.querySelector('img'),label=c.querySelector('b');
+   const m=media.getBoundingClientRect(),r=img.getBoundingClientRect(),l=label.getBoundingClientRect(),s=getComputedStyle(img);
+   const anim=img.getAnimations().find(a=>a.animationName==='arenaThumbnailPan'),matrix=new DOMMatrixReadOnly(s.transform==='none'?undefined:s.transform);
+   return {id:c.dataset.arena,asset:img.getAttribute('src'),decoded:img.complete&&img.naturalWidth===1280,
+    clip:getComputedStyle(media).overflow==='hidden',covers:m.width>0&&m.height>0&&r.left<=m.left+1&&r.right>=m.right-1&&r.top<=m.top+1&&r.bottom>=m.bottom-1,
+    labelClear:l.height>0&&l.top>=m.bottom-1,animation:s.animationName,duration:s.animationDuration,transform:s.transform,
+    tx:matrix.m41,scale:matrix.m11,time:anim?.currentTime??null,playState:anim?.playState??null,
+    bounds:[m.x,m.y,m.width,m.height,l.x,l.y,l.width,l.height]};
+  }));
+  const arenaIds=['sunstone','future','coliseum','jade','paradise'];
+  const thumbnails=async(width,height)=>{
+   if(page.viewportSize().width!==width||page.viewportSize().height!==height)await page.setViewportSize({width,height});
+   const active=()=>page.waitForFunction(()=>Array.from(document.querySelectorAll('.arena-card .arena-thumb img')).length===5&&Array.from(document.querySelectorAll('.arena-card .arena-thumb img')).every(img=>img.getAnimations().some(a=>a.animationName==='arenaThumbnailPan'&&a.playState==='running'&&typeof a.currentTime==='number')),{},{timeout:20000,polling:'raf'});
+   await active().catch(async e=>{console.error('THUMBNAIL ACTIVE FAILURE',width,height,JSON.stringify(await thumbSample()));throw e;});
+   // Commit an actual paint at this viewport (including the headless mobile compositor).
+   await page.screenshot({animations:'allow'});
+   const a=await thumbSample();
+   assert.deepEqual(a.map(x=>x.id),arenaIds);
+   const verify=(t,b)=>{assert(t.decoded&&t.clip&&t.covers&&t.labelClear,t.id+' thumbnail crop/label/asset '+width+'x'+height+': '+JSON.stringify(t));assert.equal(t.animation,'arenaThumbnailPan');assert.equal(t.duration,'10s');assert(Math.abs(t.scale-1.07)<.005,t.id+' overscan scale '+t.scale);assert.deepEqual(t.bounds,b.bounds,t.id+' card or label moves');};
+   a.forEach(t=>verify(t,t));
+   const moved=new Set();let b=a;const deadline=Date.now()+20000;
+   while(moved.size<5&&Date.now()<deadline){
+    // Await a rendering frame and examine the compositor's actual transforms.
+    await page.evaluate(()=>new Promise(resolve=>{const timeout=setTimeout(resolve,750);requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timeout);resolve();}));}));
+    await wait(300);
+    b=await thumbSample();
+    for(let n=0;n<5;n++){verify(b[n],a[n]);if(Math.abs(b[n].tx-a[n].tx)>.12&&b[n].time>a[n].time)moved.add(b[n].id);}
+   }
+   assert.equal(moved.size,5,'Not all five thumbnails actually moved before the first tap: '+JSON.stringify({width,height,moving:[...moved],initial:a,final:b}));
+   assert.equal(await page.locator('.arena-step canvas').count(),0,'no WebGL preview canvas');
+   console.log('MAP THUMBNAILS PASS: '+width+'x'+height+' all five panning before first tap, clipped to stable cards and labels, same predecoded WebPs, no preview canvases');
+  };
+  const verifyArenaThumbnails=async({landscape=true}={})=>{
+   assert((await thumbSample()).every(t=>t.animation==='none'),'thumbnail animation must be off on fighter screen');
+   await page.getByRole('button',{name:'Choose arena',exact:true}).click({timeout:45000});
+   await page.getByRole('heading',{name:'Choose your arena',exact:true}).waitFor({state:'visible',timeout:45000});
+   await thumbnails(390,844);
+   if(landscape)await thumbnails(844,390);
+   for(const id of arenaIds){
+    await page.locator('.arena-card[data-arena="'+id+'"]').click();
+    assert.equal(await page.locator('.arena-card[aria-checked="true"]').getAttribute('data-arena'),id);
+    assert.equal(await page.locator('.arena-big .arena-render:not([hidden])').getAttribute('data-arena'),id);
+    assert((await thumbSample()).every(t=>t.animation==='arenaThumbnailPan'&&t.covers&&t.labelClear),'thumbnail motion or clipping lost after selecting '+id);
+   }
+   await page.emulateMedia({reducedMotion:'reduce'});
+   assert((await thumbSample()).every(t=>t.animation==='none'&&t.transform==='none'),'reduced motion must disable all five thumbnails');
+   assert.equal(await page.locator('.arena-big .arena-render:not([hidden])').evaluate(e=>getComputedStyle(e).animationName),'none');
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.setViewportSize({width:390,height:844});
+   await page.getByRole('button',{name:'Back to fighters',exact:true}).click();
+   assert((await thumbSample()).every(t=>t.animation==='none'),'thumbnails continued animating outside map selection');
+   assert.equal(errors.length,0,errors.join('\n'));
+  };
+  // Run before the long athlete loop as well, to catch map regressions immediately.
+  await verifyArenaThumbnails();
   const rows=[],seen=new Set();
   for(let i=0;i<24;i++){
    const id=await page.evaluate(()=>window.JAYOSelect.state.picked);assert(!seen.has(id),'carousel repeated '+id);seen.add(id);
@@ -34,47 +93,7 @@ const motion=require(path.join(root,'sport-motion.js'));
   assert.equal(seen.size,24);assert.equal(errors.length,0,errors.join('\n'));
   // Compare visible pedestal + athlete on a representative selection for QA.
   await page.screenshot({path:process.env.JAYO_SCREENSHOT||'selection-mobile-final.png'});
-  // Before the first arena tap all five card images must already move. Measure
-  // actual computed transforms and clip geometry, not merely a CSS declaration.
-  const thumbSample=()=>page.evaluate(()=>Array.from(document.querySelectorAll('.arena-card'),c=>{
-   const media=c.querySelector('.arena-thumb'),img=media.querySelector('img'),label=c.querySelector('b');
-   const m=media.getBoundingClientRect(),r=img.getBoundingClientRect(),l=label.getBoundingClientRect(),s=getComputedStyle(img);
-   return {id:c.dataset.arena,asset:img.getAttribute('src'),decoded:img.complete&&img.naturalWidth===1280,
-    clip:getComputedStyle(media).overflow==='hidden',covers:m.width>0&&m.height>0&&r.left<=m.left+1&&r.right>=m.right-1&&r.top<=m.top+1&&r.bottom>=m.bottom-1,
-    labelClear:l.height>0&&l.top>=m.bottom-1,animation:s.animationName,duration:s.animationDuration,transform:s.transform,
-    bounds:[m.x,m.y,m.width,m.height,l.x,l.y,l.width,l.height]};
-  }));
-  const arenaIds=['sunstone','future','coliseum','jade','paradise'];
-  const thumbnails=async(width,height)=>{
-   await page.setViewportSize({width,height});
-   const a=await thumbSample();await wait(800);const b=await thumbSample();await wait(1000);const c=await thumbSample();
-   assert.deepEqual(a.map(x=>x.id),arenaIds);
-   for(let n=0;n<5;n++){
-    for(const t of [a[n],b[n],c[n]]){assert(t.decoded&&t.clip&&t.covers&&t.labelClear,t.id+' thumbnail crop/label/asset '+width+'x'+height+': '+JSON.stringify(t));assert.equal(t.animation,'arenaThumbnailPan');assert.equal(t.duration,'10s');assert.deepEqual(t.bounds,a[n].bounds,t.id+' card or label moves');}
-    assert(a[n].transform!==b[n].transform||b[n].transform!==c[n].transform,a[n].id+' not moving before selection');
-   }
-   assert.equal(await page.locator('.arena-step canvas').count(),0,'no WebGL preview canvas');
-   console.log('MAP THUMBNAILS PASS: '+width+'x'+height+' all five panning before first tap, clipped to stable cards and labels, same predecoded WebPs, no preview canvases');
-  };
-  assert((await thumbSample()).every(t=>t.animation==='none'),'thumbnail animation must be off on fighter screen');
-  await page.getByRole('button',{name:'Choose arena',exact:true}).click({timeout:45000});
-  await page.getByRole('heading',{name:'Choose your arena',exact:true}).waitFor({state:'visible',timeout:45000});
-  await thumbnails(390,844);
-  await thumbnails(844,390);
-  for(const id of arenaIds){
-   await page.locator('.arena-card[data-arena="'+id+'"]').click();
-   assert.equal(await page.locator('.arena-card[aria-checked="true"]').getAttribute('data-arena'),id);
-   assert.equal(await page.locator('.arena-big .arena-render:not([hidden])').getAttribute('data-arena'),id);
-   assert((await thumbSample()).every(t=>t.animation==='arenaThumbnailPan'&&t.covers&&t.labelClear),'thumbnail motion or clipping lost after selecting '+id);
-  }
-  await page.emulateMedia({reducedMotion:'reduce'});
-  assert((await thumbSample()).every(t=>t.animation==='none'&&t.transform==='none'),'reduced motion must disable all five thumbnails');
-  assert.equal(await page.locator('.arena-big .arena-render:not([hidden])').evaluate(e=>getComputedStyle(e).animationName),'none');
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.getByRole('button',{name:'Back to fighters',exact:true}).click();
-  assert((await thumbSample()).every(t=>t.animation==='none'),'thumbnails continued animating outside map selection');
-  assert.equal(errors.length,0,errors.join('\n'));
-
+  await verifyArenaThumbnails({landscape:false});
   console.log('MOBILE BROWSER PASS: 24/24 live selected rigs, spotlight + winning clip, textured pedestal; 390x844 DPR3 emulation, adaptive render DPR<=1.5, no context loss/GL error');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

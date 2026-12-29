@@ -30,7 +30,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  const ids=['sunstone','future','coliseum','jade','paradise'];
  const manifest=JSON.parse(read('runtime-manifest.json')),availability=manifest.arenaAvailability;
  const baked=manifest.arenaSelectorPreviews;
- assert.equal(baked.version,'arena-preview-5','map fixes: intentional preview revisions must update the cache contract');
+ assert.equal(baked.version,'arena-preview-6','map fixes: intentional preview revisions must update the cache contract');
  assert.deepEqual(baked.size,[1280,720]);assert.deepEqual(baked.assets.map(a=>a.id),ids);
  assert(read('index.html').includes('select.js?v='+manifest.selectionMobile.version+'"'),'stale arena selector JavaScript cache key');
  assert(read('index.html').includes('select.css?v='+manifest.selectionMobile.version+'"'),'stale arena selector CSS cache key');
@@ -39,7 +39,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  // Map fixes: the 11-second camera-like pan is a compositor transform on the selected
  // decoded hero and five independently clipped thumbnails, without new GLB/canvas requests.
  const motion=baked.motion,css=read('select.css');
- assert.deepEqual(motion,{type:'compositor-only selected-frame pan',durationMs:11000,direction:'alternate',translatePercent:1.8,overscanScale:1.05,reducedMotion:'static',thumbnails:{"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":2.8,"overscanScale":1.07,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0}});
+ assert.deepEqual(motion,{type:'compositor-only selected-frame pan',durationMs:11000,direction:'alternate',translatePercent:1.8,overscanScale:1.05,reducedMotion:'static',thumbnails:{"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":2.8,"overscanScale":1.07,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0,"initialDelayMs":-1500,"promotion":"visible picker only"}});
  const heroSelector='#opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden])';
  const heroRules=css.split(heroSelector).slice(1).map(x=>x.slice(x.indexOf('{')+1,x.indexOf('}')));
  assert.equal(heroRules.length,2,'pan and reduced-motion rules must target only the visible selected hero');
@@ -52,12 +52,13 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  const thumbRules=css.split(thumbSelector).slice(1).map(x=>x.slice(x.indexOf('{')+1,x.indexOf('}')));
  assert.equal(thumbRules.length,2,'thumbnail motion must be limited to visible arena picker and reduced-motion override');
  assert(/animation:\s*arenaThumbnailPan 10s ease-in-out infinite alternate;/.test(thumbRules[0]),'all 5 thumbnails must pan immediately, independent of selection');
- assert(!/will-change|background-image|filter:/.test(thumbRules[0]),'no forced persistent layers or extra rendering work for thumbnails');
+ assert(/animation-delay:-1\.5s;/.test(thumbRules[0]),'first thumbnail begins mid-pan, not at a stationary turnaround');
+ assert(/will-change:transform/.test(thumbRules[0])&&!/background-image|filter:/.test(thumbRules[0]),'only visible small thumbnail transforms are composited, with no extra file or filter work');
  assert(/@keyframes arenaThumbnailPan\s*\{\s*from\{transform:translate3d\(-2\.8%,0,0\) scale\(1\.07\)\}\s*to\{transform:translate3d\(2\.8%,0,0\) scale\(1\.07\)\}/.test(css),'thumbnail pan endpoints');
  assert(motion.thumbnails.translatePercent<(motion.thumbnails.overscanScale-1)*50,'thumbnail overscan prevents exposed edges');
  assert(/\.arena-card \.arena-thumb\{[^}]*overflow:hidden;contain:paint/.test(css),'moving pixels must stay inside static thumbnail window');
  assert(/\.arena-card \.arena-thumb img\{[^}]*position:absolute;inset:0;[^}]*width:100%;height:100%/.test(css),'pan cannot move labels or resize cards');
- assert(/@media \(prefers-reduced-motion:reduce\)\{\s*#opponentSelect\[data-step="arena"\]:not\(\[hidden\]\) \.arena-card \.arena-thumb img\{\s*animation:none!important;transform:none!important/.test(css),'reduced motion disables all five thumbnails');
+ assert(/@media \(prefers-reduced-motion:reduce\)\{\s*#opponentSelect\[data-step="arena"\]:not\(\[hidden\]\) \.arena-card \.arena-thumb img\{\s*animation:none!important;transform:none!important;will-change:auto/.test(css),'reduced motion disables all five thumbnails');
  // Map fixes baseline: a deliberate arena GLB edit must regenerate its preview and update this fingerprint.
  const sourceGlbSha256={"sunstone":"a1e523e6d5b3096443c32d4e2777de176826a6ffddaabeff7b47c7c9d0022acf","future":"b3dd0a5b65569db744061e4d0af00f7b5ea6530d4cc1a6f3f8d91a08012dc9b9","coliseum":"3381815f2cd2f4aa25262225bcd98ed238a02eab808761d285af7108b5bab2c9","jade":"8226c9f023dadf5baf9db28a76d4c1e632d057347fa915b9b74a851e80290aa9","paradise":"0f1cafabf37f7eb34a1fcf50fe8453ace2e9e96ef65153c87d03c80262540fb9"};
  let bytes=0;for(const a of baked.assets){const file=fs.readFileSync(path.join(root,a.file));assert.equal(file.length,a.bytes);assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),a.sha256);bytes+=file.length;

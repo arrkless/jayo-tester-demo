@@ -23,9 +23,12 @@ const JAYOCombatAssist=(()=>{
   return {eligible,message,geometry:g};
  }
  function poseFor(f,penalties){
-  const agi=penalties?.agility||0,vol=penalties?.volley||0;
-  const region=agi||vol?(agi>=vol?'leg':'arm'):(f.injury||'body'),limb=region==='leg'?agi:region==='arm'?vol:0;
-  return {region,severity:limb>0?Math.min(.8,.24+.56*limb/12):0};
+  const agi=penalties?.agility||0,vol=penalties?.volley||0,acc=penalties?.accuracy||0;
+  // Retain the existing limb pose priority so an impaired gait never disappears
+  // because of a head hit. Head_Clutch still plays immediately on head impact.
+  const region=agi||vol?(agi>=vol?'leg':'arm'):acc>0?'head':(f.injury||'body');
+  const severity=region==='leg'?agi/12:region==='arm'?vol/12:region==='head'?acc/20:0;
+  return {region,severity:severity>0?Math.min(.8,.24+.56*severity):0};
  }
  const defenseMode=search=>new URLSearchParams(search||'').get('defense')==='classic'?'classic':'assist';
  const enabled=typeof location==='undefined'||defenseMode(location.search)==='assist';

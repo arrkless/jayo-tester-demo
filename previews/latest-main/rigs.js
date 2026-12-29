@@ -536,6 +536,13 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
   if(spec&&clips[spec.name])clips.Victory={...clips[spec.name],base:spec.name};
   for(const c of window.JAYOSportMotion?.allCelebrations(athlete)||[]){if(clips[c.name]){const short=window.JAYOSportMotion.shortOf(c);clips[short.name]={...clips[c.name],base:c.name,part:clips[c.name],duration:Math.min(short.seconds,clips[c.name].duration),celebration:true};}}
  }
+ // Judge and Woods keep their equipment grip; a rig-proportional free-hand
+ // reach replaces the short legacy head gesture on these two models only.
+ if(['men-baseball-aaron-judge','men-golf-tiger-woods'].includes(athlete?.id)){
+  for(const name of ['Head_Clutch','Deflect_Head','Failed_Rally_Head']){
+   const prior=clips[name];clips[name]={procedural:name,headReach:true,duration:prior?.duration||1.1,channels:[]};
+  }
+ }
  // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
  // Retarget joint motion without flipping the mesh, then transfer sparse
  // pre-skin corrective deltas to nearby reflected rest vertices.
@@ -1335,10 +1342,37 @@ function athleticIdleCandidate(model,values,t){
  }
  return values;
 }
-function poseRaw(model,sourceClip,t){if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
+function poseRaw(model,sourceClip,t){if(sourceClip.headReach)return headReachPose(model,sourceClip,t);if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
  if(!idleKeys)values[i][c.path]=sample(c,t);
  else{const [a,b,w]=idleKeys,p=sample(c,a);if(w<=0)values[i][c.path]=p;else{let q=sample(c,b);if(c.path==='rotation'&&dot(p,q)<0)q=q.map(x=>-x);const v=p.map((x,k)=>x+(q[k]-x)*w);values[i][c.path]=c.path==='rotation'?norm(v):v;}}
  }}if(sourceClip===model.clips.Idle&&!model.j.extras?.jayoFourRelease)values=athleticIdleCandidate(model,values,t);return model.lefty?flip(model,values):values;}
+// A rig-space head clutch with a free left hand. Start from the authored
+// equipment-carry idle, orient the elbow outward, and target beside the head
+// rather than through the skull. The right-hand equipment chain is untouched.
+function headReachPose(model,c,t){
+ const v=poseRaw(model,model.clips.Idle,0),ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
+ model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
+ const get=n=>v[ids.get(n)],add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),inv=q=>[-q[0],-q[1],-q[2],q[3]];
+ const mq=(q,r)=>norm([q[3]*r[0]+q[0]*r[3]+q[1]*r[2]-q[2]*r[1],q[3]*r[1]-q[0]*r[2]+q[1]*r[3]+q[2]*r[0],q[3]*r[2]+q[0]*r[1]-q[1]*r[0]+q[2]*r[3],q[3]*r[3]-q[0]*r[0]-q[1]*r[1]-q[2]*r[2]]);
+ function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const x=v[k];m=mul(m,trs(x.translation,x.rotation,x.scale));q=mq(q,x.rotation);}return {p:[m[12],m[13],m[14]],q};}
+ const swing=(a,b)=>{a=norm(a);b=norm(b);const d=Math.max(-1,Math.min(1,dot(a,b)));if(d<-.999)return [...norm(cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0])),0];return norm([...cross(a,b),1+d]);};
+ function aim(n,child,target){const a=world(n),b=world(child),p=model.j.nodes[parents.get(ids.get(n))]?.name,q=mq(swing(sub(b.p,a.p),sub(target,a.p)),a.q);get(n).rotation=p?mq(inv(world(p).q),q):q;}
+ const s=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},u=Math.max(0,Math.min(1,t/c.duration)),env=s(u/.23)*s((1-u)/.25);
+ if(env<=0)return v;
+ function turn(n,x,y,z){for(const [i,k] of [[0,x],[1,y],[2,z]]){const q=[0,0,0,Math.cos(k/2)];q[i]=Math.sin(k/2);get(n).rotation=mq(get(n).rotation,q);}}
+ turn('spine',.25*env,0,.06*env);turn('chest',.14*env,0,.05*env);turn('head',.10*env,0,-.08*env);
+ const upper='upper_arm.L',lower='forearm.L',end='hand.L',A=world(upper).p,B=world(lower).p,C=world(end).p,R=world('upper_arm.R').p,H=world('head').p;
+ const l1=Math.hypot(...sub(B,A)),l2=Math.hypot(...sub(C,B)),width=Math.hypot(...sub(A,R)),side=norm(sub(A,R));
+ const near=add(H,add(scale(side,width*.27),[0,width*.11,width*.035])),target=near,original=[...get(upper).rotation],originalElbow=[...get(lower).rotation];
+ const delta=sub(target,A),dist=Math.max(Math.abs(l1-l2)+.015,Math.min(l1+l2-.015,Math.hypot(...delta))),axis=norm(delta),goal=add(A,scale(axis,dist));
+ const pole=add(A,add(scale(side,width*.7),[0,-width*.28,-width*.08])),pv=sub(pole,A),perp=norm(sub(pv,scale(axis,dot(pv,axis))));
+ const along=(l1*l1-l2*l2+dist*dist)/(2*dist),height=Math.sqrt(Math.max(0,l1*l1-along*along));
+ aim(upper,lower,add(A,add(scale(axis,along),scale(perp,height))));aim(lower,end,goal);
+ // Blend the solved rotations, not an underconstrained moving wrist target:
+ // the elbow pole is stable even when a nearly straight arm begins the reach.
+ for(const [n,rest] of [[upper,original],[lower,originalElbow]]){let q=get(n).rotation;if(dot(rest,q)<0)q=q.map(x=>-x);get(n).rotation=norm(rest.map((x,i)=>x+(q[i]-x)*env));}
+ return v;
+}
 // Anatomical two-bone cradle: wrists land high across the torso, elbows
 // point down/out instead of curling both fists toward the hips.
 function chestCradle(model,values,idle,amount,kind='arm'){

@@ -795,7 +795,7 @@
     "oldPairTariffsPreserved": true
   },
   "arenaSelectorPreviews": {
-    "version": "arena-preview-3",
+    "version": "arena-preview-4",
     "mode": "predecoded Blender renders of the shipping mobile GLBs",
     "size": [
       1280,
@@ -834,6 +834,15 @@
         "bytes": 100334,
         "sha256": "e453a3c70db6fd279a8fe29586d20e2901766e649fc72d2ca0116a53fba682d1"
       }
-    ]
+    ],
+    "motion": {
+      "type": "compositor-only selected-frame pan",
+      "durationMs": 11000,
+      "direction": "alternate",
+      "translatePercent": 1.8,
+      "overscanScale": 1.05,
+      "reducedMotion": "static",
+      "thumbnails": "static"
+    }
   }
 }

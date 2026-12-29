@@ -30,12 +30,25 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  const ids=['sunstone','future','coliseum','jade','paradise'];
  const manifest=JSON.parse(read('runtime-manifest.json')),availability=manifest.arenaAvailability;
  const baked=manifest.arenaSelectorPreviews;
- assert.equal(baked.version,'arena-preview-3','map fixes: intentional preview revisions must update the cache contract');
+ assert.equal(baked.version,'arena-preview-4','map fixes: intentional preview revisions must update the cache contract');
  assert.deepEqual(baked.size,[1280,720]);assert.deepEqual(baked.assets.map(a=>a.id),ids);
  assert(read('index.html').includes('select.js?v='+baked.version+'"'),'stale arena selector JavaScript cache key');
  assert(read('index.html').includes('select.css?v='+baked.version+'"'),'stale arena selector CSS cache key');
  assert(/\.arena-big\s+\.arena-render\[hidden\]\s*\{[^}]*display\s*:\s*none\s*!important/.test(read('select.css')),'inactive frames must be hidden');
  assert(!/JAYOArena3D\?\.preview\(/.test(read('select.js')),'do not restore the picker image-to-WebGL handoff');
+ // Map fixes: the 11-second camera-like pan is a compositor transform on the selected
+ // decoded hero only, never an animation on cards or a new GLB/canvas request.
+ const motion=baked.motion,css=read('select.css');
+ assert.deepEqual(motion,{type:'compositor-only selected-frame pan',durationMs:11000,direction:'alternate',translatePercent:1.8,overscanScale:1.05,reducedMotion:'static',thumbnails:'static'});
+ const heroSelector='#opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden])';
+ const heroRules=css.split(heroSelector).slice(1).map(x=>x.slice(x.indexOf('{')+1,x.indexOf('}')));
+ assert.equal(heroRules.length,2,'pan and reduced-motion rules must target only the visible selected hero');
+ assert(/animation:\s*arenaPreviewPan 11s ease-in-out infinite alternate;/.test(heroRules[0]),'preserve gentle 11-second pan');
+ assert(/will-change:\s*transform/.test(heroRules[0]),'only selected frame promoted to compositor');
+ assert(/@keyframes arenaPreviewPan\s*\{\s*from\{transform:translate3d\(-1\.8%,0,0\) scale\(1\.05\)\}\s*to\{transform:translate3d\(1\.8%,0,0\) scale\(1\.05\)\}/.test(css),'pan endpoints or overscan changed');
+ assert(motion.translatePercent<(motion.overscanScale-1)*50,'overscan must cover travel without unpainted edges');
+ assert(/@media\s*\(prefers-reduced-motion:reduce\)\s*\{\s*#opponentSelect\[data-step="arena"\] \.arena-big \.arena-render:not\(\[hidden\]\)\s*\{[^}]*animation:none!important;transform:none!important;will-change:auto/.test(css),'reduced motion must disable both pan and overscan');
+ assert(!/\.arena-card[^{}]*\{[^}]*animation:\s*arenaPreviewPan/.test(css),'map card thumbnails must stay static');
  // Map fixes baseline: a deliberate arena GLB edit must regenerate its preview and update this fingerprint.
  const sourceGlbSha256={"sunstone":"a1e523e6d5b3096443c32d4e2777de176826a6ffddaabeff7b47c7c9d0022acf","future":"b3dd0a5b65569db744061e4d0af00f7b5ea6530d4cc1a6f3f8d91a08012dc9b9","coliseum":"3381815f2cd2f4aa25262225bcd98ed238a02eab808761d285af7108b5bab2c9","jade":"8226c9f023dadf5baf9db28a76d4c1e632d057347fa915b9b74a851e80290aa9","paradise":"0f1cafabf37f7eb34a1fcf50fe8453ace2e9e96ef65153c87d03c80262540fb9"};
  let bytes=0;for(const a of baked.assets){const file=fs.readFileSync(path.join(root,a.file));assert.equal(file.length,a.bytes);assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),a.sha256);bytes+=file.length;
@@ -110,5 +123,5 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  assert.equal(vm.runInContext('setMap("unavailable").id',ctx),'sunstone');assert.equal(grounded,11);
  assert(read('app.js').includes('setMap(pick?.arena||map);newBattle(true)'));
  assert(read('app.js').includes('setMap(pick.arena||map);newBattle()'));
- console.log('MAP FIXES PASS: 150 ordered preview pairs across 6 widths, 30 map-start paths, slow/cancelled/fallback decode, asset/cache provenance, preserved fighter choices and battle routing');
+ console.log('MAP FIXES PASS: 150 ordered preview pairs across 6 widths, 30 map-start paths, slow/cancelled/fallback decode, asset/cache provenance, 11-second pan and reduced motion, preserved fighter choices and battle routing');
 })().catch(e=>{console.error(e);process.exit(1)});

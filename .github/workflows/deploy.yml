@@ -24,13 +24,25 @@ jobs:
           node-version: '22'
       - name: Assemble and test injury animations and mechanics (required)
         run: bash scripts/check-release.sh site
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  mobile-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest-main preview
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Install mobile browser emulator
         run: |
           npm install --prefix "$RUNNER_TEMP/jayo-mobile" --no-save playwright@1.51.1
           "$RUNNER_TEMP/jayo-mobile/node_modules/.bin/playwright" install --with-deps chromium
       - name: Verify all 24 head injury animations at iPhone and Android viewport sizes
         timeout-minutes: 20
-        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" node scripts/check-mobile-head.cjs site/latest-main mobile-head-results
+        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" node scripts/check-mobile-head.cjs previews/latest-main mobile-head-results
       - name: Upload mobile animation QA evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -38,12 +50,8 @@ jobs:
           name: mobile-head-injury-qa
           path: mobile-head-results
           if-no-files-found: warn
-      - name: Upload website
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
   deploy:
-    needs: build
+    needs: [build, mobile-qa]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

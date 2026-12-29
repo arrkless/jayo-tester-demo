@@ -26,7 +26,7 @@ function refreshMovingDeck(){
  if(activeTab!=='Attack')return;
  const help=$('#energyHelp');if(help&&!busy&&state.turn==='p'){help.textContent=p().energy===0?'Out of energy · choose Recover':'+2 energy after attack';help.dataset.mobileStatus=String(p().energy===0);}
  // Never replace the buttons under a second finger: update the live attack stats in place.
- for(const b of $('#moves [data-move]:not(.recover-move)')){
+ for(const b of $$('#moves [data-move]:not(.recover-move)')){
   const m=TurnEngine.attackContext(p(),e(),p().moves[+b.dataset.move]).m,usable=TurnEngine.canUse(p(),m);
   b.disabled=busy||state.turn!=='p'||!usable;b.dataset.homeRange=m.home;b.dataset.bestRange=String(m.home===m.range);
   const type=b.querySelector('.type');if(type)type.innerHTML=m.ultimate?'◆ '+(p().momentum>=100&&m.home!==undefined?rangeTag(m):'ULTIMATE'):rangeTag(m);

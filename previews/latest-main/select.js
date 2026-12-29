@@ -4,7 +4,8 @@
 window.JAYOSelect=(()=>{
  // Tabs in order, and the ROSTER sports each one holds. A tab with nobody in it says so and can't be picked.
  const SPORTS=[['Football',['soccer']],['Cricket',['cricket']],['Tennis',['tennis']],['NFL',['nfl','football']],['NBA',['basketball','nba']],['MLB',['baseball']],['Track',['track']],['Golf',['golf']]];
- const PEDESTAL_SKIN={'men-soccer-erling-haaland':'legendary','men-cricket-virat-kohli':'legendary','men-soccer-virgil-van-dijk':'epic','men-soccer-gianluigi-donnarumma':'rare'};
+ // Default showcase edition, independent of competitive rating and owned collectible boosts.
+ const PEDESTAL_SKIN=Object.freeze({"men-soccer-erling-haaland":"legendary","women-tennis-coco-gauff":"rare","men-tennis-carlos-alcaraz":"epic","men-basketball-lebron-james":"legendary","men-soccer-virgil-van-dijk":"epic","men-cricket-virat-kohli":"legendary","men-soccer-gianluigi-donnarumma":"rare","men-soccer-cristiano-ronaldo":"legendary","men-soccer-lionel-messi":"legendary","men-gridiron-saquon-barkley":"epic","men-gridiron-tom-brady":"legendary","men-gridiron-travis-kelce":"epic","men-tennis-rafael-nadal":"legendary","men-basketball-stephen-curry":"legendary","women-basketball-aja-wilson":"epic","men-basketball-shaquille-oneal":"legendary","men-baseball-shohei-ohtani":"legendary","men-track-usain-bolt":"legendary","men-golf-tiger-woods":"legendary","women-track-shacarri-richardson":"rare","men-cricket-jasprit-bumrah":"epic","men-baseball-aaron-judge":"epic","men-baseball-mookie-betts":"epic","men-gridiron-odell-beckham-jr":"rare"});
  const HAALAND='men-soccer-erling-haaland',athlete=id=>ROSTER.find(a=>a.id===id);
  // Left to right by sport, and within a sport in the order of index.html.
  function bySport(list){const k=c=>{const i=SPORTS.findIndex(s=>s[1].includes(athlete(c.dataset.id)?.sport));return i<0?SPORTS.length:i;};const all=list.map((c,i)=>[k(c),i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);all.forEach(c=>c.parentElement.append(c));return all;}
@@ -215,7 +216,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  }
  // Sport tabs jump to a card; never filter the full row.
  function initCarousel(){
-  for(const c of cards){c.hidden=false;const fig=c.querySelector('.sel-fig');if(!fig.querySelector('.sel-pedestal')){const img=document.createElement('img');img.className='sel-pedestal';img.alt='';img.decoding='async';img.src='assets/select/pedestal-'+(PEDESTAL_SKIN[c.dataset.id]||'rare')+'.webp?v=selection-medium-7';fig.prepend(img);}}
+  for(const c of cards){c.hidden=false;const fig=c.querySelector('.sel-fig');if(!fig.querySelector('.sel-pedestal')){const img=document.createElement('img');img.className='sel-pedestal';img.alt='';img.decoding='async';img.src='assets/select/pedestal-'+(PEDESTAL_SKIN[c.dataset.id]||'rare')+'.webp?v=selection-rarity-8';fig.prepend(img);}}
   row.style.setProperty('--n',shown.length);dots.innerHTML='<i></i>'.repeat(shown.length);
   for(const b of arrows)b.hidden=shown.length<2;
  }

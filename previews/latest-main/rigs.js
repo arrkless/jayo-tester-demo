@@ -1330,6 +1330,25 @@ function introPose(model,name,u){
   const k=hold(.01,.20,.77,.99),pulse=ease(beat(.34,.11))+ease(beat(.57,.11));
   if(name==='Kelce_Glove_Clap'){for(const [side,x] of [['L',1],['R',-1]])arm(side,[x*(.65-.40*pulse),-.17,.76],[-x*(.42+.40*pulse),.26,.78],k);}
   else{arm('R',[-.62,.48+.30*pulse,.25],[-.10,.96,.20],k);arm('L',[.65,name==='Kelce_First_Down_Win'?.11:.54,.55],name==='Kelce_First_Down_Win'?[.56,.22,.79]:[.08,.98,.14],k);rot('head',-.10*k,.12*k,0);rot('chest',-.09*k,.14*k,0);}
+ }else if(name==='Bolt_Lightning_Win'||name==='Richardson_Crown_Win'||name==='Tiger_Fist_Pump_Win'){
+  // These three distinct showcase poses are grounded, with local joint rotations
+  // and rig-relative arm directions. No limb scaling or gameplay displacement.
+  const k=hold(.02,.22,.82,.99),pulse=ease(beat(.43,.17))+.55*ease(beat(.67,.12));
+  if(name==='Bolt_Lightning_Win'){
+   rot('chest',-.05*k,.29*k,-.16*k);rot('head',-.10*k,.26*k,-.09*k);
+   arm('L',[.73,.66,.08],[.73,.66,.08],k);
+   arm('R',[-.70,.13,.28],[.64,.69,.21],k);
+  }else if(name==='Richardson_Crown_Win'){
+   rot('spine',-.035*k,-.19*k,.055*k);rot('chest',-.05*k,-.22*k,.07*k);
+   rot('head',-.085*k,.20*k,.055*pulse);
+   arm('R',[-.70,.39+.22*pulse,.31],[.40,.81,.24],k);
+   arm('L',[.40,-.78,.26],[-.71,.12,.54],k);
+  }else{
+   // Tiger's approved club attachment is never changed. Animate the free left
+   // arm and a restrained torso nod; the selector transfers motion onto upright idle.
+   rot('chest',.04*k-.07*pulse,.055*k,0);rot('head',.09*k-.15*pulse,0,0);
+   arm('L',[.54,-.20+.56*pulse,.51],[-.16,.96,.19],k);
+  }
  }else if(name.endsWith('_Win')){
   // Up in a third of a second, then two pumps per loop, so the end meets the start of the loop.
   const k=ease((u-.02)/.20),pump=u>1/3?.5-.5*Math.cos((u-1/3)*Math.PI*6):0,jump=Math.sin(Math.PI*Math.max(0,Math.min(1,(u-.05)/.22))),hip=v[ids.get('pelvis')];

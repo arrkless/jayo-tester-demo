@@ -846,14 +846,14 @@
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-7-arena-thumbs-2",
+    "version": "selection-medium-8-arena-thumbs-2",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
     "mobilePreview": "selected full rig only; neighboring WebP stills; deferred decode on carousel settle",
     "pedestal": "assets/select/pedestal-rare.webp",
     "pedestalBytes": 15470,
-    "celebrations": "Six distinct unilateral victory poses for Bumrah, Beckham, Judge and Betts; existing athlete celebration pools randomized without immediate repeat; reduced motion supported.",
+    "celebrations": "Every roster athlete has an explicit named win; Bolt, Richardson and Tiger have distinct grounded choreography; existing win pools avoid immediate repeats; reduced motion supported.",
     "fallbackPreviews": {
       "version": "posed-idle-6",
       "method": "Actual shipping lineup renderer, original stand offsets and camera, 2x supersampled Mesa GLES3 render, transparent WebP 512x512. Neutral collectible presentation for Bumrah and Beckham; authored idle for equipped hitters; no T-pose.",
@@ -1176,11 +1176,31 @@
     },
     "pedestalSkins": {
       "men-soccer-erling-haaland": "legendary",
-      "men-cricket-virat-kohli": "legendary",
+      "women-tennis-coco-gauff": "rare",
+      "men-tennis-carlos-alcaraz": "epic",
+      "men-basketball-lebron-james": "legendary",
       "men-soccer-virgil-van-dijk": "epic",
+      "men-cricket-virat-kohli": "legendary",
       "men-soccer-gianluigi-donnarumma": "rare",
-      "default": "rare"
-    }
+      "men-soccer-cristiano-ronaldo": "legendary",
+      "men-soccer-lionel-messi": "legendary",
+      "men-gridiron-saquon-barkley": "epic",
+      "men-gridiron-tom-brady": "legendary",
+      "men-gridiron-travis-kelce": "epic",
+      "men-tennis-rafael-nadal": "legendary",
+      "men-basketball-stephen-curry": "legendary",
+      "women-basketball-aja-wilson": "epic",
+      "men-basketball-shaquille-oneal": "legendary",
+      "men-baseball-shohei-ohtani": "legendary",
+      "men-track-usain-bolt": "legendary",
+      "men-golf-tiger-woods": "legendary",
+      "women-track-shacarri-richardson": "rare",
+      "men-cricket-jasprit-bumrah": "epic",
+      "men-baseball-aaron-judge": "epic",
+      "men-baseball-mookie-betts": "epic",
+      "men-gridiron-odell-beckham-jr": "rare"
+    },
+    "pedestalPolicy": "Default demo showcase tiers only; preserve starter and previously assigned colors. Not an authenticated owned edition, drop probability or combat rating."
   },
-  "rigPresentationRevision": "rig-celebration-7"
+  "rigPresentationRevision": "rig-celebration-8"
 }

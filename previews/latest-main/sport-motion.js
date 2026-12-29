@@ -74,9 +74,10 @@ const JAYOSportMotion=(()=>{
  // seconds play (1.2 unless said otherwise), easing back to the idle stance.
  const wins={
 "men-cricket-jasprit-bumrah":{"name":"Bumrah_Win","label":"Single-arm wicket acknowledgement","duration":2.4,"authored":"Bumrah_Win","loop":1},"men-baseball-aaron-judge":{"name":"Judge_Win","label":"Bat held securely, free-hand salute","duration":2.4,"authored":"Judge_Win","loop":1},"men-baseball-mookie-betts":{"name":"Betts_Win","label":"Compact bat-carry acknowledgement","duration":2.4,"authored":"Betts_Win","loop":1},"men-gridiron-odell-beckham-jr":{"name":"OBJ_Win","label":"One-arm receiver flex","duration":2.4,"authored":"OBJ_Win","loop":1},
-  // Original shared victory, not a real athlete reference.
-  'men-track-usain-bolt':{name:'Bolt_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},
-  'women-track-shacarri-richardson':{name:'Richardson_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},
+  // Distinct grounded victory choreography for the track and golf figures.
+  'men-track-usain-bolt':{name:'Bolt_Lightning_Win',label:'Diagonal lightning salute',duration:3,loop:1},
+  'women-track-shacarri-richardson':{name:'Richardson_Crown_Win',label:'Confident shoulder turn and one-arm crown salute',duration:3,loop:1},
+  'men-golf-tiger-woods':{name:'Tiger_Fist_Pump_Win',label:'Grounded free-hand fist pump, club kept in the other hand',duration:2.4,loop:.8},
   'men-soccer-lionel-messi':{name:'Messi_Win',label:'Points to the sky with both hands',duration:3,loop:1,authored:'Sky_Point',camera:[{zoom:1.3,y:.55},{zoom:.72,y:1.42},{zoom:.92,y:1.1}]},
   'men-soccer-erling-haaland':{name:'Haaland_Win',label:'Jumps, then pumps both fists',duration:3,loop:1},
   'men-cricket-virat-kohli':{name:'Kohli_Win',label:'Bat high, punching the air',duration:3,loop:1},

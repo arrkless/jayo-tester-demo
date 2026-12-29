@@ -32,7 +32,14 @@ const winSrc=sel.slice(sel.indexOf(' const winClip='),sel.indexOf(' function gre
 const context=vm.createContext({window:{JAYOSportMotion:M},Math,lastWin:{}});
 vm.runInContext(winSrc+';globalThis.pickWin=winClip',context);
 assert.equal(idList.length,24);
-for(const id of idList){const athlete={id},allowed=M.celebrationsFor(athlete,'win').map(c=>c.name),clips=Object.fromEntries([...allowed,'Victory'].map(k=>[k,{duration:2}]));let last=null;const seen=new Set();
+const skins=JSON.parse(read('runtime-manifest.json')).selectionMobile.pedestalSkins;
+assert.deepEqual(Object.keys(skins).sort(),idList.slice().sort(),'every roster athlete must have an explicit rarity');
+assert.deepEqual(new Set(Object.values(skins)),new Set(['legendary','epic','rare']));
+for(const skin of new Set(Object.values(skins))){
+ const b=fs.readFileSync(path.join(root,'assets/select/pedestal-'+skin+'.webp'));
+ assert.equal(b.toString('ascii',8,12),'WEBP');assert(b.length<25000);
+}
+for(const id of idList){const athlete={id},allowed=M.celebrationsFor(athlete,'win').map(c=>c.name);assert(allowed.length&&allowed.every(n=>!/^Victory$|Generic/i.test(n)),id+' lacks an athlete-specific named celebration');const clips=Object.fromEntries([...allowed,'Victory'].map(k=>[k,{duration:2}]));let last=null;const seen=new Set();
  for(let i=0;i<200;i++){const next=context.pickWin({athlete,clips});assert((allowed.length?allowed:['Victory']).includes(next));if(allowed.length>1)assert.notEqual(next,last);last=next;seen.add(next);}
  assert.equal(seen.size,Math.max(1,allowed.length),id);
 }
@@ -58,7 +65,9 @@ const pedestal=fs.readFileSync(path.join(root,'assets/select/pedestal-rare.webp'
  assert.equal(g.S.state.picked,next.dataset.id);
  }
  assert(g.cards.every(c=>c.querySelector('.sel-fig').children.some(x=>x.className==='sel-pedestal')));
- const skin=id=>g.cards.find(c=>c.dataset.id===id).querySelector('.sel-fig').children.find(x=>x.className==='sel-pedestal').src;assert(skin('men-cricket-virat-kohli').includes('legendary.webp'));assert(skin('men-soccer-virgil-van-dijk').includes('epic.webp'));assert(skin('men-soccer-gianluigi-donnarumma').includes('rare.webp'));
+ const skin=id=>g.cards.find(c=>c.dataset.id===id).querySelector('.sel-fig').children.find(x=>x.className==='sel-pedestal').src;
+ for(const id of idList)assert(skin(id).includes('pedestal-'+skins[id]+'.webp'),id+' wrong pedestal skin');
+ assert.equal(skins['men-soccer-erling-haaland'],'legendary');assert.equal(skins['men-cricket-virat-kohli'],'legendary');assert.equal(skins['men-soccer-virgil-van-dijk'],'epic');assert.equal(skins['men-soccer-gianluigi-donnarumma'],'rare');
  g.start.onclick();await new Promise(r=>setImmediate(r));assert.equal(g.S.state.step,'arena');
  assert.equal(g.arenaCards.length,5);assert.equal(g.previews.length,0);
  }

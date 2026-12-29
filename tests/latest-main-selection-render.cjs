@@ -22,16 +22,19 @@ const percentile=(n,q)=>n.slice().sort((a,b)=>a-b)[Math.min(n.length-1,Math.floo
  for(const id of requested){
   const athlete=roster.find(a=>a.id===id);assert(athlete,id);
   const start=performance.now();const model=await view.load(id);const loadMs=performance.now()-start;
-  const pool=motion.celebrationsFor(athlete,'win').map(c=>c.name);if(!pool.length)pool.push('Victory');
+  const pool=motion.celebrationsFor(athlete,'win').map(c=>c.name);assert(pool.length&&pool.every(n=>!/^Victory$|Generic/i.test(n)),id+' must have a named athlete-specific win');
   let samples=0,drawMs=[];
   for(const name of pool){
    const clip=model.clips[name];assert(clip&&clip.duration>0,id+' '+name+' missing');
+   const baseline=actualStanding(model,id,0,{clip:name,time:0,w:1,flash:0});let motionDelta=0;
    for(let f=0;f<=12;f++){
     const time=f*clip.duration/12,mix={clip:name,time,w:f===0||f===12?.2:1,flash:f<5?.8:0};
     const pose=actualStanding(model,id,time,mix);assert(pose.every(p=>[...p.translation,...p.rotation,...p.scale].every(Number.isFinite)),id+' '+name+' pose');
     assert(view.skeleton(model,pose).every(Number.isFinite),id+' '+name+' skeleton');
+    motionDelta=Math.max(motionDelta,pose.reduce((total,p,i)=>total+Math.min(Math.hypot(...p.rotation.map((q,j)=>q-baseline[i].rotation[j])),Math.hypot(...p.rotation.map((q,j)=>q+baseline[i].rotation[j])))+Math.hypot(...p.translation.map((q,j)=>q-baseline[i].translation[j])),0));
     const at=performance.now();view.draw([{id,model,on:true,unit:110,x:195,y:650,az:-.28,dim:0,flash:mix.flash,clip:'Idle',clipTime:time,center:[0,0,0],mix,pose:()=>pose}],390,844,1.5);drawMs.push(performance.now()-at);samples++;
    }
+   assert(motionDelta>.06,id+' '+name+' has no meaningful animated joint movement');
   }
   view.drop(id);rows.push({id,clips:pool,samples,loadMs:+loadMs.toFixed(2),cpuDrawP95Ms:+percentile(drawMs,.95).toFixed(2)});
   console.log(JSON.stringify(rows.at(-1)));

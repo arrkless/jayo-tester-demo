@@ -707,7 +707,7 @@
     "fullRigAssetsUnchanged": true
   },
   "selectorCelebration": {
-    "version": "selection-medium-3",
+    "version": "selection-medium-4",
     "onceOnSelection": true,
     "clip": "random eligible win clip once per settled selection; avoid immediate repeats; shared Victory fallback",
     "light": "Single fading upper spotlight, no strobe",
@@ -719,7 +719,7 @@
     "version": "athlete-swipe-2",
     "stage": "continuous full-roster athlete carousel",
     "longHorizontalSwipe": "advance by drag distance across sports",
-    "shortHorizontalSwipe": "next or previous athlete; 16\u201326px threshold",
+    "shortHorizontalSwipe": "next or previous athlete; 16–26px threshold",
     "sportTabs": "jump shortcuts only",
     "direction": "left next; right previous",
     "noWrap": true,
@@ -846,13 +846,333 @@
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-3",
+    "version": "selection-medium-4",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
     "mobilePreview": "selected full rig only; neighboring WebP stills; deferred decode on carousel settle",
     "pedestal": "assets/select/pedestal-rare.webp",
     "pedestalBytes": 15470,
-    "celebrations": "random per settled selection; exclude last when alternatives exist; Victory fallback; reduced motion supported"
+    "celebrations": "random per settled selection; exclude last when alternatives exist; Victory fallback; reduced motion supported",
+    "fallbackPreviews": {
+      "version": "posed-idle-4",
+      "method": "Actual shipping lineup renderer, authored idle pose, original stand offsets and camera, 2x supersampled Mesa GLES3 render, transparent WebP 512x512, equipped stance; no T-pose.",
+      "assets": [
+        {
+          "id": "men-baseball-aaron-judge",
+          "file": "assets/previews/men-baseball-aaron-judge.webp",
+          "bytes": 21102,
+          "sha256": "05e7fd53f27434c0ee0dec45e54faade68f40f05dc69b3344184722112aac224",
+          "bounds": [
+            181,
+            13,
+            317,
+            471
+          ]
+        },
+        {
+          "id": "men-baseball-mookie-betts",
+          "file": "assets/previews/men-baseball-mookie-betts.webp",
+          "bytes": 18000,
+          "sha256": "b46023cf8108dbdccdc29a3723ce6b977166015658b52747112be49840a5e738",
+          "bounds": [
+            180,
+            51,
+            312,
+            472
+          ]
+        },
+        {
+          "id": "men-baseball-shohei-ohtani",
+          "file": "assets/previews/men-baseball-shohei-ohtani.webp",
+          "bytes": 21568,
+          "sha256": "4d57ca6b2cf517d1de21f4edb0e0d1dd4c8a3ced04b7bdc158074b6a05512758",
+          "bounds": [
+            180,
+            78,
+            341,
+            469
+          ]
+        },
+        {
+          "id": "men-basketball-lebron-james",
+          "file": "assets/previews/men-basketball-lebron-james.webp",
+          "bytes": 22772,
+          "sha256": "93e27b63c5d0d7b179fe93a67780f687c3b7aa1049261dbd065d88bb21fc71fc",
+          "bounds": [
+            170,
+            79,
+            337,
+            468
+          ]
+        },
+        {
+          "id": "men-basketball-shaquille-oneal",
+          "file": "assets/previews/men-basketball-shaquille-oneal.webp",
+          "bytes": 23018,
+          "sha256": "f1627eb12b1571ceed0b65a634f00f07d1a0311547e1fe75a00c1f93aa4eaa60",
+          "bounds": [
+            161,
+            78,
+            349,
+            468
+          ]
+        },
+        {
+          "id": "men-basketball-stephen-curry",
+          "file": "assets/previews/men-basketball-stephen-curry.webp",
+          "bytes": 22262,
+          "sha256": "7b79bb7a140aa4b04a82533f6583bc9f88a2a0c187ebdf97250361e1650cf57c",
+          "bounds": [
+            169,
+            78,
+            343,
+            468
+          ]
+        },
+        {
+          "id": "men-cricket-jasprit-bumrah",
+          "file": "assets/previews/men-cricket-jasprit-bumrah.webp",
+          "bytes": 16770,
+          "sha256": "e36aa1c4ac38df7fac1453b19c3b62cde44ba562e01b3aa2b73f5a9f5d486cab",
+          "bounds": [
+            189,
+            85,
+            325,
+            470
+          ]
+        },
+        {
+          "id": "men-cricket-virat-kohli",
+          "file": "assets/previews/men-cricket-virat-kohli.webp",
+          "bytes": 27004,
+          "sha256": "d9ab228f5767da74cfa0fb9ae3ed145363a0d57ef77b7a1f5ba33faa248aa7d9",
+          "bounds": [
+            136,
+            78,
+            327,
+            471
+          ]
+        },
+        {
+          "id": "men-golf-tiger-woods",
+          "file": "assets/previews/men-golf-tiger-woods.webp",
+          "bytes": 21278,
+          "sha256": "15a8fff43ca0ad972d681aed45e7837d687b51d29c9db7ee589d2c90eb77f934",
+          "bounds": [
+            140,
+            77,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-gridiron-odell-beckham-jr",
+          "file": "assets/previews/men-gridiron-odell-beckham-jr.webp",
+          "bytes": 17714,
+          "sha256": "27b79bc4db97fa95167fbecdac662259c4f0b23007fa1e80e3042f46955a4408",
+          "bounds": [
+            185,
+            101,
+            338,
+            471
+          ]
+        },
+        {
+          "id": "men-gridiron-saquon-barkley",
+          "file": "assets/previews/men-gridiron-saquon-barkley.webp",
+          "bytes": 20080,
+          "sha256": "f51030314eb5967fce16db81e8b94cf98ff539458ba4a3ce99fe7743d22f64c6",
+          "bounds": [
+            175,
+            78,
+            335,
+            471
+          ]
+        },
+        {
+          "id": "men-gridiron-tom-brady",
+          "file": "assets/previews/men-gridiron-tom-brady.webp",
+          "bytes": 21600,
+          "sha256": "1632cdc9d06de4fc679a69b05c4701aa31bf73db29cd845930cb3f2c3a46fa80",
+          "bounds": [
+            167,
+            77,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-gridiron-travis-kelce",
+          "file": "assets/previews/men-gridiron-travis-kelce.webp",
+          "bytes": 22350,
+          "sha256": "243953452d48190cf6da70a68c5651b87e2d9f6f06cbf08cb57d69fcd6622f97",
+          "bounds": [
+            136,
+            78,
+            364,
+            469
+          ]
+        },
+        {
+          "id": "men-soccer-cristiano-ronaldo",
+          "file": "assets/previews/men-soccer-cristiano-ronaldo.webp",
+          "bytes": 22008,
+          "sha256": "feee09d8b8bc91bb6548607ae4fd54180ff479885cf1e98bcd0fb5f212279798",
+          "bounds": [
+            170,
+            76,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-soccer-erling-haaland",
+          "file": "assets/previews/men-soccer-erling-haaland.webp",
+          "bytes": 21370,
+          "sha256": "8078df6b5405636c47754e18354381482abdbb8208394dcfb5411194683330e4",
+          "bounds": [
+            163,
+            78,
+            333,
+            468
+          ]
+        },
+        {
+          "id": "men-soccer-gianluigi-donnarumma",
+          "file": "assets/previews/men-soccer-gianluigi-donnarumma.webp",
+          "bytes": 23578,
+          "sha256": "f9c2809041f30d19a10b81e4e69b0073c25842689d6e0408c68087a48fd982ef",
+          "bounds": [
+            160,
+            75,
+            342,
+            469
+          ]
+        },
+        {
+          "id": "men-soccer-lionel-messi",
+          "file": "assets/previews/men-soccer-lionel-messi.webp",
+          "bytes": 22188,
+          "sha256": "cd103f33503fec059bb636ef9cf4d6768c15688f7e72c11ef8fa1354d7401d3d",
+          "bounds": [
+            171,
+            77,
+            342,
+            470
+          ]
+        },
+        {
+          "id": "men-soccer-virgil-van-dijk",
+          "file": "assets/previews/men-soccer-virgil-van-dijk.webp",
+          "bytes": 21666,
+          "sha256": "6894a29a14440004b27552eb66093f5557fa8a3e0f5a8a76b6769e42f998a1b2",
+          "bounds": [
+            176,
+            77,
+            340,
+            472
+          ]
+        },
+        {
+          "id": "men-tennis-carlos-alcaraz",
+          "file": "assets/previews/men-tennis-carlos-alcaraz.webp",
+          "bytes": 27308,
+          "sha256": "d40215fb94f61330e6472970ac8f1637ef5685d8f43bc78e91d3f3a675938ef5",
+          "bounds": [
+            136,
+            77,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-tennis-rafael-nadal",
+          "file": "assets/previews/men-tennis-rafael-nadal.webp",
+          "bytes": 25646,
+          "sha256": "01ef5d3541b392795172fc9b00ba79bb39142e94965d916da789023f342f7ca9",
+          "bounds": [
+            173,
+            78,
+            350,
+            470
+          ]
+        },
+        {
+          "id": "men-track-usain-bolt",
+          "file": "assets/previews/men-track-usain-bolt.webp",
+          "bytes": 19598,
+          "sha256": "4cbdc61411091f0240119f2cdcaf5e3a4bc60ba7efd8ce322d08f162a9b3a201",
+          "bounds": [
+            174,
+            77,
+            338,
+            469
+          ]
+        },
+        {
+          "id": "women-basketball-aja-wilson",
+          "file": "assets/previews/women-basketball-aja-wilson.webp",
+          "bytes": 21128,
+          "sha256": "da39353cdd345bf4c1d24f66cf9499e4e23f7974eb99671937ccdb5e99194996",
+          "bounds": [
+            165,
+            80,
+            344,
+            469
+          ]
+        },
+        {
+          "id": "women-tennis-coco-gauff",
+          "file": "assets/previews/women-tennis-coco-gauff.webp",
+          "bytes": 24582,
+          "sha256": "81ddaf14c4acc1dc81cba08bfbab8620fc4d2d18cfabdc75a22c4d14d32ae4e7",
+          "bounds": [
+            163,
+            80,
+            340,
+            470
+          ]
+        },
+        {
+          "id": "women-track-shacarri-richardson",
+          "file": "assets/previews/women-track-shacarri-richardson.webp",
+          "bytes": 20532,
+          "sha256": "dfa01d1112c28c9700b23ab5ce9ba549f150ebab4ab075abc06787ed882e5843",
+          "bounds": [
+            174,
+            80,
+            340,
+            469
+          ]
+        }
+      ],
+      "faces": [
+        {
+          "id": "men-baseball-aaron-judge",
+          "file": "assets/faces/men-baseball-aaron-judge.webp",
+          "bytes": 7140,
+          "sha256": "61fecda7485c12aac81fbeff7576a2f49b27809fa8baa65107b0b5feb616ca40"
+        },
+        {
+          "id": "men-baseball-mookie-betts",
+          "file": "assets/faces/men-baseball-mookie-betts.webp",
+          "bytes": 7240,
+          "sha256": "b92efbd6f6956a4dcc8e3d520801786b83aaebc97bfa4d1732e174b33ffcf19f"
+        },
+        {
+          "id": "men-cricket-jasprit-bumrah",
+          "file": "assets/faces/men-cricket-jasprit-bumrah.webp",
+          "bytes": 7158,
+          "sha256": "644ae912b6926941f2f5e00ab1cc96b00471e07dec50d9b4a6d0f54d82e140ba"
+        },
+        {
+          "id": "men-gridiron-odell-beckham-jr",
+          "file": "assets/faces/men-gridiron-odell-beckham-jr.webp",
+          "bytes": 7648,
+          "sha256": "333148718f1f6e6c25b80041bee0160a0c9c0bb782f8b70bbeb9cbaf40831173"
+        }
+      ]
+    }
   }
 }

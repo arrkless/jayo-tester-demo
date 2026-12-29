@@ -37,6 +37,23 @@ if(R.length===19&&fs.existsSync(reportPath)){
  const report=JSON.parse(fs.readFileSync(reportPath,'utf8')),crypto=require('node:crypto');
  assert.equal(report.matchups.length,171);assert.equal(new Set(report.matchups.map(r=>[r.athleteA,r.athleteB].sort().join('|'))).size,171);
  for(const r of report.matchups){assert(r.winShareA>=.45&&r.winShareA<=.55);assert(r.matches>=1200);assert.equal(r.rating,8);}
- for(const [file,hash] of Object.entries(report.runtimeHashes))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex'),hash,'Validation report is for a different runtime: '+file);
+ // The historic certificate covers numeric combat data. The tennis display-only
+ // patch reserialized integral JSON numbers and added exactly these three labels.
+ // Preserve the original report and require the byte-for-byte original hash OR
+ // its verified canonical form; all other runtime files retain exact hashes.
+ const sha256=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
+ const styles={'men-tennis-carlos-alcaraz':'All-Court Player','women-tennis-coco-gauff':'Counterpuncher','men-tennis-rafael-nadal':'Topspin Baseliner'};
+ const certifiedRaw='1a113849cbeab1d6ab78d1aa545cc0157bc6be8a68a05505c9f222e373237ca7';
+ const certifiedCanonical='7d935aabe8cfb05353a37cdd30bf00d760892f11652f127a06aa9f51665d09db';
+ for(const [file,hash] of Object.entries(report.runtimeHashes)){
+  const bytes=fs.readFileSync(path.join(root,file)),actual=sha256(bytes);
+  if(file==='data.js'&&hash===certifiedRaw&&actual!==hash){
+   const canonical=bytes.toString('utf8').replace(/^const ROSTER=(\[[^\n]+\]);/m,(_m,json)=>'const ROSTER='+JSON.stringify(JSON.parse(json).map(a=>{
+    if(Object.hasOwn(a,'playstyle')){assert.equal(a.playstyle,styles[a.id],'unreviewed display label');assert(Object.hasOwn(styles,a.id));delete a.playstyle;}return a;
+   }))+';');
+   assert.equal(sha256(canonical),certifiedCanonical,'Certified combat data changed');
+   assert(!/\.playstyle|\[["']playstyle["']\]/.test(read('turn.js')+read('probability.js')),'Combat engine uses display label');
+  }else assert.equal(actual,hash,'Validation report is for a different runtime: '+file);
+ }
 }
 console.log('PASS',count,'defensive tariff, energy cap, pair symmetry, neutral cost and unchanged team-mode checks');

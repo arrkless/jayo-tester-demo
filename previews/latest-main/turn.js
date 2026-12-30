@@ -249,7 +249,7 @@ const TurnEngine=(()=>{
  }
  // Continuous locomotion uses a geometric primitive; live and AI callers pay for actual accepted travel.
  // It uses the same swept arena/exclusion geometry as paid reactive defense.
- const freeMotionTuning=Object.freeze({speed:5.2,maxDt:.08,limpPressure:.55});
+ const freeMotionTuning=Object.freeze({speed:5.46,maxDt:.08,limpPressure:.55});
  function freeMove(actor,target,dx,dy,pressure,seconds,maxTravel=Infinity){
   if(!ranged(actor)||!ranged(target)||!available(actor)||!available(target)||![dx,dy,pressure,seconds].every(Number.isFinite))return null;
   const a=actor.arenaPos,b=target.arenaPos,n=Math.hypot(dx,dy),d=distance(a,b);if(!n||d<movement.MIN-1e-6||pressure<=0||seconds<=0)return null;

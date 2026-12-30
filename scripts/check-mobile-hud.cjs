@@ -52,7 +52,8 @@ const server=http.createServer((req,res)=>{
       return cards.map(c=>{
        const box=c.getBoundingClientRect(),name=c.querySelector('h3'),face=c.querySelector('img'),energy=c.querySelector('.energy'),ult=c.querySelector('.momentum-row'),hp=c.querySelector('.hp-row');
        const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
-       return {name:name.title,src:face.getAttribute('src'),decoded:face.naturalWidth>0,face:rect(face),card:rect(c),hp:rect(hp),energy:rect(energy),ult:rect(ult),nameWidth:name.clientWidth,nameScroll:name.scrollWidth,energyScroll:energy.scrollWidth,energyWidth:energy.clientWidth,ultScroll:ult.scrollWidth,ultWidth:ult.clientWidth,display:getComputedStyle(face).display};
+       const side=c.querySelector('.hud-side-label');
+       return {name:name.title,nameRect:rect(name),side:rect(side),src:face.getAttribute('src'),decoded:face.naturalWidth>0,face:rect(face),card:rect(c),hp:rect(hp),energy:rect(energy),ult:rect(ult),nameWidth:name.clientWidth,nameScroll:name.scrollWidth,energyScroll:energy.scrollWidth,energyWidth:energy.clientWidth,ultScroll:ult.scrollWidth,ultWidth:ult.clientWidth,display:getComputedStyle(face).display};
       });
      },{i,j,team});
      result.forEach((card,index)=>{
@@ -60,6 +61,12 @@ const server=http.createServer((req,res)=>{
       assert(card.src.includes(roster[index===0?i:j].id),card.src);
       assert(card.card.left>=0&&card.card.right<=width+1,JSON.stringify({width,team,card}));
       assert(card.hp.right<=card.card.right+1&&card.energy.right<=card.card.right+1&&card.ult.right<=card.card.right+1,JSON.stringify({width,team,card}));
+      if(team===1&&width<height){
+       const intersects=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+       assert(card.face.left>=card.card.left-1&&card.face.right<=card.card.right+1,JSON.stringify({width,card}));
+       for(const field of ['nameRect','hp','energy','ult'])assert(!intersects(card.face,card[field]),'portrait overlaps '+field+' '+JSON.stringify({width,card}));
+       if(card.side.width>0&&card.side.height>0)assert(!intersects(card.side,card.nameRect),'YOU badge overlaps name '+JSON.stringify({width,card}));
+      }
       if(team===1&&(card.nameScroll>card.nameWidth+2||card.energyScroll>card.energyWidth+2||card.ultScroll>card.ultWidth+2))clipping.push({width,team,name:card.name,n:[card.nameWidth,card.nameScroll],e:[card.energyWidth,card.energyScroll],u:[card.ultWidth,card.ultScroll]});
       samples++;
      });

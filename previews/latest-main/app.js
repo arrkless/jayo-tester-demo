@@ -1133,8 +1133,10 @@ const WIN_MS=3200;let winTimer=0;
 function showXP(){clearTimeout(winTimer);const stage=$('#stage');if(!stage.dataset.win)return;stage.dataset.win='xp';window.JAYORigs.camera(stage.dataset.focus,'victory-xp');}
 function endCelebration(){clearTimeout(winTimer);const stage=$('#stage');if(!stage.dataset.win)return;delete stage.dataset.win;camera('e','idle');camera('p','idle');}
 function celebrate(side){
- const fighter=side==='p'?p():e(),still=reduced(),protectedWin=fighter.hp<65||Object.values(TurnEngine.injuryPenalties(fighter)).some(x=>x>0);
- const clip=!still&&!protectedWin?{name:'Victory'}:window.JAYOSportMotion?.celebration(fighter.athlete,'win',{last:lastCelebration[side]});
+ const fighter=side==='p'?p():e(),still=reduced();
+ // The athlete-specific win is used for healthy and injured winners alike; keep
+ // the shared Victory as a safety fallback for an unavailable named clip.
+ const clip=window.JAYOSportMotion?.celebration(fighter.athlete,'win',{last:lastCelebration[side]})||{name:'Victory'};
  if(!clip||!window.JAYORigs.status(side).ready||!window.JAYORigs.play(side,clip.name,true,still?[[0,1.5],[1e6,1.5]]:null))return false;
  lastCelebration[side]=clip.name; $('#stage').dataset.win=still?'xp':'show';camera(side,'victory');if(still)window.JAYORigs.camera(side,'victory-xp');else winTimer=setTimeout(showXP,WIN_MS);return true;
 }

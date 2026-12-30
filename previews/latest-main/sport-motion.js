@@ -45,6 +45,7 @@ const JAYOSportMotion=(()=>{
   tennis:{name:'Tennis_Intro',label:'Swings the racket loose, then points it',duration:1.6},
   basketball:{name:'Basketball_Intro',label:'Pounds the chest, then points up',duration:1.6},
   baseball:{name:'Baseball_Intro',label:'Swings the bat loose, then points it',duration:1.6},
+  golf:{name:'Golf_Intro',label:'Sets the club, then points down the fairway',duration:1.6},
   nfl:{name:'Gridiron_Intro',label:'Signals first down',duration:1.6}
  };
  // authored: the clip that ships inside the player's own model. Everything else is posed in rigs.js (introPose).
@@ -74,9 +75,10 @@ const JAYOSportMotion=(()=>{
  // seconds play (1.2 unless said otherwise), easing back to the idle stance.
  const wins={
 "men-cricket-jasprit-bumrah":{"name":"Bumrah_Win","label":"Single-arm wicket acknowledgement","duration":2.4,"authored":"Bumrah_Win","loop":1},"men-baseball-aaron-judge":{"name":"Judge_Win","label":"Bat held securely, free-hand salute","duration":2.4,"authored":"Judge_Win","loop":1},"men-baseball-mookie-betts":{"name":"Betts_Win","label":"Compact bat-carry acknowledgement","duration":2.4,"authored":"Betts_Win","loop":1},"men-gridiron-odell-beckham-jr":{"name":"OBJ_Win","label":"One-arm receiver flex","duration":2.4,"authored":"OBJ_Win","loop":1},
-  // Original shared victory, not a real athlete reference.
-  'men-track-usain-bolt':{name:'Bolt_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},
-  'women-track-shacarri-richardson':{name:'Richardson_Generic_Win',label:'Shared victory fist pump',duration:3,loop:1},
+  // Distinct grounded victory choreography for the track and golf figures.
+  'men-track-usain-bolt':{name:'Bolt_Lightning_Win',label:'Diagonal lightning salute',duration:3,loop:1},
+  'women-track-shacarri-richardson':{name:'Richardson_Crown_Win',label:'Confident shoulder turn and one-arm crown salute',duration:3,loop:1},
+  'men-golf-tiger-woods':{name:'Tiger_Fist_Pump_Win',label:'Grounded free-hand fist pump, club kept in the other hand',duration:2.4,loop:.8},
   'men-soccer-lionel-messi':{name:'Messi_Win',label:'Points to the sky with both hands',duration:3,loop:1,authored:'Sky_Point',camera:[{zoom:1.3,y:.55},{zoom:.72,y:1.42},{zoom:.92,y:1.1}]},
   'men-soccer-erling-haaland':{name:'Haaland_Win',label:'Jumps, then pumps both fists',duration:3,loop:1},
   'men-cricket-virat-kohli':{name:'Kohli_Win',label:'Bat high, punching the air',duration:3,loop:1},
@@ -87,7 +89,7 @@ const JAYOSportMotion=(()=>{
   'men-basketball-lebron-james':{name:'James_Win',label:'Crowns himself',duration:3,loop:1},
   'women-tennis-coco-gauff':{name:'Coco_Win',label:'Racket arm straight up, the other flexing a bicep',duration:3,loop:1,authored:'Victory',camera:[{zoom:1.3,y:.55},{zoom:.72,y:1.42},{zoom:.92,y:1.1}]},
   'men-gridiron-saquon-barkley':{name:'Barkley_Win',label:'Raises his fist, then his end zone dance',duration:3,loop:1},
-  'men-gridiron-travis-kelce':{name:'Kelce_Chicken_Head',label:'Shoulder, head and arm dance',duration:3,loop:1,camera:[{zoom:1.2,y:.45},{zoom:.85,y:.92}]},
+  'men-gridiron-travis-kelce':{name:'Kelce_Chicken_Head',label:'Shoulder, head and arm dance',duration:3,loop:1,camera:[{zoom:1.2,y:.45},{zoom:.85,y:.92},{zoom:.95,y:.90}]},
   'men-gridiron-tom-brady':{name:'Brady_Spike',label:'Spikes the ball, then pumps his fist',duration:3,loop:1,authored:'Victory',camera:[{zoom:1.2,y:.45},{zoom:.74,y:.92},{zoom:.90,y:.85}]},
   'men-tennis-rafael-nadal':{name:'Nadal_Win',label:'Leans back and roars, both fists by his head',duration:3,loop:1},
   'men-basketball-stephen-curry':{name:'Curry_Sleep',label:'Lays his head on his hands, asleep',duration:3,loop:1,authored:'Victory'},
@@ -100,7 +102,7 @@ const JAYOSportMotion=(()=>{
  const celebrations={
   'men-cricket-jasprit-bumrah':[{name:'Bumrah_Fist_Pump',label:'Low arm wicket acknowledgement',duration:2.4,loop:1,authored:'Bumrah_Fist_Pump'}],
   'men-gridiron-odell-beckham-jr':[{name:'OBJ_Flex',label:'Receiver side acknowledgement',duration:2.4,loop:1,authored:'OBJ_Flex'}],
-  'men-gridiron-travis-kelce':[{name:'Kelce_Cha_Cha',label:'Alternating cha-cha steps and shoulder sway',duration:3,loop:1,moments:['after','win'],camera:[{zoom:1.1,y:.4},{zoom:.85,y:.9}]}],
+  'men-gridiron-travis-kelce':[{name:'Kelce_Cha_Cha',label:'Alternating cha-cha steps and shoulder sway',duration:3,loop:1,moments:['after','win'],camera:[{zoom:1.1,y:.4},{zoom:.85,y:.9},{zoom:.95,y:.90}]}],
   'men-basketball-shaquille-oneal':[
    {name:'ONeal_Hand_Stare',label:'Stares at his shooting hand, amazed',duration:3,loop:1,authored:'Hand_Stare',camera:[{zoom:1.12,y:.30},{zoom:.94,y:.42},{zoom:.9,y:.85}]},
    {name:'ONeal_Big_Man_Dance',label:'Drops low and rocks side to side',duration:3,loop:1,authored:'Big_Man_Dance',camera:[{zoom:1.2,y:.25},{zoom:.98,y:.02},{zoom:.95,y:.2}]}],

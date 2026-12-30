@@ -907,7 +907,7 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
  if(useRecoverEnergy({j,athlete}))clips.Recover_Energy={procedural:'Recover_Energy',choreo:true,duration:3.2,channels:[]};
  if(j.extras?.jayoGolf){
   clips.Cannon_Shot=clips.Golf_Drive;clips.Cover_Drive=clips.Golf_Drive;clips.Six_Smash=clips.Golf_Drive;clips.Rally_Return=clips.Golf_Drive;clips.Ultimate_Attack=clips.Golf_Drive;
-  for(const [name,duration] of Object.entries({Body_Shield:.7,Head_Clutch:1.1,Arm_Grab:1.1,Limp:1.1,Body_Recoil:1.1}))clips[name]={procedural:name,choreo:true,duration,channels:[]};
+  for(const [name,duration] of Object.entries({Body_Shield:.7,Head_Clutch:1.1,Arm_Grab:1.1,Limp:1.1,Body_Recoil:1.1,Knockdown:1.25}))clips[name]={procedural:name,choreo:true,duration,channels:[]};
  }
  const bases={Rally_Return:hasBat?'Cover_Drive':'Cannon_Shot',Ultimate_Attack:hasBat?'Six_Smash':'Cannon_Shot',Glancing_Deflect:hasBat?'Forward_Block':'Body_Shield'};
  if(j.extras?.jayoGolf)bases.Glancing_Deflect='Body_Shield';
@@ -1091,6 +1091,10 @@ function evadePose(model,name,t){
     rot('upper_arm.'+side,-.72*d,0,sign*.32*d);
     rot('forearm.'+side,-.46*d,0,0);
    }
+   // The long golf club and Ohtani's low bat hang beneath the crouch unless
+   // lifted from the shoulder. Leave the attached wrist and grip unchanged.
+   if(model.athlete?.id==='men-golf-tiger-woods')rot('upper_arm.R',.45*d,0,-1.8*d);
+   if(model.athlete?.id==='men-baseball-shohei-ohtani')rot('upper_arm.R',.90*d,0,0);
   }else{
   // Brace hands in front of the body. Cricket keeps the bat on its dominant
   // hand and rotates the blade up and outward to clear both the floor and head.
@@ -1132,41 +1136,15 @@ function evadePose(model,name,t){
    const lift=curve(.075,.36,t)*(1-curve(.60,.90,t));
    for(const side of ['L','R']){
     if(recoverEquipmentHand(model)===side)continue;
-    const sign=side==='L'?1:-1,arm=bone('upper_arm.'+side),angle=sign*2.70*lift;
+    const sign=side==='L'?1:-1,arm=bone('upper_arm.'+side),angle=sign*2.15*lift;
     const q=[0,0,Math.sin(angle/2),Math.cos(angle/2)];
     arm.rotation=mulQ(q,arm.rotation);
    }
    // Bring the raised fists slightly inward toward a narrow overhead guard.
    // Turn the entire arm at its shoulder; the elbow and wrist are untouched.
-   const align=curve(.56,1,lift);
-   if(align>1e-8){
-    const ids=new Map(model.j.nodes.map((n,i)=>[n.name,i])),parents=new Map();
-    model.j.nodes.forEach((n,i)=>(n.children||[]).forEach(k=>parents.set(k,i)));
-    function world(n){let i=ids.get(n),chain=[];while(i!==undefined){chain.unshift(i);i=parents.get(i);}let m=I(),q=[0,0,0,1];for(const k of chain){const v=values[k];m=mul(m,trs(v.translation,v.rotation,v.scale));q=mulQ(q,v.rotation);}return {p:[m[12],m[13],m[14]],q};}
-    const inv=q=>[-q[0],-q[1],-q[2],q[3]],head=world('head').p;
-    for(const side of ['L','R']){
-     if(recoverEquipmentHand(model)===side)continue;
-     const upper='upper_arm.'+side,hand='hand.'+side,sign=side==='L'?1:-1,A=world(upper),B=world(hand);
-     const from=norm(sub(B.p,A.p)),to=norm(sub([head[0]+sign*.44,head[1]+.56,head[2]+.11],A.p));
-     const d=Math.max(-1,Math.min(1,dot(from,to)));if(d<-.999)continue;
-     const swing=norm([...cross(from,to),1+d]),mixed=norm([swing[0]*align,swing[1]*align,swing[2]*align,1+(swing[3]-1)*align]);
-     const parent=world(model.j.nodes[parents.get(ids.get(upper))].name).q;
-     bone(upper).rotation=mulQ(inv(parent),mulQ(mixed,A.q));
-    }
-    // Keep the fists directed in toward the center rather than splayed
-    // outward. The wrist is aligned to the forearm with only a slight inward
-    // bias; no shoulder, elbow or grip choreography is added.
-    for(const side of ['L','R']){
-     if(recoverEquipmentHand(model)===side||!ids.has('grip.'+side))continue;
-     const hand='hand.'+side,fore='forearm.'+side,grip='grip.'+side,sign=side==='L'?1:-1;
-     const A=world(fore),B=world(hand),C=world(grip);
-     const from=norm(sub(C.p,B.p)),armAxis=norm(sub(B.p,A.p));
-     const to=norm([-sign*.10,armAxis[1],armAxis[2]]);
-     const d=Math.max(-1,Math.min(1,dot(from,to)));if(d<-.999)continue;
-     const swing=norm([...cross(from,to),1+d]),mixed=norm([swing[0]*align,swing[1]*align,swing[2]*align,1+(swing[3]-1)*align]);
-     bone(hand).rotation=mulQ(inv(A.q),mulQ(mixed,B.q));
-    }
-   }
+   // Keep the dodge's forearms and wrists in their neutral local pose after the shoulder lift.
+   // This preserves the authored hand shape and avoids a rig-axis-dependent wrist bend.
+
   }
 
  }
@@ -1402,8 +1380,13 @@ function introPose(model,name,u){
   arm('L',[.42,-.78,.50],[-.93,.16,.36],k);arm('R',[-.42,-.86,.40],[.93,.22,.30],k);
  }else if(name==='Tennis_Intro'||name==='Baseball_Intro'){
   // Swings the racket or bat loose, left and right, then points it at the opponent.
+  // The hand remains close to its neutral wrist orientation; the shoulder and forearm carry the silhouette.
   const k=hold(.02,.24,.80,.98),point=ease((u-.50)/.14)*(1-ease((u-.80)/.16)),swing=(ease(beat(.20,.12))-ease(beat(.38,.12)))*(1-point);
-  rot('spine',.06*k,.10*point+.14*swing,0);rot('head',-.05*k,-.10*swing,0);arm('R',[-.42-.16*swing,-.72+.50*point,.42+.45*point],[.10-.45*swing,-.05+.10*point,1],k);bat([.10-.85*swing,.72-.50*point,.60+.40*point],k);arm('L',[.72,-.62,.20],[-.30,-.10,.85],k*.7);
+  rot('spine',.06*k,.10*point+.14*swing,0);rot('head',-.05*k,-.10*swing,0);arm('R',[-.42-.14*swing,-.68+.42*point,.44+.38*point],[.10-.32*swing,.08+.08*point,.98],k);bat([.10-.65*swing,.80-.35*point,.72+.25*point],k);arm('L',[.72,-.62,.20],[-.30,-.10,.85],k*.7);
+  const idleHand=poseRaw(model,model.clips.Idle,0)[model.j.nodes.findIndex(n=>n.name==='hand.R')].rotation,hand=v[model.j.nodes.findIndex(n=>n.name==='hand.R')];let handQ=hand.rotation;if(dot(idleHand,handQ)<0)handQ=handQ.map(x=>-x);hand.rotation=norm(idleHand.map((x,i)=>x+(handQ[i]-x)*.72));
+ }else if(name==='Golf_Intro'){
+  const k=hold(.02,.24,.80,.98),point=ease((u-.50)/.14)*(1-ease((u-.80)/.16));
+  rot('spine',.04*k,.06*point,0);rot('head',-.04*k,-.06*point,0);arm('R',[-.46,-.18+.22*point,.78],[.02,.22+.18*point,.98],k);bat([.04,.34+.18*point,.84+.12*point],k);arm('L',[.58,-.52,.20],[-.28,-.10,.78],k*.65);
  }else if(name==='Track_Intro'){
   const k=hold(.02,.23,.78,.98),drive=ease(beat(.48,.20));
   rot('spine',.25*k,0,0);rot('chest',.14*k,0,0);rot('head',-.12*k,0,0);
@@ -1590,6 +1573,13 @@ function choreoPose(model,c,t){
    const a=name==='Capture_Ready'?ready:Math.min(1,ease(u*4));crouch(.60*a);
    rot('chest',.16*a,0,0);arms(a);if(!model.hasBat){rot('upper_arm.L',-.22*a,0,-.15*a);rot('upper_arm.R',-.22*a,0,.15*a);}
    if(name==='Capture_Control'){rot('spine',-.18*a,0,0);rot('forearm.L',-.40*a,0,0);if(!model.hasBat)rot('forearm.R',-.40*a,0,0);}
+ }else if(name==='Knockdown'&&model.j.extras?.jayoGolf){
+  // Golf reaction: sink into a low, one-sided brace, keep the club grip and
+  // return to the starting stance. The shared floor alignment below holds
+  // the lowest foot at its starting height.
+  crouch(2.15*env);rot('spine',.40*env,0,.23*env);rot('chest',.16*env,0,.16*env);
+  rot('head',.20*env,0,0);rot('upper_arm.L',-.95*env,0,.45*env);
+  rot('forearm.L',-.42*env,0,0);rot('upper_arm.R',1.35*env,0,-1.8*env);
  }else if(model.j.extras?.jayoGolf&&["Head_Clutch","Arm_Grab","Limp","Body_Recoil","Body_Shield"].includes(name)){
   crouch(.5*env);rot("spine",.35*env,0,.22*env);rot("chest",.18*env,0,0);if(name==="Head_Clutch"){rot("upper_arm.L",-1.3*env,0,.35*env);rot("forearm.L",-1.2*env,0,0);}else if(name==="Arm_Grab"){rot("upper_arm.L",-.9*env,0,.5*env);rot("forearm.L",-1.1*env,0,0);}else if(name==="Limp"){rot("thigh.L",-.32*env,0,0);rot("shin.L",.65*env,0,0);}else arms(.5*env);
  }else if(name==='Failed_Rally'){
@@ -2467,10 +2457,14 @@ function fatiguePose(model,idle,injury,hp,now,reduced,severityFloor=0,gait=null)
  function breathe(){
   if(!(tired>0))return;
   // Hands on the head move with the chest, so the head itself stays between them.
-  const w=tired*(1-.35*go),h=region==='head'?.25:region==='body'?1:1.35,k=region==='body'?1:1.6,ch=get(values,'chest');
+  const w=tired*(1-.35*go),h=(region==='head'?.25:region==='body'?1:1.35)*(model.athlete?.id===HAALAND?1.6:1),k=region==='body'?1:1.6,ch=get(values,'chest');
   rot('spine',(.20-.24*air+.05*drift)*w*k,.05*lag*w,.105*side*w);rot('chest',(.13-.21*air)*w*k,.04*side*w,.075*lag*w);
   rot('neck',(.10-.15*late)*w*h,0,-.05*side*w*h);rot('head',(.16-.27*late+.05*drift)*w*h,.05*lag*w*h,-.07*lag*w*h);
   if(ch)ch.translation[1]+=(.075*air-.02)*w;
+  if(model.athlete?.id===HAALAND&&region==='body'){
+   // Haaland's packed retarget has a shallow rest-space Z projection; add a small chest/head translation so fatigue reads as breathing rather than a near-static rotation.
+   const sway=.16*side*w,head=get(values,'head');if(ch){ch.translation[0]+=.14*side*w;ch.translation[2]+=sway;}if(head){head.translation[0]+=.14*side*w;head.translation[2]+=sway;}
+  }
   if(region==='body'){for(const [s,x] of model.hasBat?[['L',1]]:[['L',1],['R',-1]]){rot('upper_arm.'+s,(.10*late-.03)*w,0,x*.11*air*w);rot('forearm.'+s,-.10*late*w,0,0);}}
  }
  if(region==='head'){oneLeg();breathe();holdBatLow(hop);return {values,name,time,mix};}

@@ -45,6 +45,7 @@ const JAYOSportMotion=(()=>{
   tennis:{name:'Tennis_Intro',label:'Swings the racket loose, then points it',duration:1.6},
   basketball:{name:'Basketball_Intro',label:'Pounds the chest, then points up',duration:1.6},
   baseball:{name:'Baseball_Intro',label:'Swings the bat loose, then points it',duration:1.6},
+  golf:{name:'Golf_Intro',label:'Sets the club, then points down the fairway',duration:1.6},
   nfl:{name:'Gridiron_Intro',label:'Signals first down',duration:1.6}
  };
  // authored: the clip that ships inside the player's own model. Everything else is posed in rigs.js (introPose).

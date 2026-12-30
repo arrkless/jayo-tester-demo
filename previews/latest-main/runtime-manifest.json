@@ -846,7 +846,7 @@
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-8-arena-thumbs-2",
+    "version": "selection-medium-9-arena-thumbs-2",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
@@ -1202,5 +1202,5 @@
     },
     "pedestalPolicy": "Default demo showcase tiers only; preserve starter and previously assigned colors. Not an authenticated owned edition, drop probability or combat rating."
   },
-  "rigPresentationRevision": "rig-celebration-8"
+  "rigPresentationRevision": "rig-celebration-9-contact"
 }

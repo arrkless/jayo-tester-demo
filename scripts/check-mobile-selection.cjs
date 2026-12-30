@@ -40,7 +40,7 @@ const motion=require(path.join(root,'sport-motion.js')),skins=JSON.parse(fs.read
    await page.screenshot({animations:'allow'});
    const a=await thumbSample();
    assert.deepEqual(a.map(x=>x.id),arenaIds);
-   const verify=(t,b)=>{assert(t.decoded&&t.clip&&t.covers&&t.labelClear,t.id+' thumbnail crop/label/asset '+width+'x'+height+': '+JSON.stringify(t));assert.equal(t.animation,'arenaThumbnailPan');assert.equal(t.duration,'10s');assert(Math.abs(t.scale-1.07)<.005,t.id+' overscan scale '+t.scale);assert.deepEqual(t.bounds,b.bounds,t.id+' card or label moves');};
+   const verify=(t,b)=>{assert(t.decoded&&t.clip&&t.covers&&t.labelClear,t.id+' thumbnail crop/label/asset '+width+'x'+height+': '+JSON.stringify(t));assert.equal(t.animation,'arenaThumbnailPan');assert.equal(t.duration,'10s');assert(Math.abs(t.scale-1.13)<.005,t.id+' overscan scale '+t.scale);assert.deepEqual(t.bounds,b.bounds,t.id+' card or label moves');};
    a.forEach(t=>verify(t,t));
    const moved=new Set();let b=a;const deadline=Date.now()+20000;
    while(moved.size<5&&Date.now()<deadline){
@@ -64,6 +64,32 @@ const motion=require(path.join(root,'sport-motion.js')),skins=JSON.parse(fs.read
     await page.locator('.arena-card[data-arena="'+id+'"]').click();
     assert.equal(await page.locator('.arena-card[aria-checked="true"]').getAttribute('data-arena'),id);
     assert.equal(await page.locator('.arena-big .arena-render:not([hidden])').getAttribute('data-arena'),id);
+    const state=await page.locator('.arena-card[aria-checked="true"]').evaluate(c=>({check:getComputedStyle(c,'::after').content,label:getComputedStyle(c.querySelector('b')).color}));
+    assert.equal(state.check,'none','selected arena must not have a checkmark');assert.equal(state.label,'rgb(184, 250, 53)','selected name is lime');
+    const pan=await page.locator('.arena-big .arena-render:not([hidden])').evaluate(async img=>{
+      const anim=img.getAnimations().find(a=>['arenaResponsivePan','arenaPreviewPan'].includes(a.animationName));
+      if(!anim)throw Error('hero pan animation missing');
+      const {duration}=anim.effect.getTiming(),name=anim.animationName;
+      const original=img.getAttribute('style');
+      const endpoints=[];
+      try{
+       // Restart the real CSS animation paused at either boundary. This avoids
+       // stale compositor frames from seeking a running software-GPU animation
+       // while preserving the actual CSS keyframes, timing and containing block.
+       for(const [index,at] of [duration-25,2*duration-25].entries()){
+        img.style.animationName='none';void img.offsetWidth;
+        img.style.animationPlayState='paused, paused';
+        img.style.animationDelay=(-at)+'ms, -220ms';
+        img.style.animationName=name+', arenaPreviewReveal';
+        void img.offsetWidth;
+        const r=img.getBoundingClientRect(),m=img.parentElement.getBoundingClientRect();
+        const target=index===0?m.left-m.width*.01:m.right-r.width+m.width*.01;
+        endpoints.push({x:r.left,ratio:m.width,target,covered:r.left<=m.left+1&&r.right>=m.right-1&&r.top<=m.top+1&&r.bottom>=m.bottom-1,settled:Math.abs(r.left-target)<2,transform:getComputedStyle(img).transform});
+       }
+      }finally{if(original===null)img.removeAttribute('style');else img.setAttribute('style',original);}
+      return {duration,endpoints};
+    });
+    assert.equal(pan.duration,12000);assert(pan.endpoints.every(e=>e.covered&&e.settled),'hero image covers both rendered turnarounds '+JSON.stringify({id,pan}));assert(Math.abs(pan.endpoints[1].x-pan.endpoints[0].x)>pan.endpoints[0].ratio*.13,'hero horizontal sweep exceeds 13% of viewport '+JSON.stringify({id,pan}));
     assert((await thumbSample()).every(t=>t.animation==='arenaThumbnailPan'&&t.covers&&t.labelClear),'thumbnail motion or clipping lost after selecting '+id);
    }
    await page.emulateMedia({reducedMotion:'reduce'});

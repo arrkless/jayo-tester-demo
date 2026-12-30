@@ -7,6 +7,19 @@ window.JAYOMomentum=(()=>{
  function chart(){
   const rect=canvas.getBoundingClientRect(),w=Math.max(1,rect.width),h=Math.max(1,rect.height),d=Math.min(2,window.devicePixelRatio||1);
   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+  // Collapsed view: a truthful proportional tug-of-war using the latest
+  // reported estimate, not an additional probability calculation.
+  if(!expanded){
+   const latest=points.filter(p=>p.value!==null).at(-1),val=latest?Math.round(latest.value):null;
+   const barH=Math.min(h,12),top=(h-barH)/2;
+   ctx.fillStyle='#344252';ctx.fillRect(0,top,w,barH);
+   if(val===null)return;
+   const split=w*val/100;
+   ctx.fillStyle=P;ctx.fillRect(0,top,split,barH);
+   ctx.fillStyle=E;ctx.fillRect(split,top,w-split,barH);
+   if(val>0&&val<100){ctx.fillStyle='#f4f7fa';ctx.fillRect(Math.max(0,split-1),top,2,barH);}
+   return;
+  }
   const compact=h<50,pad=7,top=compact?5:16,bottom=h-(compact?5:10),mid=(top+bottom)/2,y=v=>bottom-(bottom-top)*v/100;
   ctx.strokeStyle='#71808d88';ctx.setLineDash([6,5]);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(pad,mid);ctx.lineTo(w-pad,mid);ctx.stroke();ctx.setLineDash([]);
   const valid=points.filter(p=>p.value!==null);if(!valid.length)return;

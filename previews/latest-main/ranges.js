@@ -17,7 +17,8 @@ window.JAYORanges=(()=>{
  const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),same=(a,b)=>a&&b&&dist(a,b)<1e-6;
  const ease=JAYOOrbit.progress;
- const orbitReady=()=>auto&&!!window.JAYOArena3D?.status?.().ready;
+ const arenaReady=()=>{const s=window.JAYOArena3D?.status?.();return !!s?.ready&&s.id===home?.arena;};
+ const orbitReady=()=>auto&&arenaReady();
  const cameraUnlocked=()=>orbitLock===null&&!stage.dataset.cine&&!stage.dataset.win&&!window.JAYOOverhead?.active?.();
  const zone=d=>d<=TurnEngine.movement.CL+1e-6?0:d<=TurnEngine.movement.MD+1e-6?1:2;
  const targetSide=()=>model?.turn==='e'?'p':'e';
@@ -55,10 +56,10 @@ window.JAYORanges=(()=>{
  }
  function setCamera(now,quick=false){
   const dt=Math.min(80,now-(last||now-16));last=now;
-  if(!window.JAYOArena3D?.status?.().ready)yaw=0;
+  if(!arenaReady())yaw=0;
   else if(orbitReady()&&cameraUnlocked())yaw=quick||from||freeMoving||calm()?JAYOOrbit.heading(shown.p,shown.e,yaw,JAYOOrbit.DUEL_ANGLE):JAYOOrbit.follow(shown.p,shown.e,yaw,dt,JAYOOrbit.DUEL_ANGLE);
   // Use the actual mesh floor, and keep the player anchored regardless of distance.
-  lockedFrame=window.JAYOArena3D?.status?.().ready?(auto?JAYOOrbit.lockedFrame(shown.p,yaw,home.w,home.h,home.floorUnit):JAYOOrbit.overviewFrame(home.w,home.h,home.floorUnit)):null;
+  lockedFrame=arenaReady()?(auto?JAYOOrbit.lockedFrame(shown.p,yaw,home.w,home.h,home.floorUnit):JAYOOrbit.overviewFrame(home.w,home.h,home.floorUnit)):null;
   const t=cameraTarget(),factor=lockedFrame||quick||calm()?1:1-Math.exp(-dt/185);
   zoom=lerp(zoom,t.z,factor);tx=lerp(tx,t.x,factor);ty=lerp(ty,t.y,factor);
   if(Math.abs(zoom-t.z)<.001&&Math.abs(tx-t.x)<.2&&Math.abs(ty-t.y)<.2){zoom=t.z;tx=t.x;ty=t.y;}
@@ -98,6 +99,7 @@ window.JAYORanges=(()=>{
   }
   wake();
  }
+ function resetCamera(){auto=true;home=null;lockedFrame=null;yaw=0;centerTransition=null;tracking=null;last=0;cameraButton.textContent='CAMERA · LOCKED';cameraButton.setAttribute('aria-pressed','true');}
  function layout(){if(!model)return;if(!measure())return;updateDodgePan(performance.now(),true);shown={p:{...model.p},e:{...model.e}};from=null;positionMotion=null;ms=0;zoom=1;tx=ty=0;setCamera(performance.now(),true);put('p',shown.p);put('e',shown.e);wake();}
  // Only planning owns the joystick while its shared combat controller is idle.
  const tactical=()=>!!info&&control.dataset.defensePhase==='idle'&&!document.querySelector('dialog[open]')&&!stage.dataset.win&&!stage.dataset.cine;
@@ -307,7 +309,7 @@ window.JAYORanges=(()=>{
   const dir=dirs[e.key.toLowerCase()];if(dir){e.preventDefault();preview([...dir,e.shiftKey&&dir.some(Boolean)?2:1]);}
  });
  if(typeof MutationObserver==="function")new MutationObserver(wake).observe(stage,{attributes:true,attributeFilter:["data-win","data-cine"]});
- return {COLORS,sync,layout,open,wall,stopMotion,screenVector:v=>JAYOOrbit.worldInput(v,yaw),lockOrbit(token,on=true){if(on)orbitLock=token;else if(token===null||orbitLock===token){orbitLock=null;if(token===null)updateDodgePan(performance.now(),true);}wake();},track(side,pos){tracking=pos?{side,pos}:null;if(tracking&&model){const d=dist(tracking.side==='p'?pos:model.p,tracking.side==='e'?pos:model.e),z=zone(d);rangeStatus.textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+' U';rangeStatus.style.setProperty('--range-color',COLORS[z]);}wake();},duration:()=>ms,home:()=>home,get dodgePan(){return dodgePan},get camera(){return {zoom,tx,ty,yaw,dodgePan,locked:!!lockedFrame&&auto,frame:lockedFrame}},project:q=>{if(!home)return null;const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
+ return {COLORS,sync,layout,resetCamera,open,wall,stopMotion,screenVector:v=>JAYOOrbit.worldInput(v,yaw),lockOrbit(token,on=true){if(on)orbitLock=token;else if(token===null||orbitLock===token){orbitLock=null;if(token===null)updateDodgePan(performance.now(),true);}wake();},track(side,pos){tracking=pos?{side,pos}:null;if(tracking&&model){const d=dist(tracking.side==='p'?pos:model.p,tracking.side==='e'?pos:model.e),z=zone(d);rangeStatus.textContent=TurnEngine.rangeTuning.names[z]+' · '+d.toFixed(1)+' U';rangeStatus.style.setProperty('--range-color',COLORS[z]);}wake();},duration:()=>ms,home:()=>home,get dodgePan(){return dodgePan},get camera(){return {zoom,tx,ty,yaw,dodgePan,locked:!!lockedFrame&&auto,frame:lockedFrame}},project:q=>{if(!home)return null;const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};}};
 })();
 
 

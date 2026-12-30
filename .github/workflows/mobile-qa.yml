@@ -1,0 +1,36 @@
+name: Mobile tester QA (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile-qa:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout latest-main preview
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Mobile selector logic — all 24 athletes
+        run: node tests/latest-main-selection-mobile.cjs previews
+      - name: Install mobile browser emulator
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jayo-mobile" --no-save playwright@1.51.1
+          "$RUNNER_TEMP/jayo-mobile/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify all 24 head injury animations at iPhone and Android viewport sizes
+        timeout-minutes: 20
+        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" node scripts/check-mobile-head.cjs previews/latest-main mobile-head-results
+      - name: Master mobile map gate — five thumbnail pans in portrait and landscape + 24 athlete celebrations
+        timeout-minutes: 12
+        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" JAYO_SCREENSHOT="mobile-head-results/selection-mobile-final.png" node tests/master-map-fixes.cjs --browser previews/latest-main
+      - name: Verify battle HUD on mobile
+        timeout-minutes: 10
+        run: NODE_PATH="$RUNNER_TEMP/jayo-mobile/node_modules" node scripts/check-mobile-hud.cjs previews/latest-main
+      - name: Upload mobile animation QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-head-injury-qa
+          path: mobile-head-results
+          if-no-files-found: warn

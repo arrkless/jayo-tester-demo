@@ -16,7 +16,7 @@ test -z "$(find "$destination" -type f -size +95M)"
 # Explicitly required; missing map tests must fail instead of disappearing from a glob.
 node tests/master-map-fixes.cjs "$destination"
 for t in tests/*.cjs; do
-  case "$t" in tests/master-map-fixes.cjs|tests/latest-main-arenas.cjs|tests/latest-main-arena-mobile-camera.cjs|tests/latest-main-arena-preview-transition.cjs) continue;; esac
+  case "$t" in tests/master-map-fixes.cjs|tests/latest-main-arenas.cjs|tests/latest-main-arena-mobile-camera.cjs|tests/latest-main-arena-preview-transition.cjs|tests/latest-main-arena-start.cjs|tests/latest-main-selection-mobile.cjs) continue;; esac
   node "$t" "$destination"
 done
 touch "$destination/.nojekyll"

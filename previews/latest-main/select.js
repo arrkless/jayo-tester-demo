@@ -125,7 +125,17 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // Exact, not offsetWidth: that is rounded, and ten cards along the row would be a few pixels out.
  const wide=()=>shown[0]?.getBoundingClientRect().width||1,at=i=>Math.max(0,i)*wide();
  let going=null,timer=0,held=false,was=0,dragOffset=0; // going: where the row is being taken, null when a finger or wheel moves it. held: a finger is on it. was: card width when last centered.
- function center(smooth,tries=0){if(index()<0)return;const to=at(index());going=to;was=wide();row.scrollTo({left:to,behavior:smooth&&!calm.matches&&Math.abs(row.scrollLeft-to)<=3*was?'smooth':'instant'});settle(tries);}
+ // Never center a hidden row: its measured width is zero during the arena step.
+ const rowReady=()=>step==='opponent'&&!root.hidden&&!!shown[0]?.getBoundingClientRect().width;
+ function centered(){clearTimeout(timer);going=null;if(greeted!==picked)greet(picked);loadNear();}
+ function center(smooth,tries=0){
+  if(!rowReady()||index()<0)return;const to=at(index());going=to;was=wide();
+  row.scrollTo({left:to,behavior:smooth&&!calm.matches&&Math.abs(row.scrollLeft-to)<=3*was?'smooth':'instant'});
+  // An instant snap is already settled. Waiting for a scroll event or timeout
+  // here can leave the selected 3D model gated behind a stale target.
+  if(Math.abs(row.scrollLeft-to)<=1){centered();return;}
+  settle(tries);
+ }
  const under=()=>shown[Math.max(0,Math.min(shown.length-1,Math.round(row.scrollLeft/wide())))].dataset.id;
  // One carousel across every sport; short pulls select one, longer pulls several.
  function swipeTarget(dx,dy,width,from,count){
@@ -165,21 +175,28 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function settle(tries=0){
   clearTimeout(timer);const before=row.scrollLeft;
   timer=setTimeout(()=>{
-   if(!resolve||step!=='opponent'||held)return;const off=Math.abs(row.scrollLeft-at(index()))>1;
-   if(going!==null&&off){if(Math.abs(row.scrollLeft-before)>.5)settle();else if(tries<3)center(tries<2,tries+1);else{row.scrollTo({left:at(index()),behavior:'instant'});if(greeted!==picked)greet(picked);loadNear();}return;}
+   if(!resolve||!rowReady()||held)return;const off=Math.abs(row.scrollLeft-at(index()))>1;
+   if(going!==null&&off){
+    if(Math.abs(row.scrollLeft-before)>.5&&tries<3){settle(tries+1);return;}
+    if(tries<3){center(tries<2,tries+1);return;}
+    row.scrollTo({left:at(index()),behavior:'instant'});
+    if(Math.abs(row.scrollLeft-at(index()))>1){settle(tries);return;}
+    centered();return;
+   }
    if(off){choose(under());if(Math.abs(row.scrollLeft-at(index()))>1){center(true);return;}}
-   going=null;if(greeted!==picked)greet(picked);loadNear();
+   centered();
   },going===null?140:260);
  }
  row.addEventListener('scroll',()=>{
-  if(!resolve||step!=='opponent'||held)return;
+  if(!resolve||!rowReady()||held)return;
   if(Math.abs(wide()-was)>.5){center(false);return;} // the screen was turned or resized
+  if(going!==null&&Math.abs(row.scrollLeft-at(index()))<=1){centered();return;}
   if(going===null&&under()!==picked)choose(under()); // names follow the finger
   settle();
  },{passive:true});
  row.style.setProperty('--n',shown.length);
  const arrows=[];
- if(typeof ResizeObserver==='function')new ResizeObserver(()=>center(false)).observe(row);
+ if(typeof ResizeObserver==='function')new ResizeObserver(()=>{if(rowReady()&&Math.abs(wide()-was)>.5)center(false);}).observe(row);
  for(const [d,name] of [[-1,'Previous fighter'],[1,'Next fighter']]){
   const b=document.createElement('button');b.type='button';b.className='sel-arrow '+(d<0?'prev':'next');b.setAttribute('aria-label',name);b.innerHTML='<svg viewBox="0 0 20 32" aria-hidden="true"><path d="'+(d<0?'M17 3 4 16l13 13':'M3 3l13 13L3 29')+'" fill="none" stroke="currentColor" stroke-width="4"/></svg>';
   b.onclick=()=>pick(shown[(index()+d+shown.length)%shown.length].dataset.id,false,narrow());row.parentElement.append(b);arrows.push(b);
@@ -266,6 +283,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function stopArenaPreview(){clearTimeout(arenaWarmTimer);previewTicket++;start.disabled=false;}
  function chooseArena(id,focus=false){
   const a=availableArenas.find(a=>a.id===id);if(!a)return;
+  start.firstElementChild.textContent='Start battle';
   arena=a.id;arenaName.textContent=a.name;arenaHost.dataset.renderedArena=id;
   for(const [key,img] of arenaFrames)img.hidden=key!==id;
   for(const c of arenaCards){const on=c.dataset.arena===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;if(on&&focus)c.focus();}
@@ -288,24 +306,46 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  warmArenaPreviews();
  function show(){step='opponent';root.dataset.step='opponent';title.textContent='Choose your battle';start.firstElementChild.textContent='Choose arena';back.hidden=!cancelable;back.setAttribute('aria-label','Back to battle');root.scrollTop=0;stopArenaPreview();}
  function showArena(){
-  clearSwipe();clearTimeout(timer);step='arena';root.dataset.step='arena';title.textContent='Choose your arena';start.firstElementChild.textContent='Start battle';back.hidden=false;back.setAttribute('aria-label','Back to fighters');root.scrollTop=0;chooseArena(arena);
+  clearSwipe();clearTimeout(timer);going=null;cancelAnimationFrame(raf);raf=0;step='arena';root.dataset.step='arena';title.textContent='Choose your arena';start.firstElementChild.textContent='Start battle';back.hidden=false;back.setAttribute('aria-label','Back to fighters');root.scrollTop=0;chooseArena(arena);
  }
- let cancelable=false;
+ let cancelable=false,starting=false;
  function done(id){
   stopArenaPreview();clearSwipe();clearTimeout(timer);cancelAnimationFrame(raf);window.JAYOPedestal?.reset?.();view?.free();view=null;models={};root.hidden=true;document.documentElement.classList.remove('sel-open');document.getElementById('battle-root').inert=false;
   const r=resolve;resolve=null;r?.(id);
  }
- start.onclick=()=>{
+ start.onclick=async()=>{
+  if(starting)return;
   if(step==='opponent'){
    if(previewsReady){showArena();return;}
    const ticket=++previewTicket;start.disabled=true;start.firstElementChild.textContent='Loading arenas…';
    warmArenaPreviews().then(()=>{if(ticket!==previewTicket||step!=='opponent'||!resolve)return;start.disabled=false;showArena();});
    return;
   }
-  const both={me:holds('me'),foe:holds('foe'),arena,...(editionSelect?.value?{editionId:editionSelect.value}:{})};window.JAYORigs.set('p',both.me);window.JAYORigs.set('e',both.foe);stopArenaPreview();window.JAYORigs.keepOnly([both.me,both.foe]);done(both);
+  const both={me:holds('me'),foe:holds('foe'),arena,...(editionSelect?.value?{editionId:editionSelect.value}:{})};
+  starting=true;start.disabled=true;back.disabled=true;arenaCards.forEach(c=>c.disabled=true);
+  start.firstElementChild.textContent='Loading arena…';
+  try{
+   await window.JAYOArena3D.prepareBattle(both.arena);
+   start.firstElementChild.textContent='Preparing fighters…';
+   window.JAYORigs.keepOnly([both.me,both.foe]);
+   // Wait for selected rig uploads, but preserve the existing portrait fallback
+   // if a rig fails. No other arena or fighter is fetched by this gate.
+   let rigTimer;
+   try{await Promise.race([Promise.allSettled([window.JAYORigs.set('p',both.me),window.JAYORigs.set('e',both.foe)]),new Promise(r=>{rigTimer=setTimeout(r,15000);})]);}
+   finally{clearTimeout(rigTimer);}
+   // GPU context loss during rig preparation must not reveal a blank arena.
+   await window.JAYOArena3D.prepareBattle(both.arena);
+   done(both);
+  }catch(e){
+   console.warn('Battle arena not ready',e);
+   start.firstElementChild.textContent='Retry loading arena';
+  }finally{
+   starting=false;start.disabled=false;back.disabled=false;arenaCards.forEach(c=>c.disabled=false);
+  }
  };
  back.onclick=()=>{
-  if(step==='arena'){show();center(false);greet(picked);loadNear();window.JAYOArena3D?.prepare(map.id);return;}
+  if(starting)return;
+  if(step==='arena'){show();greet(picked);center(false);loadNear();raf=requestAnimationFrame(paint);window.JAYOArena3D?.prepare(map.id);return;}
   if(cancelable){window.JAYOArena3D?.prepare(map.id);done(null);}
  };
 
@@ -333,15 +373,16 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  }
  function previewNear(){const here=index();shown.forEach((c,i)=>{if(Math.abs(i-here)>2)return;const img=c.querySelector('.sel-photo');if(img){img.loading='eager';img.fetchPriority=i===here?'high':'low';}});}
  async function loadNear(){
+  if(step!=='opponent')return;
   previewNear();const here=index(),list=shown.slice(),center=list[here];if(!center)return;
   const ids=list.filter((c,i)=>Math.abs(i-here)<=1).map(c=>c.dataset.id);
   window.JAYORigs.keepOnly([holds('me'),holds('foe')]);
   window.JAYORigs.preload([center.dataset.id],{priority:'high'});if(!narrow())window.JAYORigs.preload(ids.filter(id=>id!==center.dataset.id));
   if(!view)return;const mine=view,[seen,next]=FAR();letGo();await load(center);
-  if(view!==mine||picked!==center.dataset.id||!models[center.dataset.id])return;
+  if(view!==mine||step!=='opponent'||picked!==center.dataset.id||!models[center.dataset.id])return;
   if(narrow()){window.JAYORigs.preload(ids.filter(id=>id!==center.dataset.id));return;}
   for(const c of list.filter((c,i)=>i!==here&&Math.abs(i-here)<=seen)){
-   if(view!==mine||picked!==center.dataset.id)return;await load(c);
+   if(view!==mine||step!=='opponent'||picked!==center.dataset.id)return;await load(c);
   }
  }
  // Who to fetch while the box is still being opened: everyone in view when the screen first shows.
@@ -365,7 +406,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   return new Promise(r=>{resolve=r;});
  }
  initCarousel();
- return {open,ready,first,prewarm,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,loaded:Object.keys(models),frame:{...previewFrame},lastCelebration:lastCelebration?{...lastCelebration}:null};},_view:()=>view};
+ return {open,ready,first,prewarm,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,settling:going!==null,loaded:Object.keys(models),frame:{...previewFrame},lastCelebration:lastCelebration?{...lastCelebration}:null};},_view:()=>view};
 })();
 
 

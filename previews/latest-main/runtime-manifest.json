@@ -457,7 +457,8 @@
     ],
     "comingSoon": [],
     "preview": "Matching still immediately; reveal selected 3D canvas only after first correct frame; serialized GLB decode/upload; one shared canvas",
-    "selectionVersion": "arena-mobile-2",
+    "selectionVersion": "arena-battle-ready-1",
+    "battleStartup": "Wait for the chosen arena GPU upload; locked duel camera before the first battle frame; retry in picker on load failure.",
     "mobileDiagnostics": "Opt-in arenaQA=1: canvas draw cadence and CPU submission, browser RAF cadence, GL error and load diagnostics; no device FPS guarantee"
   },
   "selectionPose": {
@@ -837,16 +838,18 @@
     ],
     "motion": {
       "type": "compositor-only selected-frame pan",
-      "durationMs": 11000,
+      "durationMs": 12000,
       "direction": "alternate",
-      "translatePercent": 1.8,
-      "overscanScale": 1.05,
+      "translatePercent": 7.5,
+      "overscanScale": 1.17,
+      "initialDelayMs": -6000,
+      "responsiveGeometry": "natural 16:9 cover overflow with 1% edge guard",
       "reducedMotion": "static",
-      "thumbnails": {"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":2.8,"overscanScale":1.07,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0,"initialDelayMs":-1500,"promotion":"visible picker only"}
+      "thumbnails": {"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":5.8,"overscanScale":1.13,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0,"initialDelayMs":-1500,"promotion":"visible picker only"}
     }
   },
   "selectionMobile": {
-    "version": "selection-medium-9-arena-thumbs-2",
+    "version": "arena-battle-ready-cinematic-2",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
@@ -1202,5 +1205,5 @@
     },
     "pedestalPolicy": "Default demo showcase tiers only; preserve starter and previously assigned colors. Not an authenticated owned edition, drop probability or combat rating."
   },
-  "rigPresentationRevision": "rig-celebration-9-contact"
+  "rigPresentationRevision": "rig-celebration-10-selector"
 }

@@ -17,6 +17,9 @@ for(let i=0;i<roster.length;i++){
 }
 assert.match(css,/height:18px;border-radius:5px/);assert.match(css,/timing-zone\{inset-block:2px;border-radius:3px/);
 assert.match(css,/enemy-hud .hud-portrait\{transform:scaleX\(-1\)/);
-assert.match(css,/data-ultimate-ready=true/);assert.match(html,/battle-hud\.css\?v=portrait-hud-1/);
+assert.match(css,/data-ultimate-ready=true/);assert.match(html,/battle-hud\.css\?v=portrait-hud-2/);
+assert.match(css,/\.hud \.hud-portrait\{\s*grid-column:auto;grid-row:auto;left:1px;right:auto;top:auto;bottom:1px/);
+assert.match(css,/\.enemy-hud \.hud-portrait\{left:auto;right:1px\}/);
+assert.match(css,/\.hud \.tag\{grid-column:auto;grid-row:auto\}/);
 assert.match(read('momentum-ui.js'),/const split=w\*val\/100/);
 console.log('HUD unit: 24 real portrait files, 24 unchanged attack timing profiles, compact CSS and proportional momentum contract passed.');

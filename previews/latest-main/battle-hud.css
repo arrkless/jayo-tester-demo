@@ -86,3 +86,21 @@
   .stage[data-team-size="1"] .hud .first-full{display:none}
   .stage[data-team-size="1"] .hud .first-short{display:inline}
 }
+
+/* fit.css assigns grid-column:1/-1 to every 1v1 HUD child, including
+   absolute-positioned portraits and badges. On iOS that makes their inset
+   originate at the content grid (after the portrait padding), not the card.
+   Explicit auto grid placement anchors them to the card padding box. */
+@media(max-width:760px) and (orientation:portrait){
+  .stage[data-team-size="1"] .hud .hud-portrait{
+    grid-column:auto;grid-row:auto;left:1px;right:auto;top:auto;bottom:1px;
+  }
+  .stage[data-team-size="1"] .enemy-hud .hud-portrait{left:auto;right:1px}
+  .stage[data-team-size="1"] .hud .tag{grid-column:auto;grid-row:auto}
+  .stage[data-team-size="1"] #pHud h3::before{display:none}
+  .stage[data-team-size="1"] #pHud .tag{left:1px;top:2px;z-index:2}
+  .stage[data-team-size="1"] #pHud .tag .hud-side-label{
+    display:inline-block;font-size:8px;color:#101923;background:#ffd463;padding:1px 3px;border-radius:3px
+  }
+  .stage[data-team-size="1"] #pHud .tag .attack-streak-badge{position:absolute;top:calc(var(--mobile-hud-clearance,70px) - 8px);left:0}
+}

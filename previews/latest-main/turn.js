@@ -144,7 +144,7 @@ const TurnEngine=(()=>{
   'Step-Back Three':{power:[.94,1,1],accuracy:[-2,0,-4]},
   'Bullet Pass':{power:[1.04,1,.86],accuracy:[4,0,-8]},
   'Drop Step':{power:[1.12,1,.70],accuracy:[6,0,-18]},
-  'Turnaround':{power:[1.02,1,.94],accuracy:[3,0,-6]},
+  'Turnaround':{power:[1.02,1,.94],accuracy:[3,0,-6]},'Shaq Pass':{power:[1.02,1,.94],accuracy:[3,0,-6]},
   'Outlet Pass':{power:[1,1,.92],accuracy:[2,0,-5]},
   'Earthshaker Dunk':{power:[1.12,1,.78],accuracy:[4,0,-10]}
  };
@@ -343,7 +343,7 @@ const TurnEngine=(()=>{
  const recoverMove=()=>({name:'Recover',type:'Utility',kind:'recover',damage:0,acc:100,cost:0,mit:0,tag:'',strong:[]});
  const canUse=(f,m)=>!!f&&f.hp>0&&!f.withdrawn&&!!m&&(m.kind==='recover'?f.energy<8:m.type==='Attack'&&m.rangePower!==0&&m.cost<=f.energy&&(!m.ultimate||momentum(f)>=100));
  // An athlete's own version of a position move: a new name and flight, the same damage, cost and accuracy.
- const ownMoves={"men-cricket-jasprit-bumrah":{"Spiral Spin":{"move":"Short Bouncer","attack_type":"aerial"},"Thunder Yorker":{"move":"Thunder Yorker","attack_type":"ground"}},"men-baseball-mookie-betts":{"Home Run Blast":{"move":"Precision Homer","damage_or_counter_damage":"33","accuracy_pct":"84"},"Line Drive":{"move":"Gap Shot","damage_or_counter_damage":"28"},"Bunt Shot":{"move":"Safety Squeeze"}},"men-gridiron-odell-beckham-jr":{"Touchdown Spike":{"move":"High Point Spike","attack_type":"aerial"},"Reverse Pass":{"move":"Sideline Spiral"},"Crossing Route":{"move":"Route Cutter"}},'men-soccer-lionel-messi':{'Rocket Header':{move:'Dribble Shot',attack_type:'ground'}},
+ const ownMoves={'men-gridiron-saquon-barkley':{'Halfback Pass':{move:'Breakout Run'}},'men-basketball-stephen-curry':{'Quick Release':{move:'Insane Handles'}},'men-basketball-shaquille-oneal':{'Turnaround':{move:'Shaq Pass'}},"men-cricket-jasprit-bumrah":{"Spiral Spin":{"move":"Short Bouncer","attack_type":"aerial"},"Thunder Yorker":{"move":"Thunder Yorker","attack_type":"ground"}},"men-baseball-mookie-betts":{"Home Run Blast":{"move":"Precision Homer","damage_or_counter_damage":"33","accuracy_pct":"84"},"Line Drive":{"move":"Gap Shot","damage_or_counter_damage":"28"},"Bunt Shot":{"move":"Safety Squeeze"}},"men-gridiron-odell-beckham-jr":{"Touchdown Spike":{"move":"High Point Spike","attack_type":"aerial"},"Reverse Pass":{"move":"Receiver Return"},"Crossing Route":{"move":"Route Cutter"}},'men-soccer-lionel-messi':{'Rocket Header':{move:'Dribble Shot',attack_type:'ground'}},
   'men-track-usain-bolt':{'Far Burst':{move:'Top-Speed Shockwave'},'Mid Burst':{move:'Sonic Burst'},'Close Burst':{move:'Velocity Strike'}},
   'women-track-shacarri-richardson':{'Far Burst':{move:'Finish-Line Flash'},'Mid Burst':{move:'Lightning Dash'},'Close Burst':{move:'Speed Mirage'}}};
  function buildMoves(a,moves){

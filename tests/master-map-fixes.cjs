@@ -10,13 +10,15 @@ const gate = "tests/master-map-fixes.cjs";
 const tests = [
   "tests/latest-main-arenas.cjs",
   "tests/latest-main-arena-mobile-camera.cjs",
-  "tests/latest-main-arena-preview-transition.cjs"
+  "tests/latest-main-arena-preview-transition.cjs",
+  "tests/latest-main-arena-start.cjs"
 ];
 const browser = "scripts/check-mobile-selection.cjs";
 const arenas = ['sunstone', 'future', 'coliseum', 'jade', 'paradise'];
 const unitDefault = "site";
 const browserDefault = "previews/latest-main";
 const workflow = ".github/workflows/deploy.yml";
+const mobileWorkflow = ".github/workflows/mobile-qa.yml";
 
 function readRequired(file) {
   const full = path.join(repo, file);
@@ -26,14 +28,18 @@ function readRequired(file) {
 function preflight() {
   for (const file of [...tests, browser]) readRequired(file);
   const ci = readRequired(workflow);
-  assert(ci.includes('node ' + gate + ' --browser ' + browserDefault), 'MASTER MAP FIXES: required mobile browser gate removed');
+  const mobile = readRequired(mobileWorkflow);
+  assert.match(mobile, /^on:\s*\n  workflow_dispatch:\s*\npermissions:/m, 'MASTER MAP FIXES: mobile QA must be manual-only');
+  assert(mobile.includes('node ' + gate + ' --browser ' + browserDefault), 'MASTER MAP FIXES: manual mobile browser gate removed');
+  assert(!ci.includes('mobile-qa:') && !ci.includes('playwright'), 'MASTER MAP FIXES: browser QA leaked into automatic deploy');
+  assert(!/continue-on-error:\s*true/.test(mobile), 'MASTER MAP FIXES: manual QA must not ignore failures');
   assert(!/continue-on-error:\s*true/.test(ci), 'MASTER MAP FIXES: workflow must not ignore failing checks');
   assert(/\n  pull_request:\s*\n\s+branches:\s*\[main\]/.test(ci), 'MASTER MAP FIXES: required checks must run against pull requests to main');
   const release = readRequired('scripts/check-release.sh');
   assert(release.includes('node ' + gate + ' "$destination"'), 'MASTER MAP FIXES: required unit gate removed from release script');
   assert(ci.includes('bash scripts/check-release.sh site'), 'MASTER MAP FIXES: build no longer tests the actual release artifact');
   const deploy = ci.split(/\n  deploy:\s*\n/)[1] || '';
-  assert(/needs:\s*\[\s*build\s*,\s*mobile-qa\s*\]/.test(deploy), 'MASTER MAP FIXES: Pages deploy must depend on both build and mobile QA');
+  assert(/needs:\s*\[\s*build\s*\]/.test(deploy), 'MASTER MAP FIXES: Pages deploy must depend on verified build');
   assert(!/^\s*if:\s*always\(\)/m.test(deploy), 'MASTER MAP FIXES: publication must not bypass failed gates');
   assert(deploy.includes("if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"), 'MASTER MAP FIXES: only verified main may publish, never a PR');
 }
@@ -67,6 +73,8 @@ function verifyUnit(root) {
   assert.match(transition, /PASS: 25 ordered preview pairs, slow-fetch rapid taps, obsolete decode, first-frame visibility, and preview-to-battle transition/);
   for (const id of arenas) assert(transition.includes('CUTAWAY RENDERER ' + id + ': 96 fixed camera states, 16 dodge-pan shifts'), id + ': missing actual renderer cutout coverage');
   assert.match(transition, /CUTAWAY RENDERER PASS: all 5 arenas, 480 fixed camera states, 80 dodge-pan shifts, exact visible index ranges, protected geometry, full preview\/overview and restored battle cutouts/);
+  const startup = run(tests[3], root);
+  assert.match(startup, /PASS: 5 chosen-map readiness gates, wrong-map\/timeout\/GPU failure/);
   console.log('MASTER MAP FIXES PASS: all five pre-selection pans, 150 picker transitions, 30 starts, >=319680 camera states, renderer handoff');
 }
 function verifyBrowser(root) {

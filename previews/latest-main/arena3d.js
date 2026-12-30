@@ -95,6 +95,21 @@ function download(id){
 // Get ready before the arena screen: this one into graphics memory, the others onto the device.
 function warm(id='sunstone'){return download(id).catch(()=>null);}
 function prepare(id){warm(id);if(!wanted||wanted!==id)show(id);}
+ // Selection remains visible until the exact chosen arena has finished its
+ // GPU upload. A download alone is not enough to enter the battlefield.
+ async function prepareBattle(id,timeout=30000){
+  if(!ARENA[id])throw Error('Unknown arena '+id);
+  if(failed)throw Error('3D arena renderer unavailable');
+  prepare(id);
+  const until=performance.now()+timeout;
+  while(true){
+   if(failed||status.error)throw Error(status.error||'3D arena renderer unavailable');
+   if(status.ready&&status.id===id&&current?.id===id)return;
+   if(wanted!==id)throw Error('Arena selection changed');
+   if(performance.now()>=until)throw Error('Arena loading timed out');
+   await new Promise(resolve=>setTimeout(resolve,60));
+  }
+ }
 async function load(id){
  const buf=await download(id),dv=new DataView(buf);
  if(dv.getUint32(0,true)!==0x46546C67)throw Error('Not a GLB');
@@ -133,14 +148,14 @@ function frameFor(far,near){
 function pull(l){const {A,k,left,top,CX:principal=CX}=preview?{A:ARENA[current.id],k:box.iw/WIDTH,left:(box.w-box.iw)/2,top:box.top,CX}:view(),cx=left+k*principal,cy=top+k*(A.y+A.f*A.h/(A.d-A.pivot)),s=1-(1-fit.s)*l;return {s,cx,cy,x:cx,y:cy+(box.h*fit.y-cy)*l};}
 const view=(raw=false)=>box&&!preview&&ARENA[box.id]?(!raw&&ranged()&&frameOffset.follow?frameOffset.follow:{A:ARENA[box.id],k:box.iw/WIDTH*(raw?1:frameOffset.zoom),left:(box.w-box.iw)/2*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.x),top:box.top*(raw?1:frameOffset.zoom)+(raw?0:frameOffset.y),CX}):null;
 function ranged(){return !!document.querySelector('#stage')?.classList.contains('ranged');}
-function framing(next){frameOffset=next;if(current&&box&&!preview&&!failed){if(ranged())yaw=next.yaw||0;lastDraw=performance.now();paint(lastDraw);}}
+function framing(next){frameOffset=next;if(current&&box&&!preview&&!failed){if(ranged())yaw=next.yaw||0;lastDraw=performance.now();if(paint(lastDraw))canvas.classList.add('on');}}
 // Render-only optical shift: view() remains the unpanned combat projection.
 function panHorizontal(x){defensePan=Number.isFinite(x)?x:0;if(current&&box&&!preview&&!failed&&!up){lastDraw=performance.now();paint(lastDraw);}}
 function lift(l){if(l===up)return;up=l;if(current&&box&&!preview&&!failed){lastDraw=performance.now();if(!ranged())yaw*=1-l;paint(lastDraw);}}
 function paint(now=0){
  // Don't paint mismatched assets even if a camera/framing callback runs while
  // another arena is downloading or the preview canvas is being reparented.
- if(!current||!box||failed||(preview?current.id!==preview.id:current.id!==box.id))return false;
+ if(!current||!box||!box.w||!box.h||failed||(!preview&&document.documentElement?.classList?.contains('sel-open'))||(preview?current.id!==preview.id:current.id!==box.id))return false;
  const qaStart=qaEnabled?performance.now():0;let drawCount=0,triCount=0;
  const w=box.w,h=box.h,phone=matchMedia('(max-width:760px)').matches,dpr=Math.min(devicePixelRatio||1,phone?1.5:2,1920/Math.max(w,h)),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
@@ -224,7 +239,7 @@ async function loadWanted(){
     const old=current;current=s;free(old);
     status.ready=true;status.id=id;status.triangles=s.tris;status.loadMs=+(performance.now()-start).toFixed(1);status.error=null;
     if(preview?.id===id){preview.began=null;lastDraw=0;}
-    if(!preview&&box?.id===id&&paint(performance.now())){canvas.classList.add('on');window.JAYORanges?.layout();}
+    if(!preview&&box?.id===id){window.JAYORanges?.layout();if(paint(performance.now()))canvas.classList.add('on');}
     run();
    }catch(e){if(wanted===id){wanted=null;failStill(id);status.error=String(e);console.warn('3D arena unavailable, using a still',e);}}
   }
@@ -235,7 +250,7 @@ async function loadWanted(){
 const failStillIn=(host,id)=>{host.style.background='#101a24 url("assets/arenas/'+id+'.webp?v='+assetVersion(id)+'") center/cover';};
 function failStill(id){status.ready=false;status.previewId=null;canvas?.classList.remove('on');if(preview?.id===id){preview.host.dataset.loading='true';failStillIn(preview.host,id);}const host=document.querySelector('.arena-bg');if(host&&(!preview||box?.id===id))failStillIn(host,id);}
 function layout(b){if(preview){stash=b;return;}box=b;if(current?.id!==b.id){canvas?.classList.remove('on');const host=document.querySelector('.arena-bg');if(host)failStillIn(host,b.id);}if(b.id!==wanted)show(b.id);else if(current?.id===b.id&&!failed&&paint(performance.now())){canvas.classList.add('on');run();}}
-return {framing,panHorizontal,layout,view,frameFor,pull,lift,warm,prepare,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
+return {framing,panHorizontal,layout,view,frameFor,pull,lift,warm,prepare,prepareBattle,preview:startPreview,stopPreview,status:()=>({...status}),test:a=>{cancelAnimationFrame(raf);raf=0;yaw=a;paint();}};
 })();
 
 

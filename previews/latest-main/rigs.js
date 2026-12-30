@@ -488,9 +488,63 @@ async function unpack(r){
  return b;
 }
 function download(url){return cachedDecode(downloads,url,b=>unpack(new Response(b)));}
+// Owner-approved motion overlays are independent of mesh/skin/repair packs.
+ // The source poses have been sampled on the matching bind skeleton. Keep the
+ // live model, physics, ball ownership, and attack contact clock authoritative.
+const APPROVED_MOTION_IDS=new Set(["men-baseball-aaron-judge","men-baseball-mookie-betts","men-basketball-lebron-james","men-basketball-shaquille-oneal","men-basketball-stephen-curry","men-cricket-jasprit-bumrah","men-cricket-virat-kohli","men-golf-tiger-woods","men-gridiron-odell-beckham-jr","men-gridiron-saquon-barkley","men-gridiron-tom-brady","men-gridiron-travis-kelce","men-soccer-cristiano-ronaldo","men-soccer-erling-haaland","men-soccer-gianluigi-donnarumma","men-soccer-lionel-messi","men-soccer-virgil-van-dijk","men-tennis-rafael-nadal","men-track-usain-bolt","women-track-shacarri-richardson"]);
+const approvedMotionURL=id=>APPROVED_MOTION_IDS.has(id)?'assets/motions/'+id+'.motion-v1.pack?v=3':null;
+const motionFiles=id=>[...filesOf(manifest[id]),...(approvedMotionURL(id)?[approvedMotionURL(id)]:[])];
+async function loadApprovedMotion(id){
+ const url=approvedMotionURL(id);if(!url)return null;
+ try{const bytes=await getPacked(url);return JSON.parse(await new Response(new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))).text());}
+ catch(e){console.warn('Approved motion unavailable',id,e);return null;}
+}
+function installMotionFallbacks(clips,a){
+ // A failed overlay request must never leave a gameplay action without a
+ // usable visual. Fallbacks stay visibly unapproved in the browser QA probe.
+ const table=a?.sport==='golf'?{Golf_Chip_Shot:'Golf_Drive',Golf_Iron_Strike:'Golf_Drive',Golf_Power_Drive:'Golf_Drive',Golf_Capture_Ready:'Capture_Ready',Golf_Capture_Control:'Capture_Control',Golf_Rally_Return:'Golf_Drive'}:a?.sport==='track'?{Track_Match_Start:'Arena_Entrance'}:a?.sport==='cricket'&&a.role==='Batter'?{Batter_Ready:'Capture_Ready',Batter_Control:'Capture_Control',Batter_Return:'Rally_Return'}:a?.id==='men-gridiron-tom-brady'?{QB_Deep_Bomb_V5:'Deep_Bomb',QB_Precision_Pass_V5:'Precision_Pass'}:a?.id==='men-gridiron-saquon-barkley'?{Breakout_Run:'Halfback_Pass',Catch_And_Dash:'Goal_Line_Smash'}:a?.id==='men-basketball-stephen-curry'?{Insane_Handles:'Quick_Release'}:a?.id==='men-basketball-shaquille-oneal'?{Shaq_Pass:'Turnaround_Jumper'}:{};
+ for(const [name,base] of Object.entries(table))if(!clips[name]&&clips[base])clips[name]=clips[base];
+}
+function installApprovedMotion(j,clips,pack,athlete,originalBind=j.nodes){
+ if(!pack||pack.version!==1||pack.id!==athlete?.id||!Array.isArray(pack.nodes)||!Array.isArray(pack.bind)||pack.nodes.length!==j.nodes.length||pack.bind.length!==j.nodes.length||pack.nodes.some((n,i)=>n!==j.nodes[i].name))return;
+ if(pack.bind.some((b,i)=>['translation','rotation','scale','children'].some(k=>{const v=originalBind[i][k]||(k==='translation'?[0,0,0]:k==='rotation'?[0,0,0,1]:k==='scale'?[1,1,1]:[]);return v.length!==b[k].length||v.some((x,j)=>Math.abs(x-b[k][j])>1e-6); })))return;
+ const aliases={QB_Deep_Bomb_V5:['Deep_Bomb'],QB_Precision_Pass_V5:['Precision_Pass'],Insane_Handles:['Quick_Release'],Shaq_Pass:['Turnaround_Jumper'],Breakout_Run:['Halfback_Pass']};
+ for(const [name,data] of Object.entries(pack.clips)){
+  if(!(data.duration>0)||data.frames.length<2||data.frames.some(f=>f.length!==j.nodes.length*10||f.some(x=>!Number.isFinite(x))))continue;
+  const keys=[name,...(aliases[name]||[])];
+  // Preserve the existing, audited Ronaldo shoulder anchor repair in baked motion too.
+  if(originalBind!==j.nodes){for(let i=0;i<j.nodes.length;i++){const from=originalBind[i].translation||[0,0,0],to=j.nodes[i].translation||[0,0,0];for(let k=0;k<3;k++){const d=to[k]-from[k];if(d)for(const f of data.frames)f[i*10+k]+=d;}}}
+  if(athlete.sport==='track'&&!name.startsWith('Track_'))keys.push('JAYO_'+name);
+  if(athlete.sport==='golf'){const a={Golf_Capture_Ready:'Capture_Ready',Golf_Capture_Control:'Capture_Control',Golf_Rally_Return:'Rally_Return',Golf_Club_Guard:'Body_Shield',Golf_Glancing_Deflect:'Glancing_Deflect',Golf_Swing_Miss:'Failed_Rally'}[name];if(a)keys.push(a);}
+  if(athlete.sport==='cricket'&&athlete.role==='Batter'){const a={Batter_Ready:'Capture_Ready',Batter_Control:'Capture_Control',Batter_Return:'Rally_Return',Batter_Miss:'Failed_Rally',Bat_Deflection:'Glancing_Deflect'}[name];if(a)keys.push(a);}
+  if(athlete.sport==='baseball'){const a={Capture_Ready:'Baseball_Rally_Ready',Capture_Control:'Baseball_Rally_Control',Rally_Return:'Baseball_Rally_Return',Swing_Miss:'Failed_Rally'}[name];if(a)keys.push(a);}
+  if(name==='TE_Ready')keys.push('Capture_Ready');
+  const receiverAlias={Receiver_Ready:'Capture_Ready',Receiver_Control:'Capture_Control',Receiver_Return:'Rally_Return',Hand_Block:'Glancing_Deflect'}[name];if(athlete.id==='men-gridiron-odell-beckham-jr'&&receiverAlias)keys.push(receiverAlias);
+  if(athlete.sport==='soccer'&&data.retarget&&['Cannon_Shot','Curve_Shot','Rocket_Header'].includes(name)&&clips[name])for(const [alias,clip] of Object.entries(clips))if(clip===clips[name]&&!pack.clips[alias]&&!keys.includes(alias))keys.push(alias);
+  for(const key of keys){
+   const original=clips[key]||clips[name],legacyDuration=original?.duration;
+   const d=data.contact?Math.max(.9,legacyDuration||35/24):data.duration;
+   clips[key]={...original,channels:[],duration:d,approvedMotion:data,approvedName:name,approvedNodes:pack.nodes,legacy:undefined,retargetRevision:undefined,part:undefined};
+  }
+ }
+}
+function approvedMotionTime(c,t){
+ const d=c.approvedMotion, u=Math.max(0,Math.min(c.duration,t)), hit=d.contact;
+ if(hit&&c.duration>15/24)return u<=15/24?u*hit/(15/24):hit+(u-15/24)*(d.duration-hit)/(c.duration-15/24);
+ return u*d.duration/c.duration;
+}
+function approvedMotionPose(c,t){
+ const d=c.approvedMotion,f=approvedMotionTime(c,t)/d.duration*(d.frames.length-1),i=Math.min(d.frames.length-1,Math.floor(f)),a=d.frames[i],b=d.frames[Math.min(i+1,d.frames.length-1)],w=f-i;
+ const v=[];for(let k=0;k<a.length;k+=10){const lerp=(x,y)=>x+(y-x)*w,translation=a.slice(k,k+3).map((x,j)=>lerp(x,b[k+j])),q=a.slice(k+3,k+7),r=b.slice(k+3,k+7),sign=q.reduce((sum,x,j)=>sum+x*r[j],0)<0?-1:1,rr=q.map((x,j)=>lerp(x,r[j]*sign)),len=Math.hypot(...rr)||1,rotation=rr.map(x=>x/len),scale=a.slice(k+7,k+10).map((x,j)=>lerp(x,b[k+7+j]));v.push({translation,rotation,scale});}
+ // Approved V16 glove envelope; isolated to the contact hand, never arm length.
+ const catchSpec={Receiver_Control:[.5,['hand.L','hand.R']],One_Hand_Catch:[.98,['hand.R'],true],High_Catch:[.5,['hand.R']],TE_Perfect_Catch:[.5,['hand.L','hand.R']],TE_High_Catch:[.5,['hand.R']],Betts_High_Catch:[.8,['hand.L']]}[c.approvedName];
+ if(catchSpec&&c.approvedNodes){const [hit,hands,slow]=catchSpec,rise=slow?.36:.19,tail=slow?.64:.31,fall=slow?.46:.23,at=approvedMotionTime(c,t),ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},factor=1+.6*ease((at-hit+rise)/rise)*ease((hit+tail-at)/fall);for(const hand of hands){const i=c.approvedNodes.indexOf(hand);if(i>=0)v[i].scale=v[i].scale.map(x=>x*factor);}}
+ const grip=(d.grip[i]||0)*(1-w)+(d.grip[Math.min(i+1,d.grip.length-1)]||0)*w;if(grip)v.jayoDualGrip=grip;
+ return v;
+}
 const constrained=()=>typeof navigator!=='undefined'&&(navigator.connection?.saveData||/^(slow-)?2g$/.test(navigator.connection?.effectiveType||''));
-function preload(ids,{priority='low'}={}){if(priority==='low'&&constrained())return Promise.resolve([]);return Promise.allSettled([...new Set(ids.flatMap(id=>filesOf(manifest[id])))].map(u=>getPacked(u,priority)));}
-const keepOnly=ids=>{pinned.clear();ids.flatMap(id=>filesOf(manifest[id])).forEach(u=>pinned.add(u));trimCaches();};
+function preload(ids,{priority='low'}={}){if(priority==='low'&&constrained())return Promise.resolve([]);return Promise.allSettled([...new Set(ids.flatMap(motionFiles))].map(u=>getPacked(u,priority)));}
+const keepOnly=ids=>{pinned.clear();ids.flatMap(motionFiles).forEach(u=>pinned.add(u));trimCaches();};
 const cacheStats=()=>({packed:packed.size,decoded:downloads.size,repairs:repairDownloads.size,packedBytes:[...packed.values()].reduce((n,r)=>n+r.bytes,0),decodedBytes:[...downloads.values()].reduce((n,r)=>n+r.bytes,0),active,queued:queue.length});
 function makeRenderer(host,side) {
  const canvas=document.createElement('canvas'); canvas.className='rig-canvas'; canvas.setAttribute('aria-hidden','true'); host.append(canvas);
@@ -849,9 +903,10 @@ function repairRonaldoShoulder(j,acc,athlete){
  j.extras.jayoShoulderAnchorRepair=true;return true;
 }
 
-async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo18")?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url);if(athlete?.id===RONALDO)buffer=buffer.slice(0);let dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
+async function getModel(url,athlete){const approvedMotion=loadApprovedMotion(athlete?.id);const supplement=url.includes("meshy75-jayo18")?downloadRepair(url).catch(e=>{console.warn("JAYO rig supplement fallback",e);return null;}):Promise.resolve(null);let buffer=await download(url);if(athlete?.id===RONALDO)buffer=buffer.slice(0);let dv=new DataView(buffer),len=dv.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(buffer.slice(20,20+len))),bin=28+len;
  function acc(i){let a=j.accessors[i],v=j.bufferViews[a.bufferView],C=types[a.componentType],n=sizes[a.type],off=bin+(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==n*C.BYTES_PER_ELEMENT){let out=new C(a.count*n);for(let k=0;k<a.count;k++)out.set(new C(buffer,off+k*v.byteStride,n),k*n);return [out,a,n];}return [new C(buffer,off,a.count*n),a,n];}
  const repairBuffer=await supplement;
+ const originalBind=athlete?.id===RONALDO?JSON.parse(JSON.stringify(j.nodes)):j.nodes;
  repairRonaldoShoulder(j,acc,athlete);
  const textureCache=new Map();async function tex(index,srgb){if(index===undefined)return null;const key=index+':'+srgb;if(textureCache.has(key))return textureCache.get(key);let im=j.images[j.textures[index].source],bv=j.bufferViews[im.bufferView];let bm=await createImageBitmap(new Blob([buffer.slice(bin+(bv.byteOffset||0),bin+(bv.byteOffset||0)+bv.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.generateMipmap(gl.TEXTURE_2D);const an=gl.getExtension("EXT_texture_filter_anisotropic");if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();textureCache.set(key,t);return t;}
  const buffers=[],keepBuffer=()=>{const b=gl.createBuffer();buffers.push(b);return b;};
@@ -876,7 +931,7 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
  let b=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,n,a.componentType,!!a.normalized,0,0);}
  const vertexCount=repaired?.count||j.accessors[prim.attributes.POSITION].count;
  let correctionBuffer=keepBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,correctionBuffer);gl.bufferData(gl.ARRAY_BUFFER,vertexCount*12,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.FLOAT,false,0,0);
- let [indices,a]=acc(prim.indices),ib=keepBuffer();if(repaired?.v3){indices=repaired.indices;a={...a,count:indices.length,componentType:5125};}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,equipment:!!prim.extras?.jayoEquipment,skinRepair:!!repaired,surfaceRepair:!!repaired?.v3,topologyRepair:!!repaired?.topology,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
+ let [indices,a]=acc(prim.indices),ib=keepBuffer();if(repaired?.v3){indices=repaired.indices;a={...a,count:indices.length,componentType:5125};}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);const m=j.materials[prim.material]?.pbrMetallicRoughness||{};primitives.push({vao,vertexCount,golfHead:j.extras?.jayoGolf&&prim===j.meshes[0].primitives[1]?golfHeadDelta(acc(attr.POSITION)[0]):null,equipment:!!prim.extras?.jayoEquipment,skinRepair:!!repaired,surfaceRepair:!!repaired?.v3,topologyRepair:!!repaired?.topology,correctionBuffer,delta:new Float32Array(vertexCount*3),dirty:false,count:a.count,type:a.componentType,color:m.baseColorFactor||[1,1,1,1],base:await tex(m.baseColorTexture?.index,true),rough:await tex(m.metallicRoughnessTexture?.index,false),roughness:m.roughnessFactor??.35});}
  const skin=j.skins[0],ibm=acc(skin.inverseBindMatrices)[0];let clips={};for(let a of j.animations){let channels=[],duration=0;for(let c of a.channels){let s=a.samplers[c.sampler], input=acc(s.input)[0], [output,_,n]=acc(s.output);duration=Math.max(duration,input[input.length-1]);channels.push({node:c.target.node,path:c.target.path,input,output,n,kind:s.interpolation});}clips[a.name.replace(/^JAYO_/,'')]={channels,duration};}if(j.extras?.jayoGripLateralAxes)for(const n of ["All_Rise", "Baseball_Rally_Control", "Baseball_Rally_Ready", "Baseball_Rally_Return", "Bunt", "Bunt_Shot", "Capture_Control", "Capture_Ready", "Gap_Shot", "Glancing_Deflect", "High_Heat", "Home_Run", "Home_Run_Blast", "Idle", "Line_Drive", "Mookie_Magic", "Precision_Homer", "Pull_Shot", "Rally_Return", "Safety_Squeeze", "Swing_Miss", "Ultimate_Attack"])if(clips[n])clips[n].dualGrip=true;const authoredFour=j.extras?.jayoFourRelease?{...clips}:null;const root=j.nodes[j.scenes[j.scene||0].nodes[0]],center=root.translation||[0,0,0];let corrections=null;
  // Haaland's idle is a continuous three-beat timeline instead of restarting
  // at the last authored frame (whose chest/head keys are not loop-closed).
@@ -969,6 +1024,8 @@ async function getModel(url,athlete){const supplement=url.includes("meshy75-jayo
    const prior=clips[name];clips[name]={procedural:name,headReach:true,duration:prior?.duration||1.1,channels:[]};
   }
  }
+ installApprovedMotion(j,clips,await approvedMotion,athlete,originalBind);
+ installMotionFallbacks(clips,athlete);
  // The Haaland master has a symmetric bind skeleton but asymmetric mesh UVs.
  // Retarget joint motion without flipping the mesh, then transfer sparse
  // pre-skin corrective deltas to nearby reflected rest vertices.
@@ -1014,9 +1071,16 @@ function idleLoopKeys(model,t){
  const q=phase*4,k=Math.min(3,Math.floor(q)),x=q-k,w=x*x*(3-2*x),keys=[0,beat*.48,0,beat,0];
  return [keys[k],keys[k+1],w];
 }
+// Exact head-only impact punch from the approved golf V3 dock. This is a
+// transient pre-skin vertex effect on the separate driver, never a joint scale.
+function golfHeadDelta(pos){
+ const out=new Float32Array(pos.length),smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ for(let i=0;i<pos.length;i+=3){const x=pos[i],y=pos[i+1],z=pos[i+2];if(y>=-1.075)continue;const w=smooth((-1.075-y)/.20);out[i]=(x+.0448)*1.65*w;out[i+1]=(y+1.5132)*.65*w;out[i+2]=(z-.0249)*1.65*w;}return out;
+}
+function golfHeadWeight(c,t){if(c?.approvedName!=='Golf_Power_Drive'||matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;const a=approvedMotionTime(c,t),smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};return smooth((a-.875)/.125)*(1-smooth((a-1.055)/.19));}
 function sampleCorrectives(model,clip,t,out){
  out.fill(0);
- const desc=model.clips[clip],base=desc?.base||(desc?.procedural?'Idle':clip);const frames=model.corrections?.clips?.[base]?.frames; if(desc?.procedural&&!desc.base)t=0;if(!frames?.length)return false;
+ const desc=model.clips[clip];if(desc?.approvedMotion)return false;const base=desc?.base||(desc?.procedural?'Idle':clip);const frames=model.corrections?.clips?.[base]?.frames; if(desc?.procedural&&!desc.base)t=0;if(!frames?.length)return false;
  function add(s,w){if(w<=0)return;const fac=s.scale*w;for(let i=0;i<s.count;i++){let p=s.indices[i]*3,q=i*3;out[p]+=s.deltas[q]*fac;out[p+1]+=s.deltas[q+1]*fac;out[p+2]+=s.deltas[q+2]*fac;}}
  function addAt(time,mix){
   if(mix<=0)return;const f=1+time*model.corrections.fps;let k=0;while(k<frames.length-1&&frames[k+1].frame<=f)k++;
@@ -1806,7 +1870,7 @@ function featuredWinPose(model,c,t){
  const mixed=blendPose(idle,v,env);if(armed&&idle.jayoDualGrip)mixed.jayoDualGrip=Math.max(0,1-env*4)*idle.jayoDualGrip;return mixed;
 }
 
-function poseRaw(model,sourceClip,t){if(sourceClip.featuredWin)return featuredWinPose(model,sourceClip,t);if(sourceClip.headReach)return headReachPose(model,sourceClip,t);if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
+function poseRaw(model,sourceClip,t){if(sourceClip.approvedMotion)return approvedMotionPose(sourceClip,t);if(sourceClip.featuredWin)return featuredWinPose(model,sourceClip,t);if(sourceClip.headReach)return headReachPose(model,sourceClip,t);if(sourceClip.retargetRevision&&sourceClip.legacy&&!useRetargetMotion(model))return poseRaw(model,sourceClip.legacy,t/sourceClip.duration*sourceClip.legacy.duration);if(sourceClip.choreo)return choreoPose(model,sourceClip,t);if(sourceClip.procedural)return evadePose(model,sourceClip.procedural,t);let j=model.j,values=j.nodes.map(n=>({translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]})),ids=new Map(j.nodes.map((n,i)=>[n.name,i]));const idleKeys=sourceClip===model.clips.Idle&&sourceClip.idleBeat?idleLoopKeys(model,t):null;for(let c of sourceClip.channels){let name=model.j.nodes[c.node].name,i=ids.get(name);if(i!==undefined){
  if(!idleKeys)values[i][c.path]=sample(c,t);
  else{const [a,b,w]=idleKeys,p=sample(c,a);if(w<=0)values[i][c.path]=p;else{let q=sample(c,b);if(c.path==='rotation'&&dot(p,q)<0)q=q.map(x=>-x);const v=p.map((x,k)=>x+(q[k]-x)*w);values[i][c.path]=c.path==='rotation'?norm(v):v;}}
  }}if(sourceClip===model.clips.Idle&&!model.j.extras?.jayoFourRelease)values=athleticIdleCandidate(model,values,t);const result=model.lefty?flip(model,values):values;if(sourceClip.dualGrip)result.jayoDualGrip=1;return result;}
@@ -1896,6 +1960,7 @@ function chestCradle(model,values,idle,amount,kind='arm'){
   return raw;
  }
  function pose(model,sourceClip,t,canonical=false){
+ if(sourceClip.approvedMotion)return approvedMotionPose(sourceClip,t);
  if(sourceClip.part){const v=pose(model,sourceClip.part,t,canonical),k=Math.min(1,(sourceClip.duration-t)/.24);return k>=1?v:blendPose(poseRaw(model,model.clips.Idle,0),v,k<=0?0:k*k*(3-2*k));}
  const raw=poseRaw(model,sourceClip,t);
  if(model.j.extras?.jayoFourRelease&&!sourceClip.procedural&&!sourceClip.choreo){if(sourceClip.dualGrip)raw.jayoDualGrip=true;return raw;}
@@ -2617,6 +2682,10 @@ function sampleBrakeDust(t) {
   }
   const sideSign=(Math.cos(az)<0?-1:1)*(model.lefty?-1:1),dx=motion.dx*sideSign,dy=motion.dy;
   const lateral=Math.abs(motion.dx)>.58;
+  if(model.athlete?.role==='Quarterback'&&!legHurt){
+   const n=lateral?(dx<0?'QB_Pocket_Right':'QB_Pocket_Left'):dy*(side==='p'?1:-1)<0?'QB_Pocket_Forward':'QB_Pocket_Back',c=model.clips[n];
+   if(c?.approvedMotion){const cycle=((motion.phase/(2*Math.PI))%1+1)%1,step=pose(model,c,cycle*c.duration),root=ids.get('root');if(root!==undefined)step[root].translation=values[root].translation.slice();let blended=blendPose(values,step,.9*amp);if(armHurt)for(const n of ['upper_arm.L','forearm.L','hand.L','upper_arm.R','forearm.R','hand.R'])blended[ids.get(n)]=values[ids.get(n)];return blended;}
+  }
   if(motion.tactical&&!legHurt){
    const {pace,mode,progress}=motion.tactical,sprint=pace===2,back=mode==='retreat',strafe=mode==='side';
    const hips=byName('pelvis'),ground=Math.min(jointY('foot.L'),jointY('foot.R'));
@@ -2767,7 +2836,7 @@ function sampleBrakeDust(t) {
  }
  // Laptops draw every action frame at up to 60 a second and breathing at 30; phones keep the lighter pace.
  const laptop=!!window.JAYOKeys?.on;
- let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<65)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
+ let lastFrame=0,testing=false,shownAz=0;function frame(now){requestAnimationFrame(frame);if(testing||document.getElementById('battle-root')?.inert||document.getElementById('boxDialog')?.open||document.getElementById('pilotDialog')?.open||!active||!ready||now-lastFrame<(clip==='Idle'&&moveEnvelope(now)<=0&&!(healthHP>0&&healthHP<65)?(laptop?30:70):(laptop?14:33)))return;lastFrame=now;draw(now);}
  // Release-frame override samples the live full-resolution renderer, not QA.
  function contact(){if(!ready||!active||clip==='Idle')return false;previousPose=null;previousDelta=null;return draw(performance.now(),null,null,15/24);}
  function draw(now,testTime=null,injurySample=null,forcedTime=null){if(!active||!ready)return false;const roomy=custom(currentId)||active.hasBat&&!!(active.clips[clip]?.intro||active.clips[clip]?.celebration),own=roomy||canvasBox,ow=own?host.clientWidth:canvas.clientWidth,oh=own?host.clientHeight:canvas.clientHeight;if(!ow||!oh)return;
@@ -2835,7 +2904,8 @@ function sampleBrakeDust(t) {
   if(cueMix>.005){const readyName=active.keeper?'Capture_Ready':window.JAYOSportMotion?.rally(active.athlete?.sport||(active.hasBat?'cricket':'soccer'),'ready')||'Capture_Ready';const ready=pose(active,active.clips[readyName]||active.clips.Capture_Ready,.35);next=blendPose(next,ready,.70*cueMix);}
  }if(!previousPose)previousDelta=null;if(previousPose){let f=smoothBlend((now-blendStart)/blendDuration);blendFactor=f;next=blendPose(previousPose,next,f);if(f>=1){previousPose=null;previousDelta=null;}}shownPose=next;lastVP=vp;lastBones=skeleton(active,next);gl.uniformMatrix4fv(locVP,false,vp);gl.uniform3fv(locEye,eye);setBones(active,lastBones);for(let p of active.primitives){
  const hasCorrection=!!active.corrections?.clips?.[c.base||(c.procedural?'Idle':clip)];
- if(!p.equipment&&(hasCorrection||fatigueMix>0||p.dirty||previousDelta)){
+ if(p.golfHead){const w=golfHeadWeight(c,t);if(w||p.dirty){for(let i=0;i<p.delta.length;i++)p.delta[i]=p.golfHead[i]*w;gl.bindBuffer(gl.ARRAY_BUFFER,p.correctionBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.delta);p.dirty=w>0;}}
+ if(!p.equipment&&!p.golfHead&&(hasCorrection||fatigueMix>0||p.dirty||previousDelta)){
   sampleCorrectives(active,clip,t,p.delta);if(!active.j.extras?.jayoFourRelease&&['Arm_Grab','Limp'].includes(c.base||clip))for(let i=0;i<p.delta.length;i++)p.delta[i]*=.25;
   if(fatigueMix>0){if(!p.fatigueDelta||p.fatigueDelta.length!==p.delta.length)p.fatigueDelta=new Float32Array(p.delta.length);sampleCorrectives(active,fatigueName,fatigueTime,p.fatigueDelta);for(let i=0;i<p.delta.length;i++)p.delta[i]=p.delta[i]*(1-fatigueMix)+p.fatigueDelta[i]*fatigueMix;}
   if(previousDelta&&previousDelta.length===p.delta.length&&blendFactor<1)for(let i=0;i<p.delta.length;i++)p.delta[i]=previousDelta[i]*(1-blendFactor)+p.delta[i]*blendFactor;
@@ -2870,7 +2940,7 @@ function sampleBrakeDust(t) {
  function presentationClip(name){const c=active?.clips[name]||active?.clips.Idle;if(c?.retargetRevision&&c.legacy&&(!useRetargetMotion(active)||(healthHP>0&&(healthHP<65||injurySeverity>0)&&['Victory','Defeat','Switch_In','Switch_Out','Arena_Entrance'].includes(name))))return c.legacy;return c;}
  function presentationDuration(name){return presentationClip(name)?.duration||0;}
  function recoveryDuration(){return active&&clip==='Recover_Energy'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&healthHP>=65&&injurySeverity===0?active.clips[clip].duration:0;}
- function status(){return {ready:ready&&!!active,clip,time:clipTime,duration:presentationDuration(clip),clips:active?Object.keys(active.clips):[],correctives:!!active?.corrections,retargeted:!!active?.j?.extras?.jayoRetarget,foot:active?.athlete?.dominantFoot,battingHand:active?.athlete?.battingHand,bowlingArm:active?.athlete?.bowlingArm,mirrorCoverage:active?.mirrorMap?active.mirrorMap.reduce((n,i)=>n+(i>=0),0)/active.mirrorMap.length:null};}
+ function status(){return {ready:ready&&!!active,clip,time:clipTime,duration:presentationDuration(clip),clips:active?Object.keys(active.clips):[],approvedClips:active?Object.keys(active.clips).filter(n=>active.clips[n].approvedMotion):[],correctives:!!active?.corrections,retargeted:!!active?.j?.extras?.jayoRetarget,foot:active?.athlete?.dominantFoot,battingHand:active?.athlete?.battingHand,bowlingArm:active?.athlete?.bowlingArm,mirrorCoverage:active?.mirrorMap?active.mirrorMap.reduce((n,i)=>n+(i>=0),0)/active.mirrorMap.length:null};}
  // Exercise the exact loaded renderer: sample the entire clip at 13 times and issue a real GPU draw at mid-pose.
  function verifyOne(name){
   if(!ready||!active?.clips[name])return {name,ok:false,error:'Model or clip unavailable'};

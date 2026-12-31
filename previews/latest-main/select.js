@@ -271,7 +271,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  const arenaRow=root.querySelector('.arena-row'),arenaHost=document.getElementById('arenaPreview'),arenaName=document.getElementById('arenaPreviewName');
  const availableArenas=ARENAS.filter(a=>a.available&&!a.comingSoon),arenaCards=[],arenaFrames=new Map(),arenaPairs=[];
  const arenaAsset=id=>'assets/arenas/'+id+'.webp?v='+({sunstone:7,future:9,coliseum:10,jade:8,paradise:9}[id]||7);
- const previewAsset=id=>'assets/arenas/previews/'+id+'.webp?v=1';
+ const previewAsset=id=>'assets/arenas/previews/'+id+'.webp?v='+(id==='future'?'15':'1');
  let previewsReady=false,previewLoading=null,previewTicket=0,arenaWarmTimer;
  arenaHost.dataset.previewMode='baked';arenaHost.dataset.loading='true';
  function decodeFrame(img){return typeof img.decode==='function'?img.decode():Promise.resolve();}

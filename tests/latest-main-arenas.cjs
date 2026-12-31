@@ -31,7 +31,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  const ids=['sunstone','future','coliseum','jade','paradise'];
  const manifest=JSON.parse(read('runtime-manifest.json')),availability=manifest.arenaAvailability;
  const baked=manifest.arenaSelectorPreviews;
- assert.equal(baked.version,'arena-preview-6','map fixes: intentional preview revisions must update the cache contract');
+ assert.equal(baked.version,'arena-preview-7','map fixes: intentional preview revisions must update the cache contract');
  assert.deepEqual(baked.size,[1280,720]);assert.deepEqual(baked.assets.map(a=>a.id),ids);
  assert(read('index.html').includes('select.js?v='+manifest.selectionMobile.version+'"'),'stale arena selector JavaScript cache key');
  assert(read('index.html').includes('select.css?v='+manifest.selectionMobile.version+'"'),'stale arena selector CSS cache key');
@@ -70,7 +70,7 @@ const both=g=>[g.S.state.warrior,g.S.state.opponent];
  assert(/\.arena-card \.arena-thumb img\{[^}]*position:absolute;inset:0;[^}]*width:100%;height:100%/.test(css),'pan cannot move labels or resize cards');
  assert(/@media \(prefers-reduced-motion:reduce\)\{\s*#opponentSelect\[data-step="arena"\]:not\(\[hidden\]\) \.arena-card \.arena-thumb img\{\s*animation:none!important;transform:none!important;will-change:auto/.test(css),'reduced motion disables all five thumbnails');
  // Map fixes baseline: a deliberate arena GLB edit must regenerate its preview and update this fingerprint.
- const sourceGlbSha256={"sunstone":"a1e523e6d5b3096443c32d4e2777de176826a6ffddaabeff7b47c7c9d0022acf","future":"b3dd0a5b65569db744061e4d0af00f7b5ea6530d4cc1a6f3f8d91a08012dc9b9","coliseum":"3381815f2cd2f4aa25262225bcd98ed238a02eab808761d285af7108b5bab2c9","jade":"8226c9f023dadf5baf9db28a76d4c1e632d057347fa915b9b74a851e80290aa9","paradise":"0f1cafabf37f7eb34a1fcf50fe8453ace2e9e96ef65153c87d03c80262540fb9"};
+ const sourceGlbSha256={"sunstone":"a1e523e6d5b3096443c32d4e2777de176826a6ffddaabeff7b47c7c9d0022acf","future":"5fe514173088ac4d84eb33d2d67cc4ff280885a302001b126ed303f84d3e57f3","coliseum":"3381815f2cd2f4aa25262225bcd98ed238a02eab808761d285af7108b5bab2c9","jade":"8226c9f023dadf5baf9db28a76d4c1e632d057347fa915b9b74a851e80290aa9","paradise":"0f1cafabf37f7eb34a1fcf50fe8453ace2e9e96ef65153c87d03c80262540fb9"};
  let bytes=0;for(const a of baked.assets){const file=fs.readFileSync(path.join(root,a.file));assert.equal(file.length,a.bytes);assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),a.sha256);bytes+=file.length;
  const glb=fs.readFileSync(path.join(root,'assets/arenas/'+a.id+'.glb'));
  assert.equal(require('node:crypto').createHash('sha256').update(glb).digest('hex'),sourceGlbSha256[a.id],'arena GLB changed: rebake preview and update provenance for '+a.id);}

@@ -766,7 +766,7 @@
     "version": "athlete-swipe-2",
     "stage": "continuous full-roster athlete carousel",
     "longHorizontalSwipe": "advance by drag distance across sports",
-    "shortHorizontalSwipe": "next or previous athlete; 16\u201326px threshold",
+    "shortHorizontalSwipe": "next or previous athlete; 16–26px threshold",
     "sportTabs": "jump shortcuts only",
     "direction": "left next; right previous",
     "noWrap": true,
@@ -843,7 +843,7 @@
     "oldPairTariffsPreserved": true
   },
   "arenaSelectorPreviews": {
-    "version": "arena-preview-6",
+    "version": "arena-preview-7",
     "mode": "predecoded Blender renders of the shipping mobile GLBs",
     "size": [
       1280,
@@ -861,8 +861,9 @@
       {
         "id": "future",
         "file": "assets/arenas/previews/future.webp",
-        "bytes": 91262,
-        "sha256": "d26be77072ff1a232ddf12516f0219fc2253eb03ffe51342953dcc000dfa8a7e"
+        "bytes": 117246,
+        "sha256": "4c39103bff456428e1d023e29a404cc3120e84643959442ac4418028bea24cfe",
+        "sourceGlbSha256": "5fe514173088ac4d84eb33d2d67cc4ff280885a302001b126ed303f84d3e57f3"
       },
       {
         "id": "coliseum",

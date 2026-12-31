@@ -2,3 +2,4 @@ Private source: arrkless/jayobattle commit b0ff7943e49e6e1f388ab6188957fa8d54eb9
 Shipping mirror: previews/latest-main
 Includes all five V15 arenas and the 26-athlete runtime.
 Mobile QA: physical iPhone battle performance not yet verified.
+Pages-only derived asset: Future City picker WebP rebaked from the exact shipping V15 GLB, with cache and provenance refreshed.

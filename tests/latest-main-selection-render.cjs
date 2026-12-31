@@ -3,7 +3,7 @@
 // recorder, not physical GPU or handset. Complements the browser smoke test.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{performance}=require('node:perf_hooks');
 const root=path.resolve(path.join(process.argv[2]||'site','latest-main')),read=f=>fs.readFileSync(path.join(root,f),'utf8');
-const ids=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]);assert.equal(ids.length,24);
+const ids=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]+)"/g)].map(m=>m[1]);assert.equal(ids.length,26);
 const motion=require(path.join(root,'sport-motion.js'));
 const gl=new Proxy({NO_ERROR:0,isContextLost:()=>false,getShaderParameter:()=>true,getProgramParameter:()=>true,getExtension:()=>null,getUniformLocation:(p,k)=>k,getError:()=>0},{get(o,k){if(k in o)return o[k];if(typeof k==='string'&&k===k.toUpperCase())return k;if(typeof k==='string'&&k.startsWith('create'))return ()=>({});return ()=>{};}});
 const host=()=>({clientWidth:390,clientHeight:844,dataset:{},append(){},querySelector:()=>null,getAttribute:()=>'',classList:{add(){},remove(){},contains:()=>false},style:{setProperty(){}}});
@@ -39,6 +39,6 @@ const percentile=(n,q)=>n.slice().sort((a,b)=>a-b)[Math.min(n.length-1,Math.floo
   view.drop(id);rows.push({id,clips:pool,samples,loadMs:+loadMs.toFixed(2),cpuDrawP95Ms:+percentile(drawMs,.95).toFixed(2)});
   console.log(JSON.stringify(rows.at(-1)));
  }
- assert.equal(rows.length,requested.length);if(!process.env.JAYO_TEST_IDS)assert.equal(rows.length,24);
+ assert.equal(rows.length,requested.length);if(!process.env.JAYO_TEST_IDS)assert.equal(rows.length,26);
  console.log('REAL PACKED RIG CELEBRATIONS PASS:',rows.length,'athletes,',rows.reduce((n,r)=>n+r.clips.length,0),'clips,',rows.reduce((n,r)=>n+r.samples,0),'sampled frames; mock GL/no handset FPS');
 })().catch(e=>{console.error(e);process.exit(1)});

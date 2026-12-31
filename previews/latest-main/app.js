@@ -1316,7 +1316,7 @@ window.startJayoFight=pick=>{
  }
  stage.classList.add('intro-active');
  window.addEventListener('resize',placeTutorial);window.addEventListener('scroll',placeTutorial,{passive:true});
- tutorial.addEventListener('close',async()=>{window.removeEventListener('resize',placeTutorial);window.removeEventListener('scroll',placeTutorial);stage.classList.remove('intro-active');if(tutorial.returnValue==='practice')await window.JAYOGuide.practice();await refreshBattleBoosts();log('Erling Haaland joined your demo collection. Green means go.');if(devMode&&devParams.has('qa'))$('#pilotBtn').click();},{once:true});
+ tutorial.addEventListener('close',async()=>{window.removeEventListener('resize',placeTutorial);window.removeEventListener('scroll',placeTutorial);stage.classList.remove('intro-active');if(tutorial.returnValue==='practice')await window.JAYOGuide.practice();await refreshBattleBoosts();newBattle();log('Erling Haaland joined your demo collection. Green means go.');if(devMode&&devParams.has('qa'))$('#pilotBtn').click();},{once:true});
  window.JAYOGuide?.prepare();
  requestAnimationFrame(()=>{placeTutorial();tutorial.showModal();placeTutorial();window.JAYOGuide?.opened();});
 };

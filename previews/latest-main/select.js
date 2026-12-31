@@ -5,7 +5,7 @@ window.JAYOSelect=(()=>{
  // Tabs in order, and the ROSTER sports each one holds. A tab with nobody in it says so and can't be picked.
  const SPORTS=[['Football',['soccer']],['Cricket',['cricket']],['Tennis',['tennis']],['NFL',['nfl','football']],['NBA',['basketball','nba']],['MLB',['baseball']],['Track',['track']],['Golf',['golf']]];
  // Default showcase edition, independent of competitive rating and owned collectible boosts.
- const PEDESTAL_SKIN=Object.freeze({"men-soccer-erling-haaland":"legendary","women-tennis-coco-gauff":"rare","men-tennis-carlos-alcaraz":"epic","men-basketball-lebron-james":"legendary","men-soccer-virgil-van-dijk":"epic","men-cricket-virat-kohli":"legendary","men-soccer-gianluigi-donnarumma":"rare","men-soccer-cristiano-ronaldo":"legendary","men-soccer-lionel-messi":"legendary","men-gridiron-saquon-barkley":"epic","men-gridiron-tom-brady":"legendary","men-gridiron-travis-kelce":"epic","men-tennis-rafael-nadal":"legendary","men-basketball-stephen-curry":"legendary","women-basketball-aja-wilson":"epic","men-basketball-shaquille-oneal":"legendary","men-baseball-shohei-ohtani":"legendary","men-track-usain-bolt":"legendary","men-golf-tiger-woods":"legendary","women-track-shacarri-richardson":"rare","men-cricket-jasprit-bumrah":"epic","men-baseball-aaron-judge":"epic","men-baseball-mookie-betts":"epic","men-gridiron-odell-beckham-jr":"rare"});
+ const PEDESTAL_SKIN=Object.freeze({"women-tennis-serena-williams":"legendary","men-basketball-yao-ming":"legendary","men-soccer-erling-haaland":"legendary","women-tennis-coco-gauff":"rare","men-tennis-carlos-alcaraz":"epic","men-basketball-lebron-james":"legendary","men-soccer-virgil-van-dijk":"epic","men-cricket-virat-kohli":"legendary","men-soccer-gianluigi-donnarumma":"rare","men-soccer-cristiano-ronaldo":"legendary","men-soccer-lionel-messi":"legendary","men-gridiron-saquon-barkley":"epic","men-gridiron-tom-brady":"legendary","men-gridiron-travis-kelce":"epic","men-tennis-rafael-nadal":"legendary","men-basketball-stephen-curry":"legendary","women-basketball-aja-wilson":"epic","men-basketball-shaquille-oneal":"legendary","men-baseball-shohei-ohtani":"legendary","men-track-usain-bolt":"legendary","men-golf-tiger-woods":"legendary","women-track-shacarri-richardson":"rare","men-cricket-jasprit-bumrah":"epic","men-baseball-aaron-judge":"epic","men-baseball-mookie-betts":"epic","men-gridiron-odell-beckham-jr":"rare"});
  const HAALAND='men-soccer-erling-haaland',athlete=id=>ROSTER.find(a=>a.id===id);
  // Left to right by sport, and within a sport in the order of index.html.
  function bySport(list){const k=c=>{const i=SPORTS.findIndex(s=>s[1].includes(athlete(c.dataset.id)?.sport));return i<0?SPORTS.length:i;};const all=list.map((c,i)=>[k(c),i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);all.forEach(c=>c.parentElement.append(c));return all;}
@@ -15,28 +15,30 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
  // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
  const STAND={
-"men-cricket-jasprit-bumrah":{"az":-0.28,"feet":[0.0305,0,0.0301],"reach":[1.45,1.45,3.85]},"men-baseball-aaron-judge":{"az":-0.28,"feet":[-0.0982,0,-0.0179],"reach":[1.45,1.45,3.85]},"men-baseball-mookie-betts":{"az":-0.28,"feet":[-0.0828,0,-0.0447],"reach":[1.45,1.45,3.85]},"men-gridiron-odell-beckham-jr":{"az":-0.28,"feet":[-0.0117,0,-0.1331],"reach":[1.45,1.45,3.85]},
+"women-tennis-serena-williams":{"az":-0.28,"feet":[0.018,0,0.041],"reach":[.68,.80,2.99]},
+"men-basketball-yao-ming":{"az":-0.28,"feet":[0.013,0,0.063],"reach":[1.29,.73,3.78]},
+"men-cricket-jasprit-bumrah":{"az":-0.28,"feet":[0.0305,0,0.0301],"reach":[0.85,0.6,3.15]},"men-baseball-aaron-judge":{"az":-0.28,"feet":[-0.0982,0,-0.0179],"reach":[0.62,0.64,4.12]},"men-baseball-mookie-betts":{"az":-0.28,"feet":[-0.0828,0,-0.0447],"reach":[0.6,0.61,3.8]},"men-gridiron-odell-beckham-jr":{"az":-0.28,"feet":[-0.0117,0,-0.1331],"reach":[0.99,1.19,3.14]},
   [HAALAND]:{az:-.30,feet:[0.0046,0,0.0357],reach:[1.02,1.02,3.27]},
-  'women-tennis-coco-gauff':{az:-.34,feet:[0.1526,0,0.136],reach:[.92,1.35,3.18]},
-  'men-tennis-carlos-alcaraz':{az:-.34,feet:[0.1542,0,0.036],reach:[.9,.8,3.18]},
-  'men-basketball-lebron-james':{az:-.12,feet:[0.0445,0,0.0216],reach:[1.05,1.1,4.2]},
+  'women-tennis-coco-gauff':{az:-.34,feet:[0.1526,0,0.136],reach:[1.78,1.10,3.25]},
+  'men-tennis-carlos-alcaraz':{az:-.34,feet:[0.1542,0,0.036],reach:[1.30,.87,3.18]},
+  'men-basketball-lebron-james':{az:-.12,feet:[0.0445,0,0.0216],reach:[1.10,.90,3.45]},
   'men-soccer-virgil-van-dijk':{az:-.30,feet:[0.0199,0,0.0236],reach:[.8,.7,3.13]},
-  [VIRAT]:{az:.12,feet:[0.092,0,0.0251],reach:[1.8,1.13,4.06]},
-  'men-soccer-gianluigi-donnarumma':{az:.30,feet:[0.0023,0,-0.0183],reach:[1.68,1.75,3.2]},
+  [VIRAT]:{az:.12,feet:[0.092,0,0.0251],reach:[2.34,1.20,4.23]},
+  'men-soccer-gianluigi-donnarumma':{az:.30,feet:[0.0023,0,-0.0183],reach:[1.60,1.60,3.2]},
   'men-soccer-cristiano-ronaldo':{az:.24,feet:[-0.0182,0,0.0129],reach:[1.1,1,3.72]},
   'men-soccer-lionel-messi':{az:-.30,feet:[0.0498,0,0.0784],reach:[1.21,1.27,3.12]},
-  'men-gridiron-saquon-barkley':{az:-.30,feet:[0.0169,0,0.0323],reach:[.78,1.22,3.16]},
-  'men-gridiron-travis-kelce':{az:-.30,feet:[0.0225,0,0.0148],reach:[1.16,1.16,3.5]},
+  'men-gridiron-saquon-barkley':{az:-.30,feet:[0.0169,0,0.0323],reach:[.78,1.30,3.16]},
+  'men-gridiron-travis-kelce':{az:-.30,feet:[0.0225,0,0.0148],reach:[.94,1.27,3.14]},
   'men-gridiron-tom-brady':{az:-.30,feet:[0.0369,0,0.0314],reach:[.82,.92,3.2]},
-  'men-tennis-rafael-nadal':{az:.34,feet:[-0.1068,0,0.0188],reach:[.9,.9,3.4]},
-  'men-basketball-stephen-curry':{az:-.16,feet:[0.0216,0,0.0099],reach:[.86,.90,3.68]},
+  'men-tennis-rafael-nadal':{az:.34,feet:[-0.1068,0,0.0188],reach:[.90,1.25,3.4]},
+  'men-basketball-stephen-curry':{az:-.16,feet:[0.0216,0,0.0099],reach:[.96,.93,3.24]},
   'women-basketball-aja-wilson':{az:-.16,feet:[0.0189,0,0.0525],reach:[.8,.9,3.25]},
-  'men-basketball-shaquille-oneal':{az:-.16,feet:[0.0143,0,0.0175],reach:[1.1,1.1,3.1]},
-  'men-baseball-shohei-ohtani':{az:.32,feet:[-0.0936,0,0.0202],reach:[.8,.8,3.55]}
+  'men-basketball-shaquille-oneal':{az:-.16,feet:[0.0143,0,0.0175],reach:[1.1,1.1,3.23]},
+  'men-baseball-shohei-ohtani':{az:.32,feet:[-0.0936,0,0.0202],reach:[1.55,.82,3.24]}
 
-  ,'women-track-shacarri-richardson':{az:-.20,feet:[0.0211,0,0.0692],reach:[1,1,3.25]},
-  'men-track-usain-bolt':{az:-.20,feet:[0.0145,0,0.0274],reach:[1,1,3.25]},
-  'men-golf-tiger-woods':{az:-.22,feet:[0.0072,0,-0.1154],reach:[1.1,.85,3.16]}
+  ,'women-track-shacarri-richardson':{az:-.20,feet:[0.0211,0,0.0692],reach:[.71,.90,3.32]},
+  'men-track-usain-bolt':{az:-.20,feet:[0.0145,0,0.0274],reach:[.70,.91,3.12]},
+  'men-golf-tiger-woods':{az:-.22,feet:[0.0072,0,-0.1154],reach:[2.29,.77,3.59]}
  };
  let arena=JAYO_ACTIVE_ARENA,step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 
@@ -110,7 +112,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   if(view){const before=performance.now();view.draw(items,box.width,box.height,dpr);const selected=items.find(x=>x.on);previewFrame={dpr,liveModels:items.filter(x=>x.model).length,clip:selected?.mix?.clip||null,flash:selected?.flash||0,ms:performance.now()-before,seq:previewFrame.seq+1};if(selected?.mix?.clip&&selected.flash>.05&&previewFrame.liveModels===1&&!view.gl.isContextLost?.()&&!lastCelebration)lastCelebration={id:selected.id,...previewFrame};if(!view.gl.isContextLost?.())for(const item of items)if(item.model)cardOf(item.id).classList.add('is-3d');else cardOf(item.id).classList.remove('is-3d');}
  }
  // Sizes in model units: a fighter is 3.16 tall. The ones to the sides stand a little further back.
- const WIN_REACH={"men-cricket-jasprit-bumrah":[1.2,1.2,3.40],"men-gridiron-odell-beckham-jr":[1.25,1.25,3.40],"men-soccer-erling-haaland":[1.15,1.27,3.55],"men-soccer-virgil-van-dijk":[1.21,1.43,3.46],"men-soccer-gianluigi-donnarumma":[1.8,1.87,3.52],"men-cricket-virat-kohli":[2.52,1.25,4.74],"men-tennis-carlos-alcaraz":[1.53,0.96,4.62],"men-soccer-cristiano-ronaldo":[1.23,1.13,3.85],"women-tennis-coco-gauff":[1.04,1.48,3.3],"men-gridiron-saquon-barkley":[1.05,1.45,3.54],"men-tennis-rafael-nadal":[1.23,1.23,4.41],"men-basketball-lebron-james":[1.17,1.23,4.32],"women-basketball-aja-wilson":[1.04,1.02,3.8],"men-basketball-shaquille-oneal":[1.23,1.23,3.32],"men-baseball-shohei-ohtani":[0.92,0.92,3.67],"men-basketball-stephen-curry":[0.98,1.02,3.8],"men-soccer-lionel-messi":[1.33,1.39,3.75],"men-gridiron-tom-brady":[0.94,1.04,3.32],"women-track-shacarri-richardson":[1.15,1.27,3.52],"men-track-usain-bolt":[1.17,1.25,3.49],"men-golf-tiger-woods":[1.23,0.97,3.35]};
+ const WIN_REACH={"women-tennis-serena-williams":[1.45,1.45,3.85],"men-basketball-yao-ming":[1.5,1.5,4.1],"men-cricket-jasprit-bumrah":[1.2,1.2,3.40],"men-gridiron-odell-beckham-jr":[1.25,1.25,3.40],"men-soccer-erling-haaland":[1.15,1.27,3.55],"men-soccer-virgil-van-dijk":[1.21,1.43,3.46],"men-soccer-gianluigi-donnarumma":[1.8,1.87,3.52],"men-cricket-virat-kohli":[2.52,1.25,4.74],"men-tennis-carlos-alcaraz":[1.53,0.96,4.62],"men-soccer-cristiano-ronaldo":[1.23,1.13,3.85],"women-tennis-coco-gauff":[1.04,1.48,3.3],"men-gridiron-saquon-barkley":[1.05,1.45,3.54],"men-tennis-rafael-nadal":[1.23,1.23,4.41],"men-basketball-lebron-james":[1.17,1.23,4.32],"women-basketball-aja-wilson":[1.04,1.02,3.8],"men-basketball-shaquille-oneal":[1.23,1.23,3.32],"men-baseball-shohei-ohtani":[0.92,0.92,3.67],"men-basketball-stephen-curry":[0.98,1.02,3.8],"men-soccer-lionel-messi":[1.33,1.39,3.75],"men-gridiron-tom-brady":[0.94,1.04,3.32],"women-track-shacarri-richardson":[1.15,1.27,3.52],"men-track-usain-bolt":[1.17,1.25,3.49],"men-golf-tiger-woods":[1.23,0.97,3.35]};
  const DECK=.215,SLIDE=26;
  function size(r,up){
   const phone=innerWidth<=760,ped=phone?2.1:2.6;
@@ -408,5 +410,6 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  initCarousel();
  return {open,ready,first,prewarm,get state(){return {open:!!resolve,step,picked,warrior:holds('me'),opponent:holds('foe'),active,arena,settling:going!==null,loaded:Object.keys(models),frame:{...previewFrame},lastCelebration:lastCelebration?{...lastCelebration}:null};},_view:()=>view};
 })();
+
 
 

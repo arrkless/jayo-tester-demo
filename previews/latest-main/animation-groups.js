@@ -36,6 +36,7 @@ const JAYOAnimationGroups=(()=>{
   baseball:{label:'Baseball',clips:['Capture_Ready','Capture_Control','Line_Drive','Pull_Shot','High_Heat','Bunt','Swing_Miss'],positions:{
    pitcher:position('Pitcher',['Pitcher','P'],['Fastball','Sweeper'],{'Fastball':'Fastball','Sweeper':'Sweeper'}),
    hitter:position('Hitter',['Hitter','Batter','DH'],['Home_Run'],{'Home Run':'Home_Run'}),
+   outfielder:position('Outfielder',[],['Betts_High_Catch','Betts_Quick_Throw'],{},'hitter'),
    twoWay:position('Two-way player',['Two-way'],['Fastball','Sweeper','Home_Run'],{'Fastball':'Fastball','Sweeper':'Sweeper','Home Run':'Home_Run'})}},
   football:{label:'NFL',clips:[],positions:{
    quarterback:position('Quarterback',['Quarterback','QB'],
@@ -56,7 +57,7 @@ const JAYOAnimationGroups=(()=>{
  const athletes={
 "men-cricket-jasprit-bumrah":{"own":{"signature":"Boom_Yorker","volley":"Bowling_Rally_Return"},"clips":["Thunder_Yorker","Reverse_Swing","Short_Bouncer","Boom_Yorker","Bowling_Windup","Bowling_Rally_Ready","Bowling_Rally_Control","Bowling_Rally_Return","Bumrah_Intro","Bumrah_Win","Bumrah_Fist_Pump"],"moves":{"Thunder Yorker":"Thunder_Yorker","Reverse Swing":"Reverse_Swing","Short Bouncer":"Short_Bouncer","Boom Yorker":"Boom_Yorker"}},
 "men-baseball-aaron-judge":{"own":{"signature":"All_Rise","volley":"Line_Drive"},"clips":["Home_Run_Blast","Line_Drive","Bunt_Shot","All_Rise","Home_Run","Pull_Shot","High_Heat","Bunt","Swing_Miss","Baseball_Windup","Baseball_Rally_Ready","Baseball_Rally_Control","Baseball_Rally_Return","Rally_Return","Glancing_Deflect","Judge_Intro","Judge_Win","Judge_Bat_Raise"],"moves":{"Home Run Blast":"Home_Run_Blast","Line Drive":"Line_Drive","Bunt Shot":"Bunt_Shot","All Rise":"All_Rise"}},
-"men-baseball-mookie-betts":{"own":{"signature":"Mookie_Magic","volley":"Line_Drive"},"clips":["Precision_Homer","Gap_Shot","Safety_Squeeze","Mookie_Magic","Home_Run","Line_Drive","Pull_Shot","High_Heat","Bunt","Swing_Miss","Baseball_Windup","Baseball_Rally_Ready","Baseball_Rally_Control","Baseball_Rally_Return","Rally_Return","Glancing_Deflect","Betts_Intro","Betts_Win","Betts_High_Catch","Betts_Quick_Throw"],"moves":{"Precision Homer":"Precision_Homer","Gap Shot":"Gap_Shot","Safety Squeeze":"Safety_Squeeze","Mookie Magic":"Mookie_Magic"}},
+"men-baseball-mookie-betts":{"position":"outfielder","own":{"signature":"Mookie_Magic","volley":"Line_Drive"},"clips":["Precision_Homer","Gap_Shot","Safety_Squeeze","Mookie_Magic","Home_Run","Line_Drive","Pull_Shot","High_Heat","Bunt","Swing_Miss","Baseball_Windup","Baseball_Rally_Ready","Baseball_Rally_Control","Baseball_Rally_Return","Rally_Return","Glancing_Deflect","Betts_Intro","Betts_Win"],"moves":{"Precision Homer":"Precision_Homer","Gap Shot":"Gap_Shot","Safety Squeeze":"Safety_Squeeze","Mookie Magic":"Mookie_Magic"}},
 "men-gridiron-odell-beckham-jr":{"own":{"signature":"One_Hand_Wonder","volley":"Receiver_Return"},"clips":["High_Point_Spike","Sideline_Spiral","Route_Cutter","One_Hand_Wonder","Receiver_Ready","Receiver_Control","Receiver_Return","One_Hand_Catch","High_Catch","Hand_Block","Route_Dodge","OBJ_Intro","OBJ_Win","OBJ_Flex"],"moves":{"High Point Spike":"High_Point_Spike","Receiver Return":"Receiver_Return","Route Cutter":"Route_Cutter","One-Hand Wonder":"One_Hand_Wonder"}},
   'men-golf-tiger-woods':{own:{signature:'Golf_Drive',volley:'Golf_Drive',attack:'Golf_Drive'}},
   'men-track-usain-bolt':{own:{signature:'JAYO_Bolt_Thunder_Cyclone',volley:'Track_Rally_Return'},clips:['JAYO_Sprint_Recovery','JAYO_Velocity_Strike','JAYO_Sonic_Burst','JAYO_Top_Speed_Shockwave','Sprint_Recovery','Velocity_Strike','Sonic_Burst','Top_Speed_Shockwave'],moves:{'Velocity Strike':'JAYO_Velocity_Strike','Sonic Burst':'JAYO_Sonic_Burst','Top-Speed Shockwave':'JAYO_Top_Speed_Shockwave','Thunder Cyclone':'JAYO_Bolt_Thunder_Cyclone'}},
@@ -69,6 +70,8 @@ const JAYOAnimationGroups=(()=>{
   'men-cricket-virat-kohli':{top:true,own:{}},
   'men-basketball-lebron-james':{top:true,own:{signature:'Royal_Tomahawk',volley:'Chasedown_Block'},clips:['Powder_Toss','Victory'],moves:{'Royal Tomahawk':'Royal_Tomahawk'}},
   'men-tennis-carlos-alcaraz':{top:true,own:{signature:'Nice_Slice'},clips:['Arena_Entrance','Victory','Racket_Spin','Golf_Swing'],moves:{'Slice, Nice':'Nice_Slice'}},
+  'women-tennis-serena-williams':{top:true,own:{signature:'Queens_Ace'},clips:['Serena_Win'],moves:{"Queen's Ace":'Queens_Ace'}},
+  'men-basketball-yao-ming':{top:true,own:{signature:'Great_Wall_Hook'},clips:['Yao_Win'],moves:{'Great Wall Hook':'Great_Wall_Hook'}},
   'women-tennis-coco-gauff':{own:{signature:'Backhand_Blast'},clips:['Arena_Entrance','Victory','Racket_Spin'],moves:{'Backhand Blast':'Backhand_Blast'}},
   'men-gridiron-saquon-barkley':{own:{signature:'Reverse_Hurdle'},clips:['Arena_Entrance','Victory','Hurdle_Dodge','Hurdle_Dodge_R'],moves:{'Reverse Hurdle':'Reverse_Hurdle'}},
   'men-gridiron-travis-kelce':{own:{signature:'TE_87_Special',volley:'TE_Block_Return',attack:'TE_Seam_Buster'},clips:['TE_Chip_Release'],moves:{'87 Special':'TE_87_Special'}},
@@ -81,7 +84,7 @@ const JAYOAnimationGroups=(()=>{
  };
  const motion=()=>typeof window!=='undefined'&&window.JAYOSportMotion||(typeof module==='object'&&typeof require==='function'?require('./sport-motion.js'):null);
  const sportOf=a=>sports[aliases[a?.sport]||a?.sport]||null;
- const positionOf=a=>Object.values(sportOf(a)?.positions||{}).find(p=>p.roles.includes(a.role))||null;
+ const positionOf=a=>sportOf(a)?.positions?.[athletes[a?.id]?.position]||Object.values(sportOf(a)?.positions||{}).find(p=>p.roles.includes(a.role))||null;
  // Broadest first: a tight end is a wide receiver, then a tight end.
  function positionsOf(a){const all=sportOf(a)?.positions||{},chain=[];for(let p=positionOf(a);p;p=all[p.of])chain.unshift(p);return chain;}
  const names=list=>[...new Set(list.filter(Boolean))];
@@ -108,3 +111,4 @@ const JAYOAnimationGroups=(()=>{
 })();
 if(typeof window!=='undefined')window.JAYOAnimationGroups=JAYOAnimationGroups;
 if(typeof module==='object'&&module.exports)module.exports=JAYOAnimationGroups;
+

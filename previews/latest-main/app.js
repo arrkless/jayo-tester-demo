@@ -176,6 +176,8 @@ function effect(cls,pt,duration=550,txt){let n=fxElement(cls,pt.x,pt.y,txt);setT
 // profiles preserve the same underlying clips and change only playback pacing.
 const CONTACT=15/24,CLIP_END=35/24;
 const combatProfiles={
+ "Queen's Ace":{intro:900,windup:620,release:920,flight:880,color:'#b873ff',power:1.7,anchor:'racket'},
+ 'Great Wall Hook':{intro:850,windup:600,release:900,flight:1650,color:'#f7c06b',power:1.7,anchor:'glove'},
  'Seam Buster':{intro:540,windup:450,release:625,flight:640,color:'#ffbc55',power:1.15,anchor:'glove'},
  'Kelce Lateral':{intro:490,windup:405,release:625,flight:520,color:'#f7dc93',power:.9,anchor:'glove'},
  'Crack Block':{intro:510,windup:420,release:625,flight:560,color:'#ff775c',power:1.1,anchor:'mitts'},
@@ -394,12 +396,13 @@ function pulse(el,cls,ms=700){el.classList.remove(cls);void el.offsetWidth;el.cl
 const DUCK_HEIGHT=.20;
 function headHigh(shot){return !shot.move.bomb&&(shot.y-shot.aimY)*.75>=DUCK_HEIGHT;}
 // The dodge leans away from the ball, and the ball carries on past instead of stopping beside the athlete.
+const foundationDodge=(a,duck,back,move)=>duck?'Duck_Dodge':a?.sport==='track'?(a.id==='men-track-usain-bolt'?'JAYO_Sprint_Recovery':back?'JAYO_Afterimage_Evasion':'JAYO_Flash_Dodge'):back?(a?.sport==='golf'?'Golf_Backward_Dodge':a?.sport==='cricket'&&a.role==='Batter'?'Backfoot_Dodge':'Backward_Dodge'):a?.sport==='cricket'&&a.role==='Bowler'?'Misdirection':a?.sport==='nfl'&&a.role==='Wide Receiver'?'Route_Dodge':evadeClip(move);
 function dodgePast(receiver,shot,from,aim,path,profile,sport){
  const duck=headHigh(shot),back=!duck&&Math.abs(shot.y)>Math.abs(shot.x)&&Math.sign(shot.y)===(receiver==='p'?1:-1),host=$(receiver==='p'?'#pFighter':'#eFighter');
  // Near the edge of a narrow screen the lean is smaller, so it doesn't carry the athlete out of view.
  // Lean to the side of the ball the athlete is on. If the ball is dead in line, follow their run, or with no sideways run lean away from its travel.
  const lateral=shot.x-shot.aimX,side=Math.abs(lateral)>.12?Math.sign(lateral):Math.abs(shot.x)>.08?Math.sign(shot.x):aim.x<from?.x?1:-1,x=pos(receiver,'body').x,room=(side<0?x:$('#stage').clientWidth-x)-40;
- playCosmetic(receiver,duck?'Duck_Dodge':shot.receiver?.athlete?.sport==='track'?(shot.receiver.athlete.id==='men-track-usain-bolt'?'JAYO_Sprint_Recovery':back?'JAYO_Afterimage_Evasion':'JAYO_Flash_Dodge'):back?'Backward_Dodge':shot.receiver?.athlete?.id==='men-gridiron-odell-beckham-jr'?'Route_Dodge':evadeClip(shot.move),false,[[0,0],[.14,.48],[.50,.70],[.92,1]],side*clamp(room/70,.35,1)); // full lean by the time the ball passes
+ playCosmetic(receiver,foundationDodge(shot.receiver?.athlete,duck,back,shot.move),false,[[0,0],[.14,.48],[.50,.70],[.92,1]],side*clamp(room/70,.35,1)); // full lean by the time the ball passes
  // Hold the ground just gained until the ball has gone, then ease back to the mark.
  pulse(host,'evade-recover',900);host.style.transitionDelay='.16s';setTimeout(()=>{host.style.transitionDelay='';},900);
  if(reduced()||shot.move.bomb||path==='QUAKE'||!from)return;
@@ -600,24 +603,30 @@ function blockFor(side,shot,contact){
  return shot.profile.slide&&contact.attempted?{clip:'Slide_Block'+L,label:'SLIDE MISSED',anchor:null,from:.10,down:.4}:null;
 }
 // Tennis: every volley is a real stroke, on the side the ball comes to. High balls are taken on the jump.
+const centredReceive=(shot,contact)=>contact.returned&&!shot.profile.depth&&Math.abs(shot.aimX-shot.x)<.09&&Math.abs(shot.aimY-shot.y)<.09;
 function strokeFor(side,shot,contact){
  // `right` is his forehand side: a left-hander's is the other one.
  const right=(shot.aimX-shot.x)*(side==='e'?1:-1)*(shot.receiver?.athlete.playingHand==='left'?-1:1)<0,high=shot.move.tag==='aerial'&&!shot.profile.depth;
+ if(centredReceive(shot,contact))return {clip:'Capture_Control',label:'CONTROL',anchor:'racket',from:.06,at:.46,returnClip:right?'Forehand_Return':'Backhand_Return'};
  if(contact.returned)return high?{clip:'High_Volley',label:'HIGH VOLLEY',anchor:'racket',from:.20,at:CONTACT}:right?{clip:'Forehand_Return',label:'FOREHAND RETURN',anchor:'racket',from:.30,at:CONTACT}:{clip:'Backhand_Return',label:'BACKHAND RETURN',anchor:'racket',from:.30,at:CONTACT};
  if(contact.deflected)return right||high?{clip:'Reflex_Volley',label:'REFLEX VOLLEY',anchor:'racket',from:.10}:{clip:'Defensive_Slice',label:'DEFENSIVE SLICE',anchor:'racket',from:.30,at:CONTACT};
  return contact.attempted&&contact.zone==='miss'?{clip:'Swing_Miss',label:'SWING AND A MISS',anchor:null,from:.08,at:.40,down:.02}:null;
 }
 // Baseball: every volley is a swing, on the side the ball comes to. High balls are met on the jump, near misses are bunted down.
 function swingFor(side,shot,contact){
- if(contact.caught&&shot.receiver.athlete.id==='men-baseball-mookie-betts')return {clip:'Betts_High_Catch',label:'HIGH CATCH',anchor:'gloveL',from:.06,at:CONTACT};
+ // Baseball clean returns do not have the keeper's terminal catch outcome.
+ // A high, aligned clean return can instead be a catch-and-throw presentation.
+ if(shot.receiver.athlete.id==='men-baseball-mookie-betts'&&(contact.caught||contact.returned&&shot.aimY-shot.y<-.12&&Math.abs(shot.aimX-shot.x)<.22))
+  return {clip:'Betts_High_Catch',label:'HIGH CATCH',anchor:'gloveL',from:.06,at:CONTACT,returnClip:'Betts_Quick_Throw',returnAnchor:'glove'};
  const right=(shot.aimX-shot.x)*(side==='e'?1:-1)*(shot.receiver.athlete.battingHand==='left'?-1:1)<0,high=shot.move.tag==='aerial'&&!shot.profile.depth;
+ if(centredReceive(shot,contact))return {clip:'Capture_Control',label:'CONTROL',anchor:'racket',from:.06,at:.46,returnClip:'Rally_Return'};
  if(contact.returned)return high?{clip:'High_Heat',label:'HIGH HEAT',anchor:'racket',from:.20,at:CONTACT}:right?{clip:'Line_Drive',label:'LINE DRIVE',anchor:'racket',from:.30,at:CONTACT}:{clip:'Pull_Shot',label:'PULLED BACK',anchor:'racket',from:.30,at:CONTACT};
- if(contact.deflected)return {clip:'Bunt',label:'BUNTED',anchor:'racket',from:.10};
+ if(contact.deflected)return {clip:shot.receiver.athlete.id==='men-baseball-shohei-ohtani'?'Bunt':'Glancing_Deflect',label:'BUNTED',anchor:'racket',from:.10};
  return contact.attempted&&contact.zone==='miss'?{clip:'Swing_Miss',label:'SWING AND A MISS',anchor:null,from:.08,at:.40,down:.02}:null;
 }
 // A running back spikes the ball back over the goal line, or shoves it away with a stiff arm, on the side it comes to.
-function receiverFor(side,shot,contact){if(contact.caught){const high=shot.aimY-shot.y<-.12;return {clip:high?'High_Catch':'One_Hand_Catch',label:high?'HIGH CATCH':'ONE-HAND CATCH',anchor:'glove',from:.06,at:CONTACT};}if(contact.returned)return {clip:'Receiver_Return',label:'RECEIVER RETURN',anchor:'glove',from:.12,at:CONTACT};if(contact.deflected)return {clip:'Hand_Block',label:'HAND BLOCK',anchor:'glove',from:.10,at:CONTACT};return null;}
-function bowlerFor(side,shot,contact){return contact.returned?{clip:'Bowling_Rally_Return',label:'BOWLER RETURN',anchor:'glove',from:.12,at:CONTACT}:contact.deflected?{clip:'Glancing_Deflect',label:'HAND DEFLECT',anchor:'glove',from:.10,at:CONTACT}:null;}
+function receiverFor(side,shot,contact){if(contact.caught||contact.returned&&shot.aimY-shot.y<-.08){const high=shot.aimY-shot.y<-.22;return {clip:high?'High_Catch':'One_Hand_Catch',label:high?'HIGH CATCH':'ONE-HAND CATCH',anchor:'glove',from:.06,at:CONTACT,returnClip:'Receiver_Return',returnAnchor:'glove'};}if(centredReceive(shot,contact))return {clip:'Receiver_Control',label:'RECEIVER CONTROL',anchor:'mitts',from:.06,at:.50,returnClip:'Receiver_Return',returnAnchor:'glove'};if(contact.returned)return {clip:'Receiver_Return',label:'RECEIVER RETURN',anchor:'glove',from:.12,at:CONTACT};if(contact.deflected)return {clip:'Hand_Block',label:'HAND BLOCK',anchor:'glove',from:.10,at:CONTACT};return null;}
+function bowlerFor(side,shot,contact){if(centredReceive(shot,contact))return {clip:'Bowling_Rally_Control',label:'BOWLER CONTROL',anchor:'glove',from:.10,at:.46,returnClip:'Bowling_Rally_Return'};return contact.returned?{clip:'Bowling_Rally_Return',label:'BOWLER RETURN',anchor:'glove',from:.12,at:CONTACT}:contact.deflected?{clip:shot.aimY-shot.y<-.12?'Reflex_Catch':'Glancing_Deflect',label:'HAND DEFLECT',anchor:'glove',from:.10,at:CONTACT}:null;}
 function runFor(side,shot,contact){
  const right=(shot.aimX-shot.x)*(side==='e'?1:-1)<0,L=right?'':'_L',anchor=right?'glove':'gloveL';
  if(contact.returned)return {clip:'Catch_And_Dash',label:'CATCH AND DASH',anchor:'glove',from:.16,at:CONTACT};
@@ -626,7 +635,7 @@ function runFor(side,shot,contact){
 // A quarterback throws it back: overhand from his right, a left-handed shovel pass from his left. What he can't hold he bats down.
 function passFor(side,shot,contact){
  const right=(shot.aimX-shot.x)*(side==='e'?1:-1)<0,anchor=right?'glove':'gloveL';
- if(contact.returned)return right?{clip:'Quick_Release',label:'QUICK RELEASE',anchor,from:.18,at:CONTACT}:{clip:'Shovel_Pass',label:'SHOVEL PASS',anchor,from:.18,at:CONTACT};
+ if(contact.returned)return right?{clip:shot.aimY-shot.y>.12?'Quick_Pass':'Quick_Release',label:shot.aimY-shot.y>.12?'QUICK PASS':'QUICK RELEASE',anchor,from:.18,at:CONTACT}:{clip:'Shovel_Pass',label:'SHOVEL PASS',anchor,from:.18,at:CONTACT};
  return contact.deflected?{clip:right?'Bat_Down':'Bat_Down_L',label:'BATTED DOWN',anchor,from:.12}:null;
 }
 // Tight ends receive catchable first-flight passes; other shots are played or blocked.
@@ -639,7 +648,8 @@ function tightEndFor(side,shot,contact){
 }
 // These fighters answer the ball with clips of their own, not only when they catch or block it.
 const ownVolley=a=>isBowler(a)||a.sport==='golf'||a.sport==='track'||isDefender(a)||isTennis(a)||isGridiron(a)||isBaseball(a);
-function golfFor(side,shot,contact){return contact.returned?{clip:'Golf_Rally_Return',label:'GOLF RETURN',anchor:'golf',from:.12,at:CONTACT}:null;}
+function batterFor(side,shot,contact){return contact.deflected&&shot.aimY-shot.y>.12?{clip:'Forward_Block',label:'BAT BLOCK',anchor:'racket',from:.10,at:CONTACT}:null;}
+function golfFor(side,shot,contact){if(centredReceive(shot,contact))return {clip:'Golf_Capture_Control',label:'CLUB CONTROL',anchor:'golf',from:.06,at:.46,returnClip:'Golf_Rally_Return'};if(contact.deflected&&shot.aimY-shot.y>.12)return {clip:'Golf_Club_Guard',label:'CLUB GUARD',anchor:'golf',from:.08,at:.46};return contact.returned?{clip:'Golf_Rally_Return',label:'GOLF RETURN',anchor:'golf',from:.12,at:CONTACT}:null;}
 function trackFor(side,shot,contact){return contact.returned?{clip:'Track_Rally_Return',label:'KINETIC RETURN',anchor:'body',from:.12,at:CONTACT}:contact.deflected?{clip:'Track_Rally_Control',label:'SPRINT DEFLECT',anchor:'body',from:.08,at:.32}:null;}
 // Basketball: high balls are swatted straight back at the top of a jump by anyone with a block of their own, and near misses are knocked aside.
 // Low ones are caught and passed back.
@@ -650,7 +660,7 @@ function swatFor(side,shot,contact){
 }
 const isDefender=a=>a.id===DEFENDER,isHooper=a=>a.sport==='basketball';
 function playSave(side,shot,contact,leadMs){
- const plan=(isBowler(shot.receiver.athlete)?bowlerFor:isReceiver(shot.receiver.athlete)?receiverFor:shot.receiver.athlete.sport==='golf'?golfFor:shot.receiver.athlete.sport==='track'?trackFor:isTennis(shot.receiver.athlete)?strokeFor:isBaseball(shot.receiver.athlete)?swingFor:isGridiron(shot.receiver.athlete)?shot.receiver.athlete.role==='Quarterback'?passFor:TurnEngine.isTightEnd(shot.receiver.athlete)?tightEndFor:runFor:isDefender(shot.receiver.athlete)?blockFor:isHooper(shot.receiver.athlete)?swatFor:saveFor)(side,shot,contact),lead=Math.max(.05,leadMs/1000);
+ const plan=(isBowler(shot.receiver.athlete)?bowlerFor:shot.receiver.athlete.sport==='cricket'&&shot.receiver.athlete.role==='Batter'?batterFor:isReceiver(shot.receiver.athlete)?receiverFor:shot.receiver.athlete.sport==='golf'?golfFor:shot.receiver.athlete.sport==='track'?trackFor:isTennis(shot.receiver.athlete)?strokeFor:isBaseball(shot.receiver.athlete)?swingFor:isGridiron(shot.receiver.athlete)?shot.receiver.athlete.role==='Quarterback'?passFor:TurnEngine.isTightEnd(shot.receiver.athlete)?tightEndFor:runFor:isDefender(shot.receiver.athlete)?blockFor:isHooper(shot.receiver.athlete)?swatFor:saveFor)(side,shot,contact),lead=Math.max(.05,leadMs/1000);
  if(!plan)return null;
  const hit=plan.at||SAVE_CONTACT,down=plan.down||0,at=lead<.1?hit-.06:plan.from;
  if(!window.JAYORigs.play(side,plan.clip))return null;
@@ -676,19 +686,19 @@ function bodyCharge(side,move,athlete,windupMs){
 }
 // Haaland or Ronaldo heads it: he arches back with the ball on his forehead, and the next shot of the rally is the snap through it.
 const HEADER={clip:'Header_Volley',label:'HEADER VOLLEY',anchor:'head',hold:.50};
-function loadHeader(side,color){
- if(!playCosmetic(side,HEADER.clip,false,[[0,.20],[.09,HEADER.hold],[3.1,HEADER.hold+.02]]))return null;
+function loadHeader(side,color,plan=HEADER){
+ if(!playCosmetic(side,plan.clip,false,[[0,.20],[.09,plan.hold],[3.1,plan.hold+.02]]))return null;
  const ball=fxElement('projectile',0,0);ball.style.color=color;ball.style.visibility='hidden';window.JAYOBall?.draw(ball,'DRIVEN',0,side);
  let held=false;const from=performance.now(); // the first frames can still report the time of the move before
  (function follow(){
   if(!ball.isConnected)return;
   const s=window.JAYORigs.status(side),pt=window.JAYORigs.anchor(side,'brow');
-  const over=s.clip!==HEADER.clip||s.time>HEADER.hold+.03;if(!over)held=true;
+  const over=s.clip!==plan.clip||s.time>plan.hold+.03;if(!over)held=true;
   if(over&&(held||performance.now()-from>200)){window.JAYOBall?.detach(ball);ball.remove();return;}
   if(pt&&held){ball.style.visibility='visible';ball.style.left=pt.x+'px';ball.style.top=pt.y+'px';}
   requestAnimationFrame(follow);
  })();
- return HEADER;
+ return plan;
 }
 // The ball stays in the mitts until he has hugged it in and climbed back up.
 function holdSavedBall(side,plan,color,sport){
@@ -825,13 +835,13 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
  const hostRect=$(receiver==='p'?'#pFighter':'#eFighter').getBoundingClientRect(),stageRect=$('#stage').getBoundingClientRect();
  const shadowRect=$(receiver==='p'?'#pFighter .floor-shadow':'#eFighter .floor-shadow')?.getBoundingClientRect();
  const floorY=above?above.floorY:shadowRect?shadowRect.top-stageRect.top+shadowRect.height*.5:hostRect.bottom-stageRect.top-hostRect.height*.06;
- const keeper=TurnEngine.isKeeper(shot.receiver.athlete)||ownVolley(shot.receiver.athlete)||isHooper(shot.receiver.athlete),saves=c=>c.caught||c.deflected||ownVolley(shot.receiver.athlete)&&(c.returned||c.attempted)||isHooper(shot.receiver.athlete)&&c.returned;let save=null;$(receiver==='p'?'#pFighter':'#eFighter').classList.remove('keeper-settle');
+ const keeper=TurnEngine.isKeeper(shot.receiver.athlete)||ownVolley(shot.receiver.athlete)||isHooper(shot.receiver.athlete)||shot.receiver.athlete.sport==='cricket'&&shot.receiver.athlete.role==='Batter',saves=c=>c.caught||c.deflected||ownVolley(shot.receiver.athlete)&&(c.returned||c.attempted)||isHooper(shot.receiver.athlete)&&c.returned;let save=null;$(receiver==='p'?'#pFighter':'#eFighter').classList.remove('keeper-settle');
  const manual=receiver==='p',radius=shot.origin&&window.JAYORanges?.project(shot.origin)?Math.max(16,Math.abs(window.JAYORanges.project({x:shot.origin.x+TurnEngine.movement.DODGE,z:shot.origin.z}).x-window.JAYORanges.project(shot.origin).x)):trackingRadius(),path=trajectory(shot.move);
  shot.screenPoint=(x,y)=>trackingPoint(shot,base,x,y,radius);
  // A headed volley is aimed at the feet, so the ball, its path and the body ring all sit at boot height.
  if(shot.move.header)base.y+=(floorY-base.y)*.8;
  if(manual) {const cost=$('.defense-cost'),price=TurnEngine.trackingVolleyCost(shot);const movePrice=TurnEngine.trackingMovementPrice(shot);cost.textContent='MOVE '+(movePrice>1?'1–'+movePrice:movePrice||'—')+' · VOLLEY '+price+' ⚡';cost.title='Defensive movement charges energy per '+(TurnEngine.reactionUnits(shot.receiver)*TurnEngine.movement.DODGE).toFixed(2)+' arena units traveled (up to '+movePrice+'); volley costs '+price+' energy.';cost.classList.toggle('tired',price>1);}
- const kind=cinematicKind(a,shot.move);let ribbon=null,prevVisual=null;
+ const kind=cinematicKind(a,shot.move);let ribbon=null,prevVisual=null,followThroughPlayed=false;
  const bomb=!!shot.move.bomb&&!tp.depth,quake=path==='QUAKE'&&!tp.depth;let slammed=false;
  for(const v of ['--bomb-shadow','--bomb-dark'])$('#floorTarget')?.style.setProperty(v,'0');
  let nearDown=false,nearLens=false,ball=null,kick=null,own=0,start=performance.now(),step=0,lateStep=0,contactShown=false,timingStarted=false,volleyOffered=false,lastTrail=-1,aiTiming=null,dodged=false,burst=null;
@@ -868,7 +878,7 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    if(kind==='meteor'&&!reduced()&&!contact.returned&&!contact.caught&&!dodged)bombLanding(hitPoint.x,hitPoint.y,Math.max(24,radius*.6));
    if((bomb||quake)&&!dodged&&!contact.returned&&!contact.caught)bombLanding(base.x+shot.aimX*radius,floorY+shot.aimY*radius*window.JAYOFloorTarget.FLOOR,radius*tp.outerRadius,shot.move.ultimate);
    if(signature){if(contact.returned||contact.caught||contact.zone==='miss')signature.fade(hitPoint,contact.zone==='miss');else signature.impact(hitPoint,!!contact.deflected,1);}
-   if(contact.returned){banner(save?save.label:contact.header?HEADER.label:said?.banner||'PERFECT VOLLEY');if(save)volleyFrom[receiver]=save;if(!contact.header||reduced())effect('float-damage evade-text',hitPoint,750,contact.header?'HEADER':said?.label||'VOLLEY');if(contact.header)volleyFrom[receiver]=loadHeader(receiver,cp.color);if(!save&&!volleyFrom[receiver])playCosmetic(receiver,rallyClip(shot.receiver.athlete,'control'),true,[[0,0],[.08,.46]]);}
+   if(contact.returned){banner(save?save.label:contact.header?HEADER.label:said?.banner||'PERFECT VOLLEY');if(save)volleyFrom[receiver]=save.returnClip?{...save,clip:save.returnClip,anchor:save.returnAnchor||save.anchor}:save;if(!contact.header||reduced())effect('float-damage evade-text',hitPoint,750,contact.header?'HEADER':said?.label||'VOLLEY');if(contact.header)volleyFrom[receiver]=loadHeader(receiver,cp.color);else if(!save&&shot.receiver.athlete.id===MESSI&&shot.aimY-shot.y<-.12&&Math.abs(shot.aimX-shot.x)<.22)volleyFrom[receiver]=loadHeader(receiver,cp.color,{...HEADER,clip:'Rocket_Header',hold:CONTACT});if(!save&&!volleyFrom[receiver])playCosmetic(receiver,rallyClip(shot.receiver.athlete,'control'),true,[[0,0],[.08,.46]]);}
    else if(contact.caught){banner(save?save.label:'PERFECT CATCH');effect('float-damage evade-text',{x:hitPoint.x,y:hitPoint.y-46},900,'CAUGHT');if(save){holdSavedBall(receiver,save,cp.color,a.sport);}else playCosmetic(receiver,'Capture_Control');}
    else if(contact.deflected){banner(save?save.label:said?.banner||'POWER DEFLECTED');effect('float-damage evade-text',hitPoint,850,said?.label||'DEFLECTED');if(contact.damage>0)effect('float-damage',{x:hitPoint.x,y:hitPoint.y+30},950,'-'+formatDamage(contact.damage));if(!reduced()){if(!(contact.damage>0)&&!save)window.JAYORigs.play(receiver,'Glancing_Deflect');if(!window.JAYOAnimeCues){let spark=effect('guard-spark',hitPoint,400);spark.style.setProperty('--fxcolor','#ffc56b');}if(a.sport==='soccer')deflectSoccerBall(receiver,hitPoint,cp).catch(()=>{});}if(contact.damage>0){const region=contact.injuryRegion||'body';showInjury(receiver,region,contact.damage,hitPoint,false);if(!save)window.JAYORigs.play(receiver,regionalChoreo('Deflect',region),false,reduced()?null:reactionTiming(region));pulse($(receiver==='p'?'#pFighter':'#eFighter'),'hit-'+region,900);}}
    else if(contact.zone==='miss'){banner(said?.banner||(contact.moved?'DODGED':'MISSED'));effect('float-damage evade-text',base,700,contact.moved?'DODGED':'MISS');
@@ -912,13 +922,14 @@ function animateTrackingContact(shot,sender,receiver,token,policy){
    trackingOffset(receiver,shot.x,shot.y,base,shot);
    if(manual&&!contactShown&&shot.receiver.energy>0)window.JAYOEvade.trackingStatus(shot.t>=tp.lockMs,assisted&&shot.t>=tp.lockMs?window.JAYOCombatAssist.rallyGuide(shot,TurnEngine).message:null);
    if(above&&!nearDown){nearDown=true;const kick=start+tp.windupMs;window.JAYOOverhead.down(kick+tp.flightMs*(window.JAYOOverhead.PEAK+.012),Math.max(120,start+tp.lockMs-40-kick-tp.flightMs*(window.JAYOOverhead.PEAK+.012)));}
-   if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');window.JAYORigs.contact?.(sender);from=launchOrigin(sender,shot.move,a,true);if(a.sport==='golf')golfImpact(from,cp);approvedHitWord(from,shot.move,a,cp);approvedRelease(sender,a,shot.move,from);if(slash)slash.strike(from,base);else animeRelease(sender,from,cp,base,tp.depth||0);if(bomb||quake)banner((shot.move.ultimate?shot.move.name.toUpperCase():'BOMB PUNT')+(manual?' · RUN!':''));ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;ball.style.setProperty('--accuracy-scale',window.JAYOCombatAssist.ballScale(shot.move.acc));ribbon=attachRibbon(ball,kind);
+   if(elapsed>=tp.windupMs&&!ball){camera(sender,'release');window.JAYORigs.contact?.(sender);from=launchOrigin(sender,shot.move,a,true);if(a.sport==='golf')golfImpact(from,cp);approvedHitWord(from,shot.move,a,volley?{...cp,anchor:volley.anchor}:cp);approvedRelease(sender,a,shot.move,from);if(slash)slash.strike(from,base);else animeRelease(sender,from,cp,base,tp.depth||0);if(bomb||quake)banner((shot.move.ultimate?shot.move.name.toUpperCase():'BOMB PUNT')+(manual?' · RUN!':''));ball=fxElement('projectile'+(a.sport==='cricket'?' cricket':''),from.x,from.y);ball.style.color=cp.color;ball.dataset.path=path;ball.style.setProperty('--accuracy-scale',window.JAYOCombatAssist.ballScale(shot.move.acc));ribbon=attachRibbon(ball,kind);
     if(ballCount<2){own=ball.offsetWidth||29;kick=lensKick(a,shot.move,path,tp.depth,own,reduced(),base.x>=from.x?1:-1);}
     if(ballCount>1){
      ball.classList.add('burst-ball');
      burst=window.JAYOBurst.begin({layer:$('#fx'),first:ball,from,count:ballCount,path,flightMs:tp.flightMs,sender,stage:stageEl,charge:shot.move.ultimate?1:0,trail:reduced()?null:(p,_,past)=>{if(signature&&!past)return;const tr=effect('trail',p,160);tr.style.color=past?'#7dff3c':cp.color;}});
      if(six&&!reduced())effect('six-split-ring',from,340).style.setProperty('--fxcolor',cp.color);
     }}
+   if(ball&&!followThroughPlayed&&tp.windupMs&&isBowler(a)&&!shot.move.ultimate&&!reduced()&&elapsed>=tp.windupMs+160){followThroughPlayed=true;playCosmetic(sender,'Follow_Through');}
    if(burst){
     const t=Math.max(0,(elapsed-tp.windupMs)/tp.flightMs),aim=shot.screenPoint(shot.aimX,shot.aimY);
     if(save?.point){const k=clamp((t-save.t0)/(1-save.t0),0,1),f=k*k*(3-2*k);aim.x+=(save.point.x-aim.x)*f;aim.y+=(save.point.y-aim.y)*f;}
@@ -1313,6 +1324,7 @@ window.startJayoFight=pick=>{
 $('#defenseIntroGo').onclick=()=>$('#defenseIntro').close('battle');
 
 $("#qaBall").onclick=async()=>{let b=$("#qaBall"),r=$("#ballResult");b.disabled=true;r.textContent="Testing real 3D ball frames…";try{const q=await window.JAYOBall.verify();r.textContent=q.passes+"/4 spin profiles passed · "+q.frames+" rendered frames";}catch(e){r.textContent="Ball test incomplete: "+e.message;}finally{b.disabled=false;}};
+
 
 
 

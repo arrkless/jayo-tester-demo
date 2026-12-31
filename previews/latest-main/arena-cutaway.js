@@ -61,9 +61,9 @@ const JAYOCutaway=(()=>{
   const groups=(sectors===16?Uint16Array:Uint8Array).from({length:n},(_,i)=>components.get(root(i)).group);
   return {groups,bounds};
  }
- function split(g,buf,bin,primitive,groups){
+ function split(g,buf,bin,primitive,groups,skip=null){
   const ix=reader(g,buf,bin,primitive.indices),codes=[0,...Array.from({length:groups.BYTES_PER_ELEMENT===2?16:8},(_,i)=>1<<i)],buckets=codes.map(()=>[]);
-  for(let i=0;i<ix.count;i+=3){const a=ix.at(i),b=ix.at(i+1),c=ix.at(i+2),group=groups[a];if(groups[b]!==group||groups[c]!==group)throw Error('Architecture triangle split');buckets[codes.indexOf(group)].push(a,b,c);}
+  for(let i=0;i<ix.count;i+=3){if(skip&&skip(i/3))continue;const a=ix.at(i),b=ix.at(i+1),c=ix.at(i+2),group=groups[a];if(groups[b]!==group||groups[c]!==group)throw Error('Architecture triangle split');buckets[codes.indexOf(group)].push(a,b,c);}
   const Type=ix.type===5125?Uint32Array:ix.type===5121?Uint8Array:Uint16Array,indices=new Type(ix.count),sections=[];let at=0;
   buckets.forEach((b,i)=>{if(!b.length)return;indices.set(b,at);sections.push({count:b.length,offset:at*Type.BYTES_PER_ELEMENT,cutGroup:codes[i]});at+=b.length;});
   return {indices,sections};
@@ -95,7 +95,7 @@ const JAYOCutaway=(()=>{
    F*h+(top+Y)*d+F*hy+Math.abs(top+Y)*de>=0&&
    -F*h+(height+Y-top)*d+F*hy+Math.abs(height+Y-top)*de>=0;
  }
- function mask(frame,yaw,fighters,bounds){
+ function mask(frame,yaw,fighters,bounds,scenerySectors=0){
   if(!frame||!fighters||!bounds?.length)return 0;
   const {A,shift,unit}=frame,c=Math.cos(yaw),s=Math.sin(yaw),x=-shift.x,z=A.d-shift.z,eye=[c*x-s*z,A.h,s*x+c*z];
   const p=fighters.p,e=fighters.e,targets=[];
@@ -104,8 +104,58 @@ const JAYOCutaway=(()=>{
    for(const h of [.15,1.6,3.6])targets.push([q.x*unit,h*unit,q.z*unit]);
    for(const dx of [-1.1,1.1])targets.push([q.x*unit+c*dx,1.7*unit,q.z*unit+s*dx]);
   }
-  let result=0;for(const b of bounds){if(result&b.group)continue;if(foreground(frame,yaw,b)){result|=b.group;continue;}for(const t of targets)if(intersects(eye,t,b)){result|=b.group;break;}}
+  // Large arena structures can span several angles. Their broad
+  // AABBs intersect the frustum even when the actual sector is behind fighters.
+  // Only use the aggressive screen-frustum rule on the near-side ring sectors.
+  // Finite fighter sightlines still take precedence at ANY angle, including rim play.
+  const sectors=scenerySectors===true?16:scenerySectors;
+  let nearSide=0xffff;
+  if(sectors){
+   nearSide=0;const eyeAngle=Math.atan2(eye[2],eye[0]);
+   for(let i=0;i<sectors;i++)if(Math.cos(i*2*Math.PI/sectors-eyeAngle)>.22)nearSide|=1<<i;
+  }
+  const lo=eye.slice(),hi=eye.slice();
+  if(sectors){for(const t of targets)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],t[k]);hi[k]=Math.max(hi[k],t[k]);}}
+  let result=0;
+  for(const b of bounds){
+   if(result&b.group)continue;
+   if((nearSide&b.group)&&foreground(frame,yaw,b)){result|=b.group;continue;}
+   // Conservative broad phase: no finite ray can intersect outside this envelope.
+   if(sectors&&(b.max[0]+.35<lo[0]||b.min[0]-.35>hi[0]||b.max[1]+.35<lo[1]||b.min[1]-.35>hi[1]||b.max[2]+.35<lo[2]||b.min[2]-.35>hi[2]))continue;
+   for(const t of targets)if(intersects(eye,t,b)){result|=b.group;break;}
+  }
   return result;
+ }
+ // Future City flagship: the original aggregate bounds include its giant
+ // under-deck cantilever, which falsely covers the middle of the arena.
+ // Measure only the visible tower above the deck, then use finite sightlines.
+ function aboveFloorBounds(node,g,buf,bin){
+  const scale=node.scale?.[0]??1,min=[Infinity,0,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  for(const prim of g.meshes[node.mesh].primitives){
+   const p=reader(g,buf,bin,prim.attributes.POSITION),factor=scale*(p.normalized&&p.type===5122?1/32767:1);
+   for(let i=0;i<p.count;i++){
+    const y=p.at(i,1)*factor;if(y<-.075)continue; // include footing tolerance, never the buried bridge
+    const x=p.at(i,0)*factor,z=p.at(i,2)*factor;
+    min[0]=Math.min(min[0],x);min[2]=Math.min(min[2],z);max[0]=Math.max(max[0],x);max[1]=Math.max(max[1],y);max[2]=Math.max(max[2],z);
+   }
+  }
+  if(!min.every(Number.isFinite)||!max.every(Number.isFinite))throw Error('Missing flagship tower envelope');
+  return {min,max,group:1};
+ }
+ function flagshipOccludes(frame,yaw,fighters,b){
+  if(!frame||!fighters||!b)return false;
+  const {A,shift,unit}=frame,c=Math.cos(yaw),s=Math.sin(yaw),x=-shift.x,z=A.d-shift.z,eye=[c*x-s*z,A.h,s*x+c*z];
+  const {p,e}=fighters;
+  // Test finite rays to the actual fighter silhouettes and center play area.
+  // A building behind those targets cannot intersect these rays.
+  for(const q of [p,e,{x:(p.x+e.x)/2,z:(p.z+e.z)/2}]){
+   for(const height of [.12,1.15,2.35,3.65,4.0]){
+    for(const dx of [-.86,0,.86]){
+     if(intersects(eye,[q.x*unit+c*dx*unit,height*unit,q.z*unit+s*dx*unit],b,.20))return true;
+    }
+   }
+  }
+  return false;
  }
  // Skip hidden index ranges, merging adjacent visible ranges on the same VAO.
  // Rendering an uncut mesh uses its original single draw call.
@@ -121,7 +171,7 @@ const JAYOCutaway=(()=>{
    draw(d,count);
   }
  }
- return {enabled,partition,split,intersects,foreground,mask,visibleRuns};
+ return {enabled,partition,split,intersects,foreground,mask,aboveFloorBounds,flagshipOccludes,visibleRuns};
 })();
 if(typeof module==='object'&&module.exports)module.exports=JAYOCutaway;
 

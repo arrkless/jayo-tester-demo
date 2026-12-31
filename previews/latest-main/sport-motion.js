@@ -74,6 +74,8 @@ const JAYOSportMotion=(()=>{
  // After a win it plays up close and keeps going from `loop` seconds until the next battle. Around a signature only the first `short`
  // seconds play (1.2 unless said otherwise), easing back to the idle stance.
  const wins={
+  'women-tennis-serena-williams':{name:'Serena_Win',label:'Double fist pump and victory roar',duration:2.9667,authored:'Serena_Win',loop:1},
+  'men-basketball-yao-ming':{name:'Yao_Win',label:'Triumphant victory salute',duration:2.9667,authored:'Yao_Win',loop:1},
 "men-cricket-jasprit-bumrah":{"name":"Bumrah_Win","label":"Single-arm wicket acknowledgement","duration":2.4,"authored":"Bumrah_Win","loop":1},"men-baseball-aaron-judge":{"name":"Judge_Win","label":"Bat held securely, free-hand salute","duration":2.4,"authored":"Judge_Win","loop":1},"men-baseball-mookie-betts":{"name":"Betts_Win","label":"Compact bat-carry acknowledgement","duration":2.4,"authored":"Betts_Win","loop":1},"men-gridiron-odell-beckham-jr":{"name":"OBJ_Win","label":"One-arm receiver flex","duration":2.4,"authored":"OBJ_Win","loop":1},
   // Distinct grounded victory choreography for the track and golf figures.
   'men-track-usain-bolt':{name:'Bolt_Lightning_Win',label:'Diagonal lightning salute',duration:3,loop:1},
@@ -184,3 +186,4 @@ const JAYOSportMotion=(()=>{
 })();
 if(typeof window!=='undefined')window.JAYOSportMotion=JAYOSportMotion;
 if(typeof module==='object'&&module.exports)module.exports=JAYOSportMotion;
+

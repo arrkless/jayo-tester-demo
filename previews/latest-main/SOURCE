@@ -1,3 +1,4 @@
-Private source: arrkless/jayobattle commit d97c5bbe24051a12014576f8abb7962318d2fb95 (merged PR #43; includes PR #42)
+Private source: arrkless/jayobattle commit b0ff7943e49e6e1f388ab6188957fa8d54eb96fb
 Shipping mirror: previews/latest-main
-Mobile QA: manual-only; not run for this release.
+Includes all five V15 arenas and the 26-athlete runtime.
+Mobile QA: physical iPhone battle performance not yet verified.

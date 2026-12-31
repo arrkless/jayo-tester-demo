@@ -31,7 +31,7 @@ const idList=[...read('index.html').matchAll(/class="sel-card[^>]*data-id="([^"]
 const winSrc=sel.slice(sel.indexOf(' const winClip='),sel.indexOf(' function greet('));
 const context=vm.createContext({window:{JAYOSportMotion:M},Math,lastWin:{}});
 vm.runInContext(winSrc+';globalThis.pickWin=winClip',context);
-assert.equal(idList.length,24);
+assert.equal(idList.length,26);
 const skins=JSON.parse(read('runtime-manifest.json')).selectionMobile.pedestalSkins;
 assert.deepEqual(Object.keys(skins).sort(),idList.slice().sort(),'every roster athlete must have an explicit rarity');
 assert.deepEqual(new Set(Object.values(skins)),new Set(['legendary','epic','rare']));
@@ -71,6 +71,6 @@ const pedestal=fs.readFileSync(path.join(root,'assets/select/pedestal-rare.webp'
  g.start.onclick();await new Promise(r=>setImmediate(r));assert.equal(g.S.state.step,'arena');
  assert.equal(g.arenaCards.length,5);assert.equal(g.previews.length,0);
  }
- console.log('PASS: 24-athlete celebration pool, nonrepeat randomization, fallback, 72 mobile athlete selections across 3 widths, one initial full rig, baked 15 KB pedestal, arena handoff');
+ console.log('PASS: 26-athlete celebration pool, nonrepeat randomization, fallback, 78 mobile athlete selections across 3 widths, one initial full rig, baked 15 KB pedestal, arena handoff');
 })().catch(e=>{console.error(e);process.exit(1)});
 

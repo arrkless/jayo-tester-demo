@@ -1,5 +1,5 @@
 {
-  "build": "JAYO 24-athlete expansion / V5 three-athlete anatomy and polish",
+  "build": "26 athletes / 183 approved sport foundations / strict anatomy repairs",
   "engine": "Far Range Control S",
   "startUnits": 8,
   "rigs": [
@@ -182,6 +182,20 @@
       "correctiveFile": "Odell_Beckham_Jr.jcm.pack",
       "correctiveBytes": 21839,
       "correctiveSHA256": "9e4538c9d034eda6677c8074f53fa02adf2e15b3399213f5e3596e54a056c6d7"
+    },
+    {
+      "runtimeID": "women-tennis-serena-williams",
+      "name": "Serena_Williams",
+      "file": "Serena_Williams.glb.pack",
+      "bytes": 1820364,
+      "sha256": "fc96abd4f9bd4b3d5da86e9dfd7f21146cbfadb11d3dcadb34ba66fe5a74dcea"
+    },
+    {
+      "runtimeID": "men-basketball-yao-ming",
+      "name": "Yao_Ming",
+      "file": "Yao_Ming.glb.pack",
+      "bytes": 1693080,
+      "sha256": "07e3edc2f684166566f8277b7e829d56870971547d6697d24c949dccdc710b71"
     }
   ],
   "rigSkinRepair": {
@@ -467,8 +481,8 @@
   },
   "loadingOptimization": {
     "version": "fast-select-1",
-    "previewCount": 19,
-    "previewBytes": 243320,
+    "previewCount": 21,
+    "previewBytes": 285120,
     "previews": [
       {
         "id": "women-basketball-aja-wilson",
@@ -697,9 +711,41 @@
           337,
           469
         ]
+      },
+      {
+        "id": "women-tennis-serena-williams",
+        "file": "women-tennis-serena-williams.webp",
+        "bytes": 18138,
+        "sha256": "2f4b980cc3b7fa0bde20bc1510cac92493449bba226cca27ffde3848a828486e",
+        "bounds": [
+          127,
+          124,
+          295,
+          597
+        ],
+        "dimensions": [
+          430,
+          600
+        ]
+      },
+      {
+        "id": "men-basketball-yao-ming",
+        "file": "men-basketball-yao-ming.webp",
+        "bytes": 23662,
+        "sha256": "b8ac7ae55bb295c7f4b3452e7f8ff670bd1726171c5880dad3a08c3134fcf4a5",
+        "bounds": [
+          123,
+          63,
+          296,
+          600
+        ],
+        "dimensions": [
+          430,
+          600
+        ]
       }
     ],
-    "previewSource": "Full-resolution approved mesh, textures, selector pose and repaired skin; transparent 512px still only while the original model loads.",
+    "previewSource": "Full-resolution mesh, textures and selector pose; transparent stills sized to the individual preview assets while the original model loads.",
     "packedCacheMiB": 24,
     "decodedCacheMiB": 40,
     "maxNetworkRequests": 3,
@@ -720,7 +766,7 @@
     "version": "athlete-swipe-2",
     "stage": "continuous full-roster athlete carousel",
     "longHorizontalSwipe": "advance by drag distance across sports",
-    "shortHorizontalSwipe": "next or previous athlete; 16\u201326px threshold",
+    "shortHorizontalSwipe": "next or previous athlete; 16–26px threshold",
     "sportTabs": "jump shortcuts only",
     "direction": "left next; right previous",
     "noWrap": true,
@@ -742,7 +788,8 @@
     }
   },
   "freeLocomotion": {
-    "version": "locomotion-2",
+    "version": "locomotion-3-responsive-accents",
+    "visualAccents": "Approved V2 sidestep on lateral starts and sharp cuts; brake on deliberate releases in any direction; sprint dust; presentation only",
     "source": "actual accepted world travel",
     "energy": "1 per athlete-specific distance block in 1v1; 2 units in 3v3",
     "turnCost": 0,
@@ -796,7 +843,7 @@
     "oldPairTariffsPreserved": true
   },
   "arenaSelectorPreviews": {
-    "version": "arena-preview-6",
+    "version": "arena-preview-7",
     "mode": "predecoded Blender renders of the shipping mobile GLBs",
     "size": [
       1280,
@@ -814,8 +861,9 @@
       {
         "id": "future",
         "file": "assets/arenas/previews/future.webp",
-        "bytes": 91262,
-        "sha256": "d26be77072ff1a232ddf12516f0219fc2253eb03ffe51342953dcc000dfa8a7e"
+        "bytes": 117246,
+        "sha256": "4c39103bff456428e1d023e29a404cc3120e84643959442ac4418028bea24cfe",
+        "sourceGlbSha256": "5fe514173088ac4d84eb33d2d67cc4ff280885a302001b126ed303f84d3e57f3"
       },
       {
         "id": "coliseum",
@@ -845,11 +893,24 @@
       "initialDelayMs": -6000,
       "responsiveGeometry": "natural 16:9 cover overflow with 1% edge guard",
       "reducedMotion": "static",
-      "thumbnails": {"type":"compositor-only clipped thumbnail pan","count":5,"durationMs":10000,"direction":"alternate","translatePercent":5.8,"overscanScale":1.13,"reducedMotion":"static","active":"arena picker only","additionalAssets":0,"additionalWebGLContexts":0,"initialDelayMs":-1500,"promotion":"visible picker only"}
+      "thumbnails": {
+        "type": "compositor-only clipped thumbnail pan",
+        "count": 5,
+        "durationMs": 10000,
+        "direction": "alternate",
+        "translatePercent": 5.8,
+        "overscanScale": 1.13,
+        "reducedMotion": "static",
+        "active": "arena picker only",
+        "additionalAssets": 0,
+        "additionalWebGLContexts": 0,
+        "initialDelayMs": -1500,
+        "promotion": "visible picker only"
+      }
     }
   },
   "selectionMobile": {
-    "version": "arena-battle-ready-cinematic-2",
+    "version": "roster26-foundations-anatomy-v3",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
@@ -1148,6 +1209,36 @@
             340,
             469
           ]
+        },
+        {
+          "id": "women-tennis-serena-williams",
+          "file": "assets/previews/women-tennis-serena-williams.webp",
+          "bytes": 9158,
+          "sha256": "268fe013e6918ab746c62b022c11bf99760124db557c5a579760986de3b97e31",
+          "bounds": [
+            179,
+            80,
+            329,
+            480
+          ],
+          "width": 512,
+          "height": 512,
+          "version": "meshy26-anatomy-1"
+        },
+        {
+          "id": "men-basketball-yao-ming",
+          "file": "assets/previews/men-basketball-yao-ming.webp",
+          "bytes": 11476,
+          "sha256": "550dc2c75855b8b94f985bb16ff7ee9be85ccc6f1775ab4cab954bc0fac727ba",
+          "bounds": [
+            182,
+            72,
+            325,
+            479
+          ],
+          "width": 512,
+          "height": 512,
+          "version": "meshy26-anatomy-1"
         }
       ],
       "faces": [
@@ -1174,6 +1265,24 @@
           "file": "assets/faces/men-gridiron-odell-beckham-jr.webp",
           "bytes": 7648,
           "sha256": "333148718f1f6e6c25b80041bee0160a0c9c0bb782f8b70bbeb9cbaf40831173"
+        },
+        {
+          "id": "women-tennis-serena-williams",
+          "file": "assets/faces/women-tennis-serena-williams.webp",
+          "bytes": 5056,
+          "sha256": "49d5473a5ea4a72300dedfb0a1456a2830baa52da84e6b97187056681362f22b",
+          "width": 176,
+          "height": 176,
+          "version": "meshy26-1"
+        },
+        {
+          "id": "men-basketball-yao-ming",
+          "file": "assets/faces/men-basketball-yao-ming.webp",
+          "bytes": 5406,
+          "sha256": "b3176c0766676d18f1b9f905093861c6df9d4430cf0db92137fa891c15c44e1a",
+          "width": 176,
+          "height": 176,
+          "version": "meshy26-1"
         }
       ]
     },
@@ -1201,9 +1310,85 @@
       "men-cricket-jasprit-bumrah": "epic",
       "men-baseball-aaron-judge": "epic",
       "men-baseball-mookie-betts": "epic",
-      "men-gridiron-odell-beckham-jr": "rare"
+      "men-gridiron-odell-beckham-jr": "rare",
+      "women-tennis-serena-williams": "legendary",
+      "men-basketball-yao-ming": "legendary"
     },
     "pedestalPolicy": "Default demo showcase tiers only; preserve starter and previously assigned colors. Not an authenticated owned edition, drop probability or combat rating."
   },
-  "rigPresentationRevision": "rig-celebration-10-selector"
+  "rigPresentationRevision": "rig-celebration-10-selector",
+  "rosterExpansion": {
+    "athletes": 26,
+    "newAthletes": [
+      "women-tennis-serena-williams",
+      "men-basketball-yao-ming"
+    ],
+    "movementTariffs": "New athletes use existing generic 1v1 movement defaults; original 24-athlete calibration metadata remains in movementBalance. Responsive V2 presentation extends to new athletes through shared renderer.",
+    "balanceEvidence": "qa/jayo-26/centers-standard-balance.json",
+    "closeDominance": "Earthshaker Dunk and Drop Step lead the raw and accuracy-weighted point-blank rankings in their categories at tested equal-rating tiers across all modes."
+  },
+  "futureCityV15": {
+    "revision": "Future City V15",
+    "labCommit": "7dbcc8062a3be8a95132ba45c6d21974397b524a",
+    "deviceArenaOnly": "User reported iPhone mobile arena test passed; exact measured FPS not provided",
+    "battleMobile": "pending",
+    "maxTransferBytes": 3000000,
+    "targetFPS": 30,
+    "floorRawHash": "d84cdeece0f144588a6413841a39a820851cc602091bd19950f4114d73e3de41",
+    "asset": {
+      "raw": {
+        "bytes": 3648708,
+        "sha256": "5fe514173088ac4d84eb33d2d67cc4ff280885a302001b126ed303f84d3e57f3"
+      },
+      "br": {
+        "bytes": 2449114,
+        "sha256": "1d637ccc840264318833b5ab85e295b902882d7acf977c505bae6b677e59bfd8"
+      },
+      "gz": {
+        "bytes": 2929894,
+        "sha256": "c12e2f4262f1d87e5e90a9de85cddb6f7d83da656090d4da608676ef4cd594de"
+      }
+    }
+  },
+  "allMapsV15": {
+    "labSourceCommit": "4c00347b0375fac7103d9f59accb6ca4e232a18e",
+    "targetFPS": 30,
+    "maxTransferBytes": 3000000,
+    "mobileBattleFPS": "unverified",
+    "futureCity": "unchanged PR 53 V15",
+    "sunstoneFallbackOverBudget": true,
+    "assets": {
+      "sunstone.glb.br": {
+        "bytes": 2941101,
+        "sha256": "0b768cd86553a4c0f2d1bf247f63f7b4d1c7172ee39e6b10a9ec0e30fe047a8d"
+      },
+      "sunstone.glb.gz": {
+        "bytes": 3189042,
+        "sha256": "128be68fb1652b084bb8588f04ae18284d68bf7d995ebec91215cef40d1666a4"
+      },
+      "coliseum.glb.gz": {
+        "bytes": 2137806,
+        "sha256": "39eef9e0314ebe09cbfe21b692966d7f5151d3f390a3dd797530de7277db91cb"
+      },
+      "jade.glb.gz": {
+        "bytes": 2238288,
+        "sha256": "8062bfd47ebf546d5f64f423dff3f65f893a01d58d131b91535319194e7eb065"
+      },
+      "jade-karst-v15.bin.gz": {
+        "bytes": 715487,
+        "sha256": "c86e343293fe6e9207b2d3b831685432a6f888948f2dec9541b83d875518cc1c"
+      },
+      "paradise.glb.gz": {
+        "bytes": 2078822,
+        "sha256": "928c40872a76809d289c98e381f29bd0c304561ebd9df18c079eefcf357cbb1d"
+      }
+    },
+    "payloadBytes": {
+      "sunstoneBrotli": 2941101,
+      "sunstoneGzip": 3189042,
+      "coliseum": 2137806,
+      "jade": 2953775,
+      "paradise": 2078822
+    }
+  }
 }

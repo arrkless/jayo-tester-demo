@@ -4,6 +4,26 @@ const dist=path.resolve(path.join(process.argv[2]||'site','latest-main')),C=requ
 const ids=['sunstone','future','coliseum','jade','paradise'],results=[];
 for(const id of ids){
  const start=performance.now(),raw=fs.readFileSync(path.join(dist,'assets/arenas',id+'.glb')),buf=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),jl=raw.readUInt32LE(12),g=JSON.parse(raw.subarray(20,20+jl)),bin=28+jl;
+ if(id==='future'&&g.extras?.floorRawHash){
+  const nodes=g.nodes.filter(n=>n.extras?.layer!==1),eligible=nodes.filter(n=>n.extras?.cut&&!('train' in n.extras)),tower=eligible.find(n=>n.name==='flagship'),b=C.aboveFloorBounds(tower,g,buf,bin),unit=O.floorUnit(id);
+  const total=nodes.reduce((n,v)=>n+g.meshes[v.mesh].primitives.reduce((m,p)=>m+g.accessors[p.indices].count/3,0),0),originalDraws=nodes.reduce((n,v)=>n+g.meshes[v.mesh].primitives.length,0);
+  const dims=[[320,300],[360,500],[376,509],[390,338],[390,590],[430,360],[420,644],[613,304],[844,235]];
+  let cases=0,hidden=0,clear=0,visibleTower=0,hiddenTower=0;
+  for(const [w,h] of dims)for(const r of [0,2,4,6,8.2])for(let k=0;k<24;k++){
+   const a=k*Math.PI/12,p={x:r*Math.cos(a),z:r*Math.sin(a)};
+   for(let j=0;j<24;j++)for(const d of [2.5,4,7.5,10,14]){
+    const z=j*Math.PI/12,e={x:p.x+d*Math.cos(z),z:p.z+d*Math.sin(z)};if(Math.hypot(e.x,e.z)>8.2001)continue;
+    const yaw=z+O.DUEL_ANGLE,f=O.lockedFrame(p,yaw,w,h,unit),P=O.lockedFlat(p,yaw,f);
+    assert(Math.abs(P.x-w*.24)<1e-6&&Math.abs(P.y-h*.85)<1e-6);
+    const occluded=C.flagshipOccludes(f,yaw,{p,e},b);occluded?hiddenTower++:visibleTower++;
+    const cut=occluded||eligible.some(n=>n!==tower&&C.mask(f,yaw,{p,e},[n.extras.bounds]));cut?hidden++:clear++;cases++;
+   }
+  }
+  assert(hidden>0&&hiddenTower>0&&visibleTower>0,'tower must cut only for obstructed sightlines');
+  assert(nodes.find(n=>n.name==='floor')?.extras?.cut!==true&&nodes.find(n=>n.extras?.layer===0)?.extras?.cut!==true);
+  assert(total<=200000&&originalDraws+1<=40);
+  const res={id,eligible:eligible.map(n=>n.name),triangles:total,originalDraws,cases,hidden,clear,hiddenTower,visibleTower,peakDraws:originalDraws+1,viewports:dims};results.push(res);console.log(JSON.stringify(res));continue;
+ }
  const sectors=id==='sunstone'||id==='paradise'?16:8,allMask=(1<<sectors)-1;const sections=[],bounds=[];let total=0,originalDraws=0;const eligible=[];
  for(const node of g.nodes){
   const cut=C.enabled(id,node)?C.partition(node,g,buf,bin,id,sectors):null;if(cut){bounds.push(...cut.bounds);eligible.push(node.name)}
@@ -48,3 +68,4 @@ for(const id of ids){
  results.push(res);console.log(JSON.stringify(res));
 }
 console.log('PASS: all 5 arenas',results.reduce((a,b)=>a+b.cases,0),'camera states');
+

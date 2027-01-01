@@ -1806,6 +1806,14 @@ function recoverEquipmentHand(model){
 function useRecoverEnergy(model){return !!model.j?.extras?.jayoRetarget&&!matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function recoverEnergyAmount(t,d){const u=Math.max(0,Math.min(1,t/d)),e=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};return e(u/.14)*(1-e((u-.86)/.14));}
 
+// A hurt fighter still visibly recovers: the injured stance keeps the legs and any sore arm or head hold,
+// and the breath, and the hands where they are free, play on top of it.
+function hurtRecoverPose(model,hurt,recover,region,t,duration){
+ const amount=recoverEnergyAmount(t,duration),arms=region==='leg'||region==='body';if(amount<1e-7)return hurt;
+ const out=blendPose(hurt,hurt,0);if(hurt.jayoHeadOpen)out.jayoHeadOpen=hurt.jayoHeadOpen;
+ model.j.nodes.forEach((n,i)=>{if(/^(spine|chest|neck)$/.test(n.name)||(n.name==='head'&&region!=='head')||(arms&&/^(upper_arm|forearm|hand)\.[LR]$/.test(n.name)))out[i]=blendPose([hurt[i]],[recover[i]],amount)[0];});
+ return out;
+}
 function recoverEnergyPose(model,idle,t,duration){
  const amount=recoverEnergyAmount(t,duration);if(amount<1e-7)return idle;
  const values=poseRaw(model,model.clips.Idle,0).map(v=>({translation:[...v.translation],rotation:[...v.rotation],scale:[...v.scale]}));
@@ -3153,6 +3161,8 @@ function sampleBrakeDust(t) {
   }
   return {next};
  }
+ // Every way of moving shares the approved mild-limp pace, which runs on time and not on distance covered.
+ const mildAdvance=(dt,dy,run)=>Math.PI*2*Math.max(0,Math.min(60,dt))/(1000*mildPeriod(dy,run));
  function moveTo(x,y){
   if(motion.tactical)clearMotion();
   const now=performance.now(),dx=x-motion.x,dy=y-motion.y,len=Math.hypot(dx,dy);motion.x=x;motion.y=y;
@@ -3160,9 +3170,11 @@ function sampleBrakeDust(t) {
   if(brakeFXKind==='motion')clearBrakeDust();
   const dt=now-motion.changed,reverse=dx*motion.dx+dy*motion.dy<0;
   // Start on an emphatic high-knee key pose instead of barely moving.
+  const mild=jayoMildLegStage(injuryRegion,healthHP,injurySeverity);
   if(dt>220)motion.phase=Math.PI*.5;
+  else if(mild)motion.phase+=mildAdvance(dt,dy/len,mildSprint());
   else motion.phase+=(Math.max(0,Math.min(60,dt))*.019+len*2.2)*(Math.abs(dx/len)>.58?RUN_RATE:1);
-  if(reverse){motion.phase+=Math.PI*.3;motion.pivotAt=now;}
+  if(reverse){if(!mild)motion.phase+=Math.PI*.3;motion.pivotAt=now;}
   motion.dx=dx/len;motion.dy=dy/len;motion.power=Math.min(1,.84+len*7);motion.changed=now;
  }
  // Neutral locomotion is driven by accepted world travel, not screen displacement.
@@ -3183,7 +3195,9 @@ function sampleBrakeDust(t) {
   const power=smooth(t/.16)*smooth((1-t)/.22),len=Math.hypot(x,y)||1;
   // One stride for a step; two for a full sprint, reduced for rim-clipped movement.
   const cycles=(pace===2?2:1)*Math.min(1,Math.max(.35,travel/(pace*1.35)));
-  motion={x:0,y:0,dx:x/len,dy:y/len,power,changed:performance.now(),phase:Math.PI*2*(cycles*t+.04),pivotAt:-Infinity,tactical:{pace,mode,progress:t}};
+  const now=performance.now(),dt=now-motion.changed;
+  const phase=jayoMildLegStage(injuryRegion,healthHP,injurySeverity)?(dt>220?Math.PI*2*.04:motion.phase+mildAdvance(dt,y/len,Number(pace===2))):Math.PI*2*(cycles*t+.04);
+  motion={x:0,y:0,dx:x/len,dy:y/len,power,changed:now,phase,pivotAt:-Infinity,tactical:{pace,mode,progress:t}};
  }
  function moveEnvelope(now){return motion.power*Math.max(0,1-Math.max(0,now-motion.changed-80)/150);}
  function motionPose(model,values,now,az){
@@ -3418,7 +3432,7 @@ function sampleBrakeDust(t) {
   if(clip==='Victory'&&injuryRegion==='leg'){
    const celebration=next;for(const name of ['upper_arm.L','forearm.L','hand.L']){const i=active.j.nodes.findIndex(n=>n.name===name);f.values[i]=blendPose([f.values[i]],[celebration[i]],.42)[0];}
   }
-  next=f.values;fatigueMix=f.mix;fatigueTime=f.time;fatigueName=f.name;
+  next=clip==='Recover_Energy'&&useRecoverEnergy(active)?hurtRecoverPose(active,f.values,next,injuryRegion,t,c.duration):f.values;fatigueMix=f.mix;fatigueTime=f.time;fatigueName=f.name;
  }else if(testTime===null&&clip==='Idle'&&healthHP>=65&&healthHP<88&&injurySeverity===0&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   next=blendPose(next,pose(active,active.clips.Light_Fatigue,(now%1400)/1000),.55);
  }
@@ -3484,7 +3498,7 @@ function sampleBrakeDust(t) {
  }
  function presentationClip(name){const c=active?.clips[name]||active?.clips.Idle;if(c?.retargetRevision&&c.legacy&&(!useRetargetMotion(active)||(healthHP>0&&(healthHP<65||injurySeverity>0)&&['Victory','Defeat','Switch_In','Switch_Out','Arena_Entrance'].includes(name))))return c.legacy;return c;}
  function presentationDuration(name){return presentationClip(name)?.duration||0;}
- function recoveryDuration(){return active&&clip==='Recover_Energy'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&healthHP>=65&&injurySeverity===0?active.clips[clip].duration:0;}
+ function recoveryDuration(){return active&&clip==='Recover_Energy'&&!matchMedia('(prefers-reduced-motion: reduce)').matches?active.clips[clip].duration:0;}
  function status(){return {ready:ready&&!!active,clip,time:clipTime,duration:presentationDuration(clip),clips:active?Object.keys(active.clips):[],approvedClips:active?Object.keys(active.clips).filter(n=>active.clips[n].approvedMotion):[],correctives:!!active?.corrections,retargeted:!!active?.j?.extras?.jayoRetarget,foot:active?.athlete?.dominantFoot,battingHand:active?.athlete?.battingHand,bowlingArm:active?.athlete?.bowlingArm,mirrorCoverage:active?.mirrorMap?active.mirrorMap.reduce((n,i)=>n+(i>=0),0)/active.mirrorMap.length:null};}
  // Exercise the exact loaded renderer: sample the entire clip at 13 times and issue a real GPU draw at mid-pose.
  function verifyOne(name){

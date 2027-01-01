@@ -219,3 +219,13 @@
 @keyframes typhoon{to{--turn:360deg}}
 .typhoon::before{content:"";position:absolute;left:calc(var(--tall)*-.32);top:0;width:calc(var(--tall)*.64);height:100%;clip-path:polygon(0 4%,100% 4%,76% 100%,24% 100%);background:repeating-linear-gradient(172deg,#eafff4d0 0 5%,#5dffa090 9%,#0a8f4c80 14%,#eafff4d0 19%);background-size:100% 200%;filter:blur(3px);opacity:.72;animation:typhoon-rise .3s linear infinite}
 @keyframes typhoon-rise{to{background-position:0 -38%}}
+/* RECOVER... stays up while either fighter recovers, in the same lettering as the other battle words. */
+.recover-callout{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%) scale(.8);z-index:10;opacity:0;visibility:hidden;pointer-events:none;white-space:nowrap;font-family:inherit;font-size:clamp(40px,7vw,72px);line-height:1;font-style:italic;font-weight:1000;letter-spacing:-.025em;color:#8dfff0;text-shadow:3px 4px 0 #0c3034,0 0 18px #35d6c8;-webkit-text-stroke:1px #0f3438}
+.recover-callout.show{visibility:visible;animation:jayo-recover-in .3s ease-out both}
+.recover-callout i{font-style:inherit}
+.recover-callout.show i{animation:jayo-recover-dot1 1.4s .3s infinite both}.recover-callout.show i:nth-child(2){animation-name:jayo-recover-dot2}.recover-callout.show i:nth-child(3){animation-name:jayo-recover-dot3}
+@keyframes jayo-recover-in{0%{opacity:0;transform:translate(-50%,-50%) scale(.72)}60%{opacity:1;transform:translate(-50%,-50%) scale(1.07)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes jayo-recover-dot1{0%{opacity:0}8%,92%{opacity:1}100%{opacity:0}}
+@keyframes jayo-recover-dot2{0%,18%{opacity:0}26%,92%{opacity:1}100%{opacity:0}}
+@keyframes jayo-recover-dot3{0%,36%{opacity:0}44%,92%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.recover-callout.show,.recover-callout.show i{animation:none}.recover-callout.show{opacity:1;transform:translate(-50%,-50%)}}

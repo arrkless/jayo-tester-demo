@@ -1,6 +1,8 @@
-Private source: arrkless/jayobattle main commit 7ac6b473dfc405684d0179f1123cfdf7f2392fcd
-Published patch: practice completion now initializes a live battle.
+Private source: arrkless/jayobattle main commit 0fb052b (same game code as 1d0c396)
+Includes the practice-to-battle fix (jayobattle PR #57), randomized knockouts (#56) and injury locomotion (#55).
 Shipping mirror: previews/latest-main
 Includes all five V15 arenas and the 26-athlete runtime.
+Left out on purpose: __admin-animation-previews (private).
 Mobile QA: physical iPhone battle performance not yet verified.
 Pages-only derived asset: Future City picker WebP rebaked from the exact shipping V15 GLB, with cache and provenance refreshed.
+Pages-only cache versions in index.html follow each changed file's contents.

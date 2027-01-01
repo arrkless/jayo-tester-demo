@@ -19,4 +19,11 @@ for t in tests/*.cjs; do
   case "$t" in tests/master-map-fixes.cjs|tests/latest-main-arenas.cjs|tests/latest-main-arena-mobile-camera.cjs|tests/latest-main-arena-preview-transition.cjs|tests/latest-main-arena-start.cjs|tests/latest-main-selection-mobile.cjs) continue;; esac
   node "$t" "$destination"
 done
+# The plain demo link opens the newest build. The earlier 16-fighter demo, tested above, stays at /classic.html.
+test -f "$destination/latest-main/index.html"
+test ! -e "$destination/classic.html"
+mv "$destination/index.html" "$destination/classic.html"
+cp scripts/root-index.html "$destination/index.html"
+# Private admin files must never be published.
+test -z "$(find "$destination" -name '__admin*')"
 touch "$destination/.nojekyll"

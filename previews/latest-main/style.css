@@ -909,3 +909,9 @@ main{max-width:1700px;padding:10px 16px 14px}
 .stage[data-overhead="true"] #trackingAim{opacity:0}
 .stage[data-overhead="true"] .arena-bg{transform:none!important}
 .stage[data-overhead="true"] .move-banner{opacity:0!important}
+
+/* KO exits are render-only. Keep the original floor shadow from remaining after exit. */
+.fighter[data-ko-exit] .floor-shadow{opacity:0}
+.ko-roll-dust{position:absolute;pointer-events:none;width:36px;height:15px;margin:-8px -18px;border-radius:50%;background:#dfcfae99;box-shadow:-11px 2px 4px #c6bda888,12px 3px 7px #b6a78a77;animation:koRollDust .52s ease-out both;z-index:4}
+@keyframes koRollDust{0%{opacity:.85;transform:scale(.55)}100%{opacity:0;transform:translateY(-14px) scale(2.4)}}
+@media(prefers-reduced-motion:reduce){.ko-roll-dust{display:none}}

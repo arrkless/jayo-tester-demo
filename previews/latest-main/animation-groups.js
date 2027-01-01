@@ -6,7 +6,7 @@
 const JAYOAnimationGroups=(()=>{
  const everyone=['Idle','Forward_Run','Backpedal','Pivot_Plant','Brake_Stop',
   'Sidestep_Dodge','Duck_Dodge','Jump_Dodge','Backward_Dodge',
-  'Head_Clutch','Arm_Grab','Limp','Body_Recoil','Knockdown','Light_Fatigue','Recover_Energy',
+  'Head_Clutch','Arm_Grab','Limp','Body_Recoil','Knockdown','Knockout_Flyout','Knockout_Rollout','Light_Fatigue','Recover_Energy',
   'Capture_Ready','Capture_Control','Rally_Return','Glancing_Deflect','Failed_Rally',
   'Deflect_Head','Deflect_Arm','Deflect_Leg','Deflect_Body','Failed_Rally_Head','Failed_Rally_Arm','Failed_Rally_Leg','Failed_Rally_Body',
   'Ultimate_Attack','Arena_Entrance','Switch_Out','Switch_In','Victory','Defeat'];

@@ -160,6 +160,39 @@ function entrance(token){
 const reactionClip=(region,damage)=>window.JAYOInjury.clipForRegion(region);
 const reactionTiming=region=>region==='head'?[[0,0],[.078,.28],[.145,.29],[.35,.47],[.77,.69],[1.12,1]]:region==='leg'?[[0,0],[.09,.22],[.16,.23],[.42,.49],[.82,.76],[1.12,1]]:[[0,0],[.075,.28],[.14,.29],[.34,.50],[.73,.73],[1.05,1]];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Randomized KO presentation only. Use an independent random draw; the combat RNG,
+ // HP, damage, momentum, ratings and replacement selection do not depend on it.
+const KO_VARIANTS=Object.freeze(['Knockdown','Knockout_Flyout','Knockout_Rollout']);
+function chooseKO(random=Math.random){
+ if(random===Math.random&&globalThis.crypto?.getRandomValues){
+  const a=new Uint32Array(1);do{crypto.getRandomValues(a);}while(a[0]===0xffffffff);return KO_VARIANTS[a[0]%3];
+ }
+ return KO_VARIANTS[Math.min(2,Math.max(0,Math.floor(random()*3)))];
+}
+function playKO(side,choice){
+ const r=window.JAYORigs,host=$(side==='p'?'#pFighter':'#eFighter'),stage=$('#stage');
+ // Accessibility / unavailable WebGL: hold the normal KO rather than fling a sprite.
+ const wanted=reduced()?'Knockdown':choice,available=r.status(side).clips.includes(wanted);
+ const name=available?wanted:'Knockdown',started=r.play(side,name,true);
+ const duration=started?Math.max(1250,Math.ceil(r.presentationDuration(side,name)*1000)):1250;
+ const origin=pos(side,'body'),ground=pos(side,'leg');
+ effect('ko-burst-v108',origin,1100,'K.O.!');
+ if(started&&!reduced()&&name!=='Knockdown'){
+  // Stage-relative dust / speed lines follow the direction of the actual exiting fighter.
+  const sign=side==='p'?-1:1,travel=sign<0?ground.x+host.clientWidth:stage.clientWidth-ground.x+host.clientWidth;
+  const token=turnToken,n=name==='Knockout_Rollout'?8:3;
+  for(let i=0;i<n;i++){const u=i/n,delay=name==='Knockout_Rollout'?265+u*1450:70+u*650;
+   setTimeout(()=>{if(token!==turnToken||r.status(side).clip!==name)return;
+    const t=name==='Knockout_Rollout'?u:u*u*(2-u),x=ground.x+sign*travel*t;
+    if(x<0||x>stage.clientWidth)return;
+    const dust=effect(name==='Knockout_Rollout'?'ko-roll-dust':'evade-streak',{x,y:name==='Knockout_Rollout'?ground.y:origin.y},520);
+    dust.style.setProperty('--evade-dir',sign);
+   },delay);
+  }
+ }
+ return {name,duration};
+}
+
 function camera(side,phase){if($('#stage').dataset.win&&!phase.startsWith('victory'))return; // the last turn can end after the win has begun
  $('#stage').dataset.cine=phase==='idle'?'':phase;$('#stage').dataset.focus=side;window.JAYORigs.camera(side,phase);}
 async function cinematicIntro(side,move,athlete,profile){
@@ -1075,9 +1108,9 @@ async function takeTurn(side,move,token,placement=null,releaseError=null){
  await wait(Math.max(0,settled-performance.now()));if(token!==turnToken)return false;camera(side,'idle');
  if(target.hp<=0||actor.hp<=0){
    const fallen=target.hp<=0?other:side;
-   window.JAYORigs.play(fallen,'Knockdown',true);effect('ko-burst-v108',pos(fallen,'body'),1100,'K.O.!');
+   const ko=playKO(fallen,chooseKO());
    log((fallen===other?target:actor).athlete.name+' is knocked out.');
-   await wait(1250);if(token!==turnToken)return false;
+   await wait(ko.duration);if(token!==turnToken)return false;
    const idxKey=fallen+'i',old=state[fallen][state[idxKey]];state[idxKey]=TurnEngine.replacement(state[fallen],state[idxKey]);if(state[idxKey]>=0&&old.arenaPos)TurnEngine.placeFighter(state[fallen][state[idxKey]],old,fallen==='p'?e():p());
    if(state.pi<0||state.ei<0){finish(state.ei<0?'VICTORY!':'DEFEAT');return false;}
    render();
@@ -1224,7 +1257,8 @@ const rivalPilots={[MESSI]:[['e','Dios Messi','Maestro_Strike','Ultimate'],['e',
 const pilotList=[['p','Perfect foot counter','Cannon_Shot','Counter'],['p','Thunder Volley','Cannon_Shot','Ultimate'],['p','Cannon Shot','Cannon_Shot','Attack'],['p','Curve Shot','Curve_Shot','Attack'],['p','Rocket Header','Rocket_Header','Attack'],['p','Body Shield','Body_Shield','Defense'],['p','Sidestep dodge','Sidestep_Dodge','Dodge'],['p','Duck dodge','Duck_Dodge','Dodge'],['p','Jump dodge','Jump_Dodge','Dodge'],['e','Body Shield','Body_Shield','Defense'],['p','Head clutch','Head_Clutch','Reaction'],['e','Head recoil','Head_Clutch','Reaction'],['e','Arm grab','Arm_Grab','Reaction'],['p','Limp','Limp','Reaction'],['e','Body recoil','Body_Recoil','Reaction'],['p','Critical one-leg hop','Limp','Fatigue'],['e','Critical one-leg hop','Limp','Fatigue'],['p','Critical arm hold','Arm_Grab','Fatigue'],['e','Critical arm hold','Arm_Grab','Fatigue'],['p','Critical head clutch','Head_Clutch','Fatigue'],['e','Critical head clutch','Head_Clutch','Fatigue'],['p','Critical body fatigue','Body_Recoil','Fatigue'],['e','Critical body fatigue','Body_Recoil','Fatigue']];
 // The animation pilot exposes each sport as a separate production family.
 const trackPilots=(side,a)=>a?.sport==='track'?[...buildMoves(a).filter(m=>m.type==='Attack').map(m=>[side,m.name,moveClip(m,a),m.ultimate?'Ultimate':'Attack']),[side,'Sprint return','Track_Rally_Return','Saves'],[side,'Sprinter ready','Track_Rally_Ready','Saves'],[side,'Plant and redirect','Track_Rally_Control','Saves']]:[];
-const pilots=()=>[...(e().athlete.sport==='track'?trackPilots('e',e().athlete):rivalPilots[rivals[0]]||[]),...(p().athlete.sport==='track'?trackPilots('p',p().athlete):pilotList)];
+const koPilots=()=>['p','e'].flatMap(side=>[[side,'Standard KO · V3/V4','Knockdown','Knockout'],[side,'Flying KO · V1','Knockout_Flyout','Knockout'],[side,'Rolling KO · V2','Knockout_Rollout','Knockout']]);
+const pilots=()=>[...koPilots(),...(e().athlete.sport==='track'?trackPilots('e',e().athlete):rivalPilots[rivals[0]]||[]),...(p().athlete.sport==='track'?trackPilots('p',p().athlete):pilotList)];
 const sportPilotCategories=['Soccer · Windup','Soccer · Rally'];
 for(const [side,sport,label] of [['p','soccer','Soccer']]){
  for(const spec of window.JAYOSportMotion?.library(sport)||[])pilotList.push([side,spec.label,spec.name,label+' · '+spec.category]);
@@ -1238,15 +1272,16 @@ $('.top-actions').hidden=!devMode;
 $('.top-actions').classList.toggle('dev-mode',devMode);
 $('#pilotBtn').onclick=()=>{
  if(!devMode||busy)return;
- $('#pilotGrid').innerHTML=[...sportPilotCategories,'Saves','Attack','Defense','Counter','Dodge','Reaction','Ultimate','Fatigue'].map(type=>'<section><h3>'+type+'</h3><div class="pilot-buttons">'+pilots().map((row,i)=>row[3]===type?'<button class="move" data-preview="'+i+'"><span class="type">'+(type==='Reaction'?(row[1]==='Head recoil'?rivalName():row[1]==='Head clutch'?'Haaland':'Shared'):row[0]==='p'?'Haaland':rivalName())+'</span><b>'+row[1]+'</b></button>':'').join('')+'</div></section>').join('');
+ $('#pilotGrid').innerHTML=[...sportPilotCategories,'Saves','Attack','Defense','Counter','Dodge','Reaction','Ultimate','Fatigue','Knockout'].map(type=>'<section><h3>'+type+'</h3><div class="pilot-buttons">'+pilots().map((row,i)=>row[3]===type?'<button class="move" data-preview="'+i+'"><span class="type">'+(type==='Reaction'?(row[1]==='Head recoil'?rivalName():row[1]==='Head clutch'?'Haaland':'Shared'):row[0]==='p'?'Haaland':rivalName())+'</span><b>'+row[1]+'</b></button>':'').join('')+'</div></section>').join('');
  $$('[data-preview]').forEach(b=>b.onclick=()=>previewPilot(+b.dataset.preview));
  $('#pilotDialog').showModal();refreshQA();
 };
 async function previewPilot(i){
  if(busy)return;$('#pilotDialog').close();
  if(mode!==1||p()?.athlete.id!==defaultIds[0]||e()?.athlete.id!==rivals[0]||state.done){mode=1;selected=[defaultIds[0]];newBattle(true);await wait(500);}
- let [side,name,clip,type]=pilots()[i],f=side==='p'?p():e();if(sportPilotCategories.includes(type)&&!await ensureQARigs()){log('Animation unavailable: check 3D loading.');return;}busy=true;state.turn=side;render();$('#turnStatus').textContent='ANIMATION PREVIEW';banner(name.toUpperCase());
- if(sportPilotCategories.includes(type)){
+ let [side,name,clip,type]=pilots()[i],f=side==='p'?p():e();if((sportPilotCategories.includes(type)||type==='Knockout')&&!await ensureQARigs()){log('Animation unavailable: check 3D loading.');return;}busy=true;state.turn=side;render();$('#turnStatus').textContent='ANIMATION PREVIEW';banner(name.toUpperCase());
+ if(type==='Knockout'){camera(side,'idle');const ko=playKO(side,clip);await wait(ko.duration);}
+ else if(sportPilotCategories.includes(type)){
   camera(side,type.endsWith('Windup')?'windup':'idle');
   window.JAYORigs.play(side,clip,true);
   await wait(type.endsWith('Windup')||clip.endsWith('_Return')?1500:650);
@@ -1275,7 +1310,7 @@ async function ensureQARigs(){
  for(let i=0;i<80;i++){if(['p','e'].every(side=>window.JAYORigs.status(side).ready))return true;await wait(250);}
  return false;
 }
-$('#qaPlay').onclick=async()=>{if(busy)return;let side=$('#qaSide').value,clip=$('#qaClip').value;$('#pilotDialog').close();if(!await ensureQARigs()){log('Animation unavailable: check 3D loading.');return;}busy=true;render();$('#turnStatus').textContent='ANIMATION PREVIEW';banner(clip.replaceAll('_',' ').toUpperCase());window.JAYORigs.play(side,clip,true);await wait(2200);window.JAYORigs.reset();busy=false;render();log('Previewed '+clip.replaceAll('_',' ')+' · no stats changed.');};
+$('#qaPlay').onclick=async()=>{if(busy)return;let side=$('#qaSide').value,clip=$('#qaClip').value;$('#pilotDialog').close();if(!await ensureQARigs()){log('Animation unavailable: check 3D loading.');return;}busy=true;render();$('#turnStatus').textContent='ANIMATION PREVIEW';banner(clip.replaceAll('_',' ').toUpperCase());const isKO=KO_VARIANTS.includes(clip);if(isKO){const ko=playKO(side,clip);await wait(ko.duration+600);}else{window.JAYORigs.play(side,clip,true);await wait(2200);}window.JAYORigs.reset();busy=false;render();log('Previewed '+clip.replaceAll('_',' ')+' · no stats changed.');};
 async function reviewInjuries(regions){
  const buttons=[$('#injuryRun'),$('#fatigueRun')],out=$('#injuryResult'),grid=$('#injuryFrames'),total=regions.length*2;buttons.forEach(b=>b.disabled=true);grid.replaceChildren();out.textContent='Loading both 3D rigs…';
  try{if(!await ensureQARigs())throw Error('Both 3D rigs must finish loading');
@@ -1316,7 +1351,7 @@ window.startJayoFight=pick=>{
  }
  stage.classList.add('intro-active');
  window.addEventListener('resize',placeTutorial);window.addEventListener('scroll',placeTutorial,{passive:true});
- tutorial.addEventListener('close',async()=>{window.removeEventListener('resize',placeTutorial);window.removeEventListener('scroll',placeTutorial);stage.classList.remove('intro-active');if(tutorial.returnValue==='practice')await window.JAYOGuide.practice();await refreshBattleBoosts();log('Erling Haaland joined your demo collection. Green means go.');if(devMode&&devParams.has('qa'))$('#pilotBtn').click();},{once:true});
+ tutorial.addEventListener('close',async()=>{window.removeEventListener('resize',placeTutorial);window.removeEventListener('scroll',placeTutorial);stage.classList.remove('intro-active');if(tutorial.returnValue==='practice')await window.JAYOGuide.practice();await refreshBattleBoosts();newBattle();log('Erling Haaland joined your demo collection. Green means go.');if(devMode&&devParams.has('qa'))$('#pilotBtn').click();},{once:true});
  window.JAYOGuide?.prepare();
  requestAnimationFrame(()=>{placeTutorial();tutorial.showModal();placeTutorial();window.JAYOGuide?.opened();});
 };

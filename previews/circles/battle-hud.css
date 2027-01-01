@@ -1,0 +1,193 @@
+/* Approved compact battle HUD. Presentation only: engine timing bands,
+   probability values, energy costs, and camera controls remain authoritative. */
+.stage .hud .hud-portrait{
+  display:block;object-fit:contain;object-position:center bottom;
+  border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none;
+}
+.stage .enemy-hud .hud-portrait{transform:scaleX(-1)}
+.stage .hud[data-ultimate-ready=true] .hud-portrait{
+  filter:drop-shadow(0 0 5px #b983ff);
+}
+.stage .hud[data-ultimate-ready=true] .momentum-track{
+  box-shadow:0 0 7px #b983ffb0;animation:jayo-ult-pulse 1.5s ease-in-out infinite;
+}
+@keyframes jayo-ult-pulse{50%{box-shadow:0 0 11px #d8b5ff}}
+@media(prefers-reduced-motion:reduce){.stage .hud[data-ultimate-ready=true] .momentum-track{animation:none}}
+/* Equal track height idle/active avoids shifting controls under the thumb.
+   Rounding is inside the same percentage boundaries used by timing-ui.js. */
+.arena-shell .timing-panel .timing-track{height:18px;border-radius:5px;background:#26323e;box-shadow:inset 0 0 0 1px #76889b}
+.arena-shell .timing-panel .timing-zone{inset-block:2px;border-radius:3px}
+.arena-shell .timing-panel .timing-fill{background:#eef8ff15;inset-block:2px;border-radius:3px}
+.arena-shell .timing-panel .timing-center{inset-block:2px}
+.arena-shell .timing-panel .timing-marker{inset-block:1px;border-radius:1px;width:3px}
+.arena-shell .timing-panel[data-phase=perfect] .timing-track,
+.arena-shell .timing-panel[data-phase=clean] .timing-track{box-shadow:0 0 5px #b8fa3544,inset 0 0 0 1px #d4ffae}
+.momentum-panel:not(.expanded) #momentumGraph{
+  height:12px!important;min-height:12px;max-height:12px;border-radius:5px;align-self:center;
+}
+#evadeControl[data-positioning=true][data-defense-phase=idle] #evadeStick{background:#10192379}
+.stage .shared-defense[data-defense-phase=aim] #evadeStick{background:#17223085}
+#rangeStatus{transition:color .2s,border-color .2s,background-color .2s}
+@media(prefers-reduced-motion:reduce){#rangeStatus{transition:none}}
+/* Default mobile camera remains locked; retain the desktop toggle for
+   debugging/alternate framing rather than covering the battle floor. */
+@media(max-width:760px), (max-height:500px){
+  .stage #rangeCamera{display:none}
+  .stage .hud{--face-width:clamp(29px,9vw,44px)}
+  .stage .player-hud{padding-left:calc(var(--face-width) + 5px)}
+  .stage .enemy-hud{padding-right:calc(var(--face-width) + 5px)}
+  .stage .hud .hud-portrait{
+    display:block;position:absolute;top:auto;bottom:1px;left:0;
+    width:var(--face-width);height:calc(100% - 4px);max-height:66px;
+  }
+  .stage .enemy-hud .hud-portrait{left:auto;right:0}
+  .stage .hud h3{min-width:0;max-width:100%}
+}
+@media(max-width:760px) and (orientation:portrait){
+  .stage[data-team-size="1"] .hud{
+    grid-template-columns:auto minmax(0,1fr);gap:4px 4px;
+    padding:5px 5px 6px calc(var(--face-width) + 5px);
+  }
+  .stage[data-team-size="1"] .enemy-hud{padding:5px calc(var(--face-width) + 5px) 6px 5px}
+  .stage[data-team-size="1"] .hud .hud-portrait{display:block}
+  .stage[data-team-size="1"] .hud h3{font-size:clamp(10.5px,2.75vw,14px);padding:0;letter-spacing:-.35px;line-height:1.15;text-overflow:ellipsis}
+  .stage[data-team-size="1"] #pHud h3::before{font-size:9px;margin-right:3px;padding:0 2px}
+  .stage[data-team-size="1"] .hud .hp-row{gap:3px}
+  .stage[data-team-size="1"] .hud .hp-row>span{font-size:clamp(10px,2.8vw,13px)}
+  .stage[data-team-size="1"] .hud .energy{gap:2px;font-size:clamp(10px,2.65vw,12px)}
+  .stage[data-team-size="1"] .hud .energy .pips{display:flex;gap:1px;margin:0}
+  .stage[data-team-size="1"] .hud .energy .pips i{width:clamp(2px,.7vw,4px);height:clamp(2px,.7vw,4px)}
+  .stage[data-team-size="1"] .hud .momentum-row{gap:3px;font-size:clamp(9px,2.5vw,11px);min-width:0}
+  .stage[data-team-size="1"] .hud .momentum-track{min-width:10px}
+  .stage[data-team-size="1"] .hud .hud-condition{display:none}
+  .stage[data-team-size="1"] .hud .first-full{display:inline}
+  .stage[data-team-size="1"] .hud .first-short{display:none}
+}
+@media(max-width:420px) and (orientation:portrait){
+  .stage[data-team-size="1"] .hud .first-full{display:none}
+  .stage[data-team-size="1"] .hud .first-short{display:inline}
+  .stage[data-team-size="1"] #pHud h3::before{display:none}
+  .stage[data-team-size="1"] #pHud .tag{left:1px;top:2px;z-index:2}
+  .stage[data-team-size="1"] #pHud .tag .hud-side-label{
+    display:inline-block;font-size:8px;color:#101923;background:#ffd463;padding:1px 3px;border-radius:3px
+  }
+  .stage[data-team-size="1"] #pHud .tag .attack-streak-badge{position:absolute;top:calc(var(--mobile-hud-clearance,70px) - 8px);left:0}
+}
+@media(max-width:350px) and (orientation:portrait){
+  .stage .hud{--face-width:27px}
+  .stage[data-team-size="1"] .hud{gap:3px 2px}
+  .stage[data-team-size="1"] .hud .momentum-row{gap:2px}
+}
+/* The existing result window supplies the verdict; animate only its label. */
+.timing-panel[data-result=true] #timingStatus{animation:jayo-timing-verdict 360ms ease-out both}
+@keyframes jayo-timing-verdict{0%{opacity:.65;transform:scale(.94)}40%{opacity:1;transform:scale(1.05)}100%{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.timing-panel[data-result=true] #timingStatus{animation:none}}
+@media(max-width:600px) and (orientation:portrait){
+  .stage[data-team-size="1"] .hud .first-full{display:none}
+  .stage[data-team-size="1"] .hud .first-short{display:inline}
+}
+
+/* fit.css assigns grid-column:1/-1 to every 1v1 HUD child, including
+   absolute-positioned portraits and badges. On iOS that makes their inset
+   originate at the content grid (after the portrait padding), not the card.
+   Explicit auto grid placement anchors them to the card padding box. */
+@media(max-width:760px) and (orientation:portrait){
+  .stage[data-team-size="1"] .hud .hud-portrait{
+    grid-column:auto;grid-row:auto;left:1px;right:auto;top:auto;bottom:1px;
+  }
+  .stage[data-team-size="1"] .enemy-hud .hud-portrait{left:auto;right:1px}
+  .stage[data-team-size="1"] .hud .tag{grid-column:auto;grid-row:auto}
+  .stage[data-team-size="1"] #pHud h3::before{display:none}
+  .stage[data-team-size="1"] #pHud .tag{left:1px;top:2px;z-index:2}
+  .stage[data-team-size="1"] #pHud .tag .hud-side-label{
+    display:inline-block;font-size:8px;color:#101923;background:#ffd463;padding:1px 3px;border-radius:3px
+  }
+  .stage[data-team-size="1"] #pHud .tag .attack-streak-badge{position:absolute;top:calc(var(--mobile-hud-clearance,70px) - 8px);left:0}
+}
+
+/* Landscape play keeps the chart hidden; the completed match reveals it below the battlefield. */
+@media (max-height:500px) and (orientation:landscape){
+  .arena-shell .momentum-panel.match-complete{display:block!important;grid-column:1/-1;grid-row:3}
+}
+
+/* Approved post-match review. Live controls and arena dimensions are untouched. */
+#probReview.post-match-review{margin:5px 0 0;padding:7px 10px 6px;background:linear-gradient(130deg,#151e28,#10151d);border:1px solid #64708299;border-radius:10px;color:#eaf0f7;min-width:0}
+#probReview[hidden],#probReview [hidden],#probDetails[hidden],#probFinishSummary[hidden]{display:none!important}
+.post-review-head,.post-review-controls{display:flex;align-items:center;gap:6px;min-width:0}
+.post-review-head{justify-content:space-between;margin-bottom:5px}
+#probReview .post-review-head h3{font-size:14px;margin:0;letter-spacing:.015em}
+.post-review-controls{gap:6px}
+#probReview .post-review-controls label{margin:0;flex:none;font-size:11px}
+#probDecision{flex:1;min-width:0;max-width:none;padding:5px 6px;min-height:31px;font-size:12px;color:#eaf0f7;background:#1d2b39;border:1px solid #6d8299;border-radius:6px}
+#probAnalyze{min-height:32px;padding:5px 10px;flex:none;font-size:12px}
+#probReviewStatus{font-size:12px;margin:5px 0;color:#b3bfca}
+#probReviewStatus:empty{display:none}
+#probReviewSummary{margin:6px 0 3px;border-top:1px solid #64708266;padding-top:5px}
+#probReview .prob-ranked-title{font-size:12px;margin:0;color:#eaf0f7;letter-spacing:.03em}
+#probReview .prob-review-verdict{color:#b8fa35;font-size:12px;margin:2px 0 3px;font-weight:800}
+.prob-ranked-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:5px;align-items:center;padding:4px 3px;min-height:28px;border-top:1px solid #8493a13b;font-size:12px}
+.prob-ranked-rank{font-weight:800;color:#b5c1cc;text-align:center}
+.prob-ranked-name{min-width:0;display:flex;flex-wrap:wrap;column-gap:5px;row-gap:1px;align-items:baseline;overflow-wrap:anywhere}
+.prob-ranked-name b{font-size:13px;font-weight:750}
+.prob-ranked-tags{font-size:9px;font-weight:850;color:#c3cdd8;white-space:normal}
+.prob-ranked-row.is-best .prob-ranked-rank,.prob-ranked-row.is-best .prob-ranked-value strong,.prob-ranked-row.is-best .prob-ranked-tags{color:#b8fa35}
+.prob-ranked-row.is-played:not(.is-best) .prob-ranked-tags{color:#ffcf69}
+.prob-ranked-value{display:flex;align-items:baseline;justify-content:flex-end;gap:7px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prob-ranked-value strong{font-size:16px;font-style:italic;line-height:1;font-weight:900;color:#f0f4f8}
+.prob-ranked-delta{font-size:10px;color:#aab7c4}
+.prob-ranked-delta.positive{color:#b8fa35}
+.prob-ranked-delta.negative{color:#ff887e}
+#probMore{font-size:10px;padding:3px 0;min-height:24px;border:0;background:none;color:#bdcbd9;width:100%}
+.post-help{position:relative;flex:none}
+.post-help summary{display:grid;place-items:center;width:20px;height:20px;cursor:pointer;border:1px solid #8a9baa;border-radius:50%;font-size:12px;font-weight:800;color:#9facb9;list-style:none}
+.post-help summary::-webkit-details-marker{display:none}
+.post-help[open]{z-index:15}
+.post-help p{background:#192632;padding:8px 10px;border:1px solid #65788b;border-radius:7px;max-width:min(76vw,285px);width:250px;position:absolute;right:0;top:22px;z-index:20;margin:0!important;color:#d5dfe8;font-size:11px!important;line-height:1.35;box-shadow:0 4px 15px #0008}
+.post-help-copy{position:absolute;right:0;top:22px;z-index:20;width:min(76vw,285px);padding:8px 10px;border:1px solid #65788b;border-radius:7px;background:#192632;box-shadow:0 4px 15px #0008}.post-help-copy p{position:static;padding:0;border:0;box-shadow:none;width:auto;max-width:none;background:none}.post-help-copy p+p{margin-top:5px!important}
+.prob-head>div.prob-head-actions{display:flex;gap:5px;align-items:center}
+.momentum-panel:not(.expanded) .prob-head>div.prob-head-actions{display:contents}
+.momentum-panel:not(.expanded) .prob-head-actions .post-help{display:none}
+#probDetails{margin:0;padding:0;border:0}
+.prob-finish-summary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;border:1px solid #68788b88;border-radius:8px;padding:5px;margin:2px 0 3px;text-align:center;background:#151e27}
+.prob-finish-summary>div{display:flex;flex-direction:column;align-items:center;gap:1px}
+.prob-finish-summary>div span{font-size:9px;font-weight:850;letter-spacing:.045em;color:#a4b1be}
+.prob-finish-summary strong{font-size:23px;font-weight:1000;font-style:italic;line-height:1.07;color:#b8fa35}
+#probLow{color:#ff746a}#probLow.positive{color:#b8fa35}#probFinal.negative{color:#ff746a}
+.prob-finish-arrow{color:#b0beca;font-size:22px}
+.momentum-panel.match-complete.expanded .prob-player,.momentum-panel.match-complete.expanded .prob-opponent,.momentum-panel.match-complete.expanded .prob-foot{display:none}
+.momentum-panel.expanded #momentumGraph{height:clamp(125px,21svh,200px);width:100%;flex:1}
+.momentum-panel.match-complete.expanded #momentumGraph{height:clamp(122px,18svh,195px)}
+.arena-shell.match-complete #timingPanel,.arena-shell.match-complete .battle-panel{display:none!important}
+.arena-shell.match-complete .stage:not([data-win=show]){height:clamp(220px,30svh,310px);min-height:220px}
+.arena-shell.match-complete .stage:not([data-win=show]) .result{gap:3px}
+.arena-shell.match-complete .stage[data-win=xp] .result{left:43%;padding:5px 8px 39px;justify-content:center;overflow:visible}
+.arena-shell.match-complete .stage[data-win=xp] .result h2{font-size:clamp(23px,6vw,32px);margin:0}
+.arena-shell.match-complete .stage[data-win=xp] .result>p{font-size:11px;margin:0;line-height:1.15;text-align:center}
+.arena-shell.match-complete .stage[data-win=xp] .victory-xp{width:100%;padding:4px 7px;border-radius:9px}
+.arena-shell.match-complete .stage[data-win=xp] .xp-total{padding-bottom:3px;margin-bottom:1px;gap:3px;flex-wrap:nowrap}
+.arena-shell.match-complete .stage[data-win=xp] .xp-total span{font-size:9px;letter-spacing:.03em}
+.arena-shell.match-complete .stage[data-win=xp] .xp-total strong{font-size:19px;white-space:nowrap}
+.arena-shell.match-complete .stage[data-win=xp] .xp-row{padding:2px 0;font-size:10.5px;line-height:1.14}
+.arena-shell.match-complete .stage[data-win=xp] .xp-row:not(.earned),.arena-shell.match-complete .stage[data-win=xp] .xp-row small,.arena-shell.match-complete .stage[data-win=xp] .xp-lifetime{display:none}
+.arena-shell.match-complete .stage[data-win=xp] .result-actions{position:absolute;bottom:5px;left:-43%;right:7px;width:auto;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.arena-shell.match-complete .stage[data-win=xp] .result-actions button{min-width:0;min-height:31px;line-height:1.15;font-size:12px;padding:4px 5px;white-space:nowrap}
+@media(min-width:761px) and (min-height:501px){
+ .arena-shell.match-complete{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+ .arena-shell.match-complete .stage{grid-column:1/-1}
+ .arena-shell.match-complete #probReview,.arena-shell.match-complete #momentumPanel{margin:0;align-self:start}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .arena-shell.match-complete{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;gap:5px}
+ .arena-shell.match-complete .stage{grid-column:1;grid-row:1}
+ .arena-shell.match-complete #probReview{grid-column:2;grid-row:1;margin:0}
+ .arena-shell.match-complete .momentum-panel.match-complete{display:block!important;grid-column:1/-1;grid-row:2;margin:0}
+}
+@media(max-width:350px){
+ .prob-ranked-name b{font-size:12px}
+ .prob-ranked-tags{font-size:8px}
+ .prob-ranked-value{gap:3px}
+ .prob-ranked-value strong{font-size:14px}
+ #probReview.post-match-review{padding:6px}
+ .arena-shell.match-complete .stage[data-win=xp] .result-actions{left:-38%}
+ .arena-shell.match-complete .stage[data-win=xp] .result-actions button{font-size:10.5px}
+}

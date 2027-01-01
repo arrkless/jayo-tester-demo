@@ -1,0 +1,1393 @@
+{
+  "build": "26 athletes / 183 approved sport foundations / strict anatomy repairs",
+  "engine": "Far Range Control S",
+  "startUnits": 8,
+  "rigs": [
+    {
+      "runtimeID": "men-soccer-cristiano-ronaldo",
+      "name": "Cristiano_Ronaldo",
+      "file": "Cristiano_Ronaldo.glb.pack",
+      "bytes": 2564680,
+      "sha256": "6be04f3772ab21736722abbc4d060c33372339245ddae9e06b7fa24b1822738c"
+    },
+    {
+      "runtimeID": "men-soccer-erling-haaland",
+      "name": "Erling_Haaland",
+      "file": "Erling_Haaland.glb.pack",
+      "bytes": 2793478,
+      "sha256": "5fea779b8dabe1f94d4420a2180144476acafbdbec734a438b1f12f1c4b60ff9"
+    },
+    {
+      "runtimeID": "men-soccer-gianluigi-donnarumma",
+      "name": "Gianluigi_Donnarumma",
+      "file": "Gianluigi_Donnarumma.glb.pack",
+      "bytes": 3193908,
+      "sha256": "c83d4468ce1bc2e04c3e88a5cd64ee351d16b83bb7964d6d32aa7d526af80556"
+    },
+    {
+      "runtimeID": "men-soccer-lionel-messi",
+      "name": "Lionel_Messi",
+      "file": "Lionel_Messi.glb.pack",
+      "bytes": 3043928,
+      "sha256": "59b16ac3424152f8b089dcb9a73854c52e6b4eaf2e3602eee01989cce43aa2a4"
+    },
+    {
+      "runtimeID": "men-soccer-virgil-van-dijk",
+      "name": "Virgil_van_Dijk",
+      "file": "Virgil_van_Dijk.glb.pack",
+      "bytes": 2789726,
+      "sha256": "34e148b62a085a80ee5bfc1a2dcee9ab3a57157b26c089619e7716baadb7e829"
+    },
+    {
+      "runtimeID": "men-cricket-virat-kohli",
+      "name": "Virat_Kohli",
+      "file": "Virat_Kohli.glb.pack",
+      "bytes": 3446453,
+      "sha256": "d8370ed1d7db46a7070ff43c1517a988f30f403f9bbb51c2ac0c4ad0b7fe1b1f"
+    },
+    {
+      "runtimeID": "women-basketball-aja-wilson",
+      "name": "Aja_Wilson",
+      "file": "Aja_Wilson.glb.pack",
+      "bytes": 3125990,
+      "sha256": "73bc6c854f25656b46d6182a576384ed68c88396484d621f42b8048b314b4fc7"
+    },
+    {
+      "runtimeID": "men-basketball-lebron-james",
+      "name": "LeBron_James",
+      "file": "LeBron_James.glb.pack",
+      "bytes": 2753271,
+      "sha256": "094190d7c093e78ea3a6a9875532fab0292627d927dfc4836394cb5d0d562f8f"
+    },
+    {
+      "runtimeID": "men-basketball-shaquille-oneal",
+      "name": "Shaquille_ONeal",
+      "file": "Shaquille_ONeal.glb.pack",
+      "bytes": 2859769,
+      "sha256": "fbb320e8be6559f38f6ab4e76093081f45aaf10efb779407fb2f2be842313ba4"
+    },
+    {
+      "runtimeID": "men-basketball-stephen-curry",
+      "name": "Stephen_Curry",
+      "file": "Stephen_Curry.glb.pack",
+      "bytes": 2735956,
+      "sha256": "d1f6cc536b9465d244f6abad01caa2570f339e716eb788804129b09b4d020e0d"
+    },
+    {
+      "runtimeID": "men-tennis-carlos-alcaraz",
+      "name": "Carlos_Alcaraz",
+      "file": "Carlos_Alcaraz.glb.pack",
+      "bytes": 3205170,
+      "sha256": "d29f110eb82bbc7e088426c4bd0adf276d7c5a77f8088b94a6a0a18ac1757f1f"
+    },
+    {
+      "runtimeID": "women-tennis-coco-gauff",
+      "name": "Coco_Gauff",
+      "file": "Coco_Gauff.glb.pack",
+      "bytes": 3005584,
+      "sha256": "bde92770f25f2bacb8b0c6591a018a4655a04623827db92dc415c905df66e4e3"
+    },
+    {
+      "runtimeID": "men-tennis-rafael-nadal",
+      "name": "Rafael_Nadal",
+      "file": "Rafael_Nadal.glb.pack",
+      "bytes": 3364498,
+      "sha256": "682646aa399d529879d82face3bbfdb568def5938e49e0436994bea3482f02a1"
+    },
+    {
+      "runtimeID": "men-gridiron-saquon-barkley",
+      "name": "Saquon_Barkley",
+      "file": "Saquon_Barkley.glb.pack",
+      "bytes": 2615961,
+      "sha256": "ab851db51d82b8b0010eb1e54fe4f83108770335205d961b2c3f05ad10c2f487"
+    },
+    {
+      "runtimeID": "men-gridiron-tom-brady",
+      "name": "Tom_Brady",
+      "file": "Tom_Brady.glb.pack",
+      "bytes": 2890738,
+      "sha256": "2ee267012a086fc34b958b7209ef2694c848b566e69a0eb6971cd8dd7e15b015"
+    },
+    {
+      "runtimeID": "men-baseball-shohei-ohtani",
+      "name": "Shohei_Ohtani",
+      "file": "Shohei_Ohtani.glb.pack",
+      "bytes": 2781212,
+      "sha256": "c2d7b6880955cae0d2ccc669bf91e3b90aaa063a0f695ce431951fa68c054423"
+    },
+    {
+      "runtimeID": "women-track-shacarri-richardson",
+      "name": "Shacarri_Richardson",
+      "file": "Shacarri_Richardson.glb.pack",
+      "bytes": 2533736,
+      "sha256": "9fed970b1ab3765a729542f4ec50189d99e48dc6205d019588c24ec3af46fdfa"
+    },
+    {
+      "runtimeID": "men-track-usain-bolt",
+      "name": "Usain_Bolt",
+      "file": "Usain_Bolt.glb.pack",
+      "bytes": 2675459,
+      "sha256": "b618f4125ab0fb60be8e4af23d285af3433b64da4d6d21da43923b1d7ab858c0"
+    },
+    {
+      "runtimeID": "men-golf-tiger-woods",
+      "name": "Tiger_Woods",
+      "file": "Tiger_Woods.glb.pack",
+      "bytes": 1855485,
+      "sha256": "e4e0833ed25281350a9e5595e4c64dbd5f513d87bbe85f9a60f54effaff896a6"
+    },
+    {
+      "runtimeID": "men-gridiron-travis-kelce",
+      "name": "Travis_Kelce",
+      "file": "Travis_Kelce.glb.pack",
+      "bytes": 1844949,
+      "sha256": "745f7f39a0e0c5213383b319c1294806c74d86f6cde9d91101e489d028e4cf33"
+    },
+    {
+      "runtimeID": "men-cricket-jasprit-bumrah",
+      "name": "Jasprit_Bumrah",
+      "file": "Jasprit_Bumrah.glb.pack",
+      "bytes": 1495935,
+      "sha256": "e1b8eb67e66f7f1a12ddbf971cf7ccc3c43c8e72a8ffa79227aa7801ebb42ef5",
+      "correctiveFile": "Jasprit_Bumrah.jcm.pack",
+      "correctiveBytes": 6388,
+      "correctiveSHA256": "8ea6cc2e6f50f07ec737dfc1c10f16e432ba06504f76804ce7568e69ceeb8bb1"
+    },
+    {
+      "runtimeID": "men-baseball-aaron-judge",
+      "name": "Aaron_Judge",
+      "file": "Aaron_Judge.glb.pack",
+      "bytes": 1807072,
+      "sha256": "a4adfe07886382f9837009c08a479ecef2846cca06d6475f22174a0a72d28dc8",
+      "correctiveFile": "Aaron_Judge.jcm.pack",
+      "correctiveBytes": 55783,
+      "correctiveSHA256": "d17d918ade8f79bc8008a10dc6dbb29b940888c4e67e712dae6fe5ba3ae12523"
+    },
+    {
+      "runtimeID": "men-baseball-mookie-betts",
+      "name": "Mookie_Betts",
+      "file": "Mookie_Betts.glb.pack",
+      "bytes": 1669644,
+      "sha256": "494875611853e4806da16731064b8e89a4170a474b03a73bdb4b921c8d7ed406",
+      "correctiveFile": "Mookie_Betts.jcm.pack",
+      "correctiveBytes": 65133,
+      "correctiveSHA256": "8c8d33d7d2a807df728643a479d87210f904710c5339093559616cf65478ef41"
+    },
+    {
+      "runtimeID": "men-gridiron-odell-beckham-jr",
+      "name": "Odell_Beckham_Jr",
+      "file": "Odell_Beckham_Jr.glb.pack",
+      "bytes": 1565091,
+      "sha256": "a52d3b85ce89a144695544ae48c75a917598124a6b0f0225bfa75383e6787242",
+      "correctiveFile": "Odell_Beckham_Jr.jcm.pack",
+      "correctiveBytes": 21839,
+      "correctiveSHA256": "9e4538c9d034eda6677c8074f53fa02adf2e15b3399213f5e3596e54a056c6d7"
+    },
+    {
+      "runtimeID": "women-tennis-serena-williams",
+      "name": "Serena_Williams",
+      "file": "Serena_Williams.glb.pack",
+      "bytes": 1820364,
+      "sha256": "fc96abd4f9bd4b3d5da86e9dfd7f21146cbfadb11d3dcadb34ba66fe5a74dcea"
+    },
+    {
+      "runtimeID": "men-basketball-yao-ming",
+      "name": "Yao_Ming",
+      "file": "Yao_Ming.glb.pack",
+      "bytes": 1693080,
+      "sha256": "07e3edc2f684166566f8277b7e829d56870971547d6697d24c949dccdc710b71"
+    }
+  ],
+  "rigSkinRepair": {
+    "version": "rig-pixels-v2",
+    "athletes": 18,
+    "weightEncoding": "normalized uint16",
+    "scope": "UV split seam reconciliation and surface-local weight diffusion on non-equipment rigs",
+    "sourceRigHashesUnchanged": true
+  },
+  "rigSurfaceRepair": {
+    "version": "rig-surface-v5",
+    "athletes": 19,
+    "weightEncoding": "normalized uint16",
+    "sourceRigHashesUnchanged": true,
+    "rigBindCorrection": "Cristiano_Ronaldo right shoulder anchor, inverse bind and forearm local offsets",
+    "supplements": [
+      {
+        "runtimeID": "women-basketball-aja-wilson",
+        "file": "Aja_Wilson.repair-v3.pack",
+        "bytes": 149949,
+        "sha256": "b80abf2c4158fe47254f91803b17f53ba8048d28a54d7b0b35867da8c759b992",
+        "sourceCRC32": 3443042790,
+        "baseVertices": 52111,
+        "vertices": 52111,
+        "indices": 222846,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-tennis-carlos-alcaraz",
+        "file": "Carlos_Alcaraz.repair-v5.pack",
+        "bytes": 79861,
+        "sha256": "3ef03853aa3ab1f05ad336b41c74af0648431ef764263cf8ce55ecf703d6b644",
+        "sourceCRC32": 3475180800,
+        "baseVertices": 46158,
+        "vertices": 46158,
+        "indices": 210279,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "women-tennis-coco-gauff",
+        "file": "Coco_Gauff.repair-v3.pack",
+        "bytes": 74794,
+        "sha256": "814d3250ea2ff2fe75bbc291ea9b166c4b0edc3e2a3db572e411c5ef52360706",
+        "sourceCRC32": 2545360657,
+        "baseVertices": 49041,
+        "vertices": 49041,
+        "indices": 216147,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-cristiano-ronaldo",
+        "file": "Cristiano_Ronaldo.repair-v5.pack",
+        "bytes": 124653,
+        "sha256": "309ec2474fcddebecf9e264deb7f03c29b4b2d7a69630abf9f0b0b8600dde617",
+        "sourceCRC32": 999738551,
+        "baseVertices": 39427,
+        "vertices": 39427,
+        "indices": 187437,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-erling-haaland",
+        "file": "Erling_Haaland.repair-v5.pack",
+        "bytes": 135057,
+        "sha256": "35b188fbc6a9a94cf2e6969b901c79c0a58d10aded53808363956df88998b4b3",
+        "sourceCRC32": 2898229585,
+        "baseVertices": 43361,
+        "vertices": 43361,
+        "indices": 202800,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-gianluigi-donnarumma",
+        "file": "Gianluigi_Donnarumma.repair-v5.pack",
+        "bytes": 144461,
+        "sha256": "4fb9d5a580a03dbd8968730f0f4054dda8b7a9c4c07250446be0605c72c23be7",
+        "sourceCRC32": 809503751,
+        "baseVertices": 49764,
+        "vertices": 49764,
+        "indices": 225852,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-basketball-lebron-james",
+        "file": "LeBron_James.repair-v5.pack",
+        "bytes": 137124,
+        "sha256": "4aac0e367f013f94df245c95c0c4a5b6ba86c4b180a8d4ee4d3a1f50fb219727",
+        "sourceCRC32": 745297713,
+        "baseVertices": 42012,
+        "vertices": 42012,
+        "indices": 197439,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-lionel-messi",
+        "file": "Lionel_Messi.repair-v5.pack",
+        "bytes": 136327,
+        "sha256": "ec5df2851ca39846561630e321fc901cf012aa634475845431ded8f4af6ba396",
+        "sourceCRC32": 2958611463,
+        "baseVertices": 43461,
+        "vertices": 43461,
+        "indices": 209238,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-tennis-rafael-nadal",
+        "file": "Rafael_Nadal.repair-v5.pack",
+        "bytes": 79444,
+        "sha256": "996467ce5db265ddd3ca33662d3df599e5530726e4b34c86592d7cd294eb158f",
+        "sourceCRC32": 4169794362,
+        "baseVertices": 47351,
+        "vertices": 48168,
+        "indices": 212622,
+        "capTriangles": 148
+      },
+      {
+        "runtimeID": "men-gridiron-saquon-barkley",
+        "file": "Saquon_Barkley.repair-v3.pack",
+        "bytes": 137950,
+        "sha256": "5845e7e7aec01ef30364bc9e253cef5ad3bc42394f337c7ca161bd30001ea9fd",
+        "sourceCRC32": 860363087,
+        "baseVertices": 41702,
+        "vertices": 41702,
+        "indices": 198033,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "women-track-shacarri-richardson",
+        "file": "Shacarri_Richardson.repair-v3.pack",
+        "bytes": 135867,
+        "sha256": "3fb1fd03009da64042ec6edde274565438a4972cc05e91128a7153c8d6304978",
+        "sourceCRC32": 2679617968,
+        "baseVertices": 40907,
+        "vertices": 40907,
+        "indices": 188502,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-basketball-shaquille-oneal",
+        "file": "Shaquille_ONeal.repair-v5.pack",
+        "bytes": 157496,
+        "sha256": "fe49e34197d7b8569c8da42e9a520076739bb3be3d087f42e9114dc70860418b",
+        "sourceCRC32": 3013087322,
+        "baseVertices": 47919,
+        "vertices": 47919,
+        "indices": 232515,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-baseball-shohei-ohtani",
+        "file": "Shohei_Ohtani.repair-v5.pack",
+        "bytes": 60598,
+        "sha256": "c36a6127de8632cedcc6ad55b500ccc89c0ae9638b2cb58a103a4b215805f932",
+        "sourceCRC32": 3609832897,
+        "baseVertices": 38602,
+        "vertices": 38620,
+        "indices": 181146,
+        "capTriangles": 8
+      },
+      {
+        "runtimeID": "men-basketball-stephen-curry",
+        "file": "Stephen_Curry.repair-v5.pack",
+        "bytes": 128250,
+        "sha256": "e32c28bd6ac8c16b3fb66caf3c57d2065700c5019c2ccc5b277abc0e6b632c48",
+        "sourceCRC32": 3485073689,
+        "baseVertices": 39694,
+        "vertices": 39694,
+        "indices": 189618,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-gridiron-tom-brady",
+        "file": "Tom_Brady.repair-v5.pack",
+        "bytes": 135677,
+        "sha256": "401afe6f8dbfb330f30428b38032ca01b93ebb946f12e39005f59df566cc27f6",
+        "sourceCRC32": 2039172541,
+        "baseVertices": 42202,
+        "vertices": 42202,
+        "indices": 197715,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-track-usain-bolt",
+        "file": "Usain_Bolt.repair-v3.pack",
+        "bytes": 101888,
+        "sha256": "b0e189136ef92ec4e57d0bde3220f6e896c7f36163c5ad9ba68bfa42c986bc49",
+        "sourceCRC32": 3773363309,
+        "baseVertices": 31194,
+        "vertices": 31194,
+        "indices": 144807,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-cricket-virat-kohli",
+        "file": "Virat_Kohli.repair-v3.pack",
+        "bytes": 69575,
+        "sha256": "c3a7d736c953238b129263b22fbdac852a091a133ca260c3ebbac8132e63c987",
+        "sourceCRC32": 1775153914,
+        "baseVertices": 51973,
+        "vertices": 51973,
+        "indices": 235431,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-soccer-virgil-van-dijk",
+        "file": "Virgil_van_Dijk.repair-v5.pack",
+        "bytes": 138713,
+        "sha256": "81d5e4a644f0edd6018bf5ff72cbdb2770000e6b5a250031b7287fe2e979c6a0",
+        "sourceCRC32": 1373797268,
+        "baseVertices": 44351,
+        "vertices": 44351,
+        "indices": 208920,
+        "capTriangles": 0
+      },
+      {
+        "runtimeID": "men-golf-tiger-woods",
+        "capTriangles": 0,
+        "primitive": 0,
+        "bodyOnly": true,
+        "file": "Tiger_Woods.repair-v5.pack",
+        "bytes": 117611,
+        "sha256": "b6b132a2f0d48370c5c13a9eaeaceecc3f7789367149f7b5253309db3d9970d0",
+        "sourceCRC32": 625479569,
+        "baseVertices": 21539,
+        "vertices": 21539,
+        "indices": 94251
+      }
+    ],
+    "uvOverrides": {
+      "Rafael_Nadal": 244
+    },
+    "poseAudit": {
+      "athletes": 19,
+      "poses": 1235,
+      "edgeStretchAbove8x": 0,
+      "severeExtensionsAbove016": 0,
+      "moderateTargetEdgesBefore": 279,
+      "moderateTargetEdgesAfter": 133
+    },
+    "uvSeamVertices": {
+      "Rafael_Nadal": 489
+    }
+  },
+  "arenaAvailability": {
+    "active": "sunstone",
+    "selectionEnabled": true,
+    "available": [
+      {
+        "id": "sunstone",
+        "name": "Sunstone Ruins",
+        "status": "Available"
+      },
+      {
+        "id": "future",
+        "name": "Future City",
+        "status": "Available"
+      },
+      {
+        "id": "coliseum",
+        "name": "Sky Coliseum",
+        "status": "Available"
+      },
+      {
+        "id": "jade",
+        "name": "Jade Summit",
+        "status": "Available"
+      },
+      {
+        "id": "paradise",
+        "name": "Paradise Pier",
+        "status": "Available"
+      }
+    ],
+    "comingSoon": [],
+    "preview": "Matching still immediately; reveal selected 3D canvas only after first correct frame; serialized GLB decode/upload; one shared canvas",
+    "selectionVersion": "arena-battle-ready-1",
+    "battleStartup": "Wait for the chosen arena GPU upload; locked duel camera before the first battle frame; retry in picker on load failure.",
+    "mobileDiagnostics": "Opt-in arenaQA=1: canvas draw cadence and CPU submission, browser RAF cadence, GL error and load diagnostics; no device FPS guarantee"
+  },
+  "selectionPose": {
+    "Tiger_Woods": "upright club-side stance",
+    "version": "tiger-stance-1"
+  },
+  "loadingOptimization": {
+    "version": "fast-select-1",
+    "previewCount": 21,
+    "previewBytes": 285120,
+    "previews": [
+      {
+        "id": "women-basketball-aja-wilson",
+        "file": "women-basketball-aja-wilson.webp",
+        "bytes": 12070,
+        "sha256": "0e87b6c37c25afe77343f04ffc08de6295c2881ca15d1a46bb5603d666122679",
+        "bounds": [
+          168,
+          82,
+          341,
+          466
+        ]
+      },
+      {
+        "id": "men-tennis-carlos-alcaraz",
+        "file": "men-tennis-carlos-alcaraz.webp",
+        "bytes": 14604,
+        "sha256": "32cc512d81fa5ebfef964ce42f0d9a35aa35558694f5bea3224c6bdc62070bdd",
+        "bounds": [
+          139,
+          80,
+          341,
+          466
+        ]
+      },
+      {
+        "id": "women-tennis-coco-gauff",
+        "file": "women-tennis-coco-gauff.webp",
+        "bytes": 12580,
+        "sha256": "73b14d7a382cd12c9c173dcedaeeef565915e86835c2631bd8c819244ff582d8",
+        "bounds": [
+          166,
+          83,
+          337,
+          468
+        ]
+      },
+      {
+        "id": "men-soccer-cristiano-ronaldo",
+        "file": "men-soccer-cristiano-ronaldo.webp",
+        "bytes": 12460,
+        "sha256": "db39b3b3dc627dbd2e71fc896bc81b0110c6ad6d1b961a82746c3261c52f0b98",
+        "bounds": [
+          173,
+          79,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-soccer-erling-haaland",
+        "file": "men-soccer-erling-haaland.webp",
+        "bytes": 11946,
+        "sha256": "4ccdc3a57098a04625eaed2ff4535c95ec83e212642c7502e8da49f77974992e",
+        "bounds": [
+          166,
+          80,
+          330,
+          465
+        ]
+      },
+      {
+        "id": "men-soccer-gianluigi-donnarumma",
+        "file": "men-soccer-gianluigi-donnarumma.webp",
+        "bytes": 15176,
+        "sha256": "6014fdb5469bf9f5c57df9d7dd51ddbc9a4e6793eac330c2cf08a0894087d512",
+        "bounds": [
+          163,
+          78,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-basketball-lebron-james",
+        "file": "men-basketball-lebron-james.webp",
+        "bytes": 13784,
+        "sha256": "b5b8b8939c0cbe5971861894e7aa853de5efeef50898c36fccfcf29f5f5bf2d4",
+        "bounds": [
+          173,
+          82,
+          334,
+          465
+        ]
+      },
+      {
+        "id": "men-soccer-lionel-messi",
+        "file": "men-soccer-lionel-messi.webp",
+        "bytes": 13822,
+        "sha256": "0807ce907c2e03906058c4ad54439da90e3b2c428d2665304b9d4c13e1014188",
+        "bounds": [
+          174,
+          80,
+          339,
+          467
+        ]
+      },
+      {
+        "id": "men-tennis-rafael-nadal",
+        "file": "men-tennis-rafael-nadal.webp",
+        "bytes": 15372,
+        "sha256": "4b1e19eecea984d53bb9f45068593081df97958d9827af63397424bba2388adc",
+        "bounds": [
+          176,
+          81,
+          348,
+          467
+        ]
+      },
+      {
+        "id": "men-gridiron-saquon-barkley",
+        "file": "men-gridiron-saquon-barkley.webp",
+        "bytes": 11396,
+        "sha256": "41acb51f8b32717996943f6be3ca1bf61f6870ab5065943d01786961f33993b9",
+        "bounds": [
+          178,
+          81,
+          332,
+          468
+        ]
+      },
+      {
+        "id": "women-track-shacarri-richardson",
+        "file": "women-track-shacarri-richardson.webp",
+        "bytes": 10648,
+        "sha256": "eb0f7126e26988cb218b10d9797756b0da8773e554f1d07ed771ad331bb11ebe",
+        "bounds": [
+          177,
+          83,
+          337,
+          466
+        ]
+      },
+      {
+        "id": "men-basketball-shaquille-oneal",
+        "file": "men-basketball-shaquille-oneal.webp",
+        "bytes": 13772,
+        "sha256": "fa040e6c2bf21ee37bafc8566148ea1d2bc5c503109355890547cd00fc391586",
+        "bounds": [
+          163,
+          81,
+          346,
+          466
+        ]
+      },
+      {
+        "id": "men-baseball-shohei-ohtani",
+        "file": "men-baseball-shohei-ohtani.webp",
+        "bytes": 12764,
+        "sha256": "65fa5f9fb0588653776aa12693bd2aff144ae3a38db754a091d660ad4327d2e2",
+        "bounds": [
+          183,
+          80,
+          338,
+          466
+        ]
+      },
+      {
+        "id": "men-basketball-stephen-curry",
+        "file": "men-basketball-stephen-curry.webp",
+        "bytes": 12720,
+        "sha256": "36742d01b1e0f18b827a8939d0c970b3ce1afb101408eda39573f3d8985e1020",
+        "bounds": [
+          171,
+          81,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-golf-tiger-woods",
+        "file": "men-golf-tiger-woods.webp",
+        "bytes": 9264,
+        "sha256": "daf41ada3f31b7837a82f7511709c70c0e0aa0c910db8b1999a89a43244c8fab",
+        "bounds": [
+          143,
+          79,
+          340,
+          466
+        ]
+      },
+      {
+        "id": "men-gridiron-tom-brady",
+        "file": "men-gridiron-tom-brady.webp",
+        "bytes": 11784,
+        "sha256": "05def16945506621653c56b82157a16efd4c3f3a9ffbd2a4158e37084a3b3fa2",
+        "bounds": [
+          169,
+          80,
+          340,
+          467
+        ]
+      },
+      {
+        "id": "men-track-usain-bolt",
+        "file": "men-track-usain-bolt.webp",
+        "bytes": 10168,
+        "sha256": "7e3ed3aa1cc0bb1d196231ab03450322f7c72a03e2b2729edbfbfb5d327ec752",
+        "bounds": [
+          177,
+          80,
+          335,
+          466
+        ]
+      },
+      {
+        "id": "men-cricket-virat-kohli",
+        "file": "men-cricket-virat-kohli.webp",
+        "bytes": 17062,
+        "sha256": "a4afba204c49e645fa1a0ac13ca493986e4e1026bde910b67a1c5eb0a5ab2fea",
+        "bounds": [
+          138,
+          81,
+          325,
+          468
+        ]
+      },
+      {
+        "id": "men-soccer-virgil-van-dijk",
+        "file": "men-soccer-virgil-van-dijk.webp",
+        "bytes": 11928,
+        "sha256": "3177caa9ef0acbc0ac6cd1e5ab337bfa2863756d3b291d0a07a9211dcbbd0cce",
+        "bounds": [
+          179,
+          80,
+          337,
+          469
+        ]
+      },
+      {
+        "id": "women-tennis-serena-williams",
+        "file": "women-tennis-serena-williams.webp",
+        "bytes": 18138,
+        "sha256": "2f4b980cc3b7fa0bde20bc1510cac92493449bba226cca27ffde3848a828486e",
+        "bounds": [
+          127,
+          124,
+          295,
+          597
+        ],
+        "dimensions": [
+          430,
+          600
+        ]
+      },
+      {
+        "id": "men-basketball-yao-ming",
+        "file": "men-basketball-yao-ming.webp",
+        "bytes": 23662,
+        "sha256": "b8ac7ae55bb295c7f4b3452e7f8ff670bd1726171c5880dad3a08c3134fcf4a5",
+        "bounds": [
+          123,
+          63,
+          296,
+          600
+        ],
+        "dimensions": [
+          430,
+          600
+        ]
+      }
+    ],
+    "previewSource": "Full-resolution mesh, textures and selector pose; transparent stills sized to the individual preview assets while the original model loads.",
+    "packedCacheMiB": 24,
+    "decodedCacheMiB": 40,
+    "maxNetworkRequests": 3,
+    "maxBackgroundRequests": 1,
+    "arena": "sunstone",
+    "fullRigAssetsUnchanged": true
+  },
+  "selectorCelebration": {
+    "version": "selection-medium-4",
+    "onceOnSelection": true,
+    "clip": "random eligible win clip once per settled selection; avoid immediate repeats; shared Victory fallback",
+    "light": "Single fading upper spotlight, no strobe",
+    "reducedMotion": "Static preview",
+    "rigAssetsUnchanged": true,
+    "battleLogicUnchanged": true
+  },
+  "selectorSportSwipe": {
+    "version": "athlete-swipe-2",
+    "stage": "continuous full-roster athlete carousel",
+    "longHorizontalSwipe": "advance by drag distance across sports",
+    "shortHorizontalSwipe": "next or previous athlete; 16\u201326px threshold",
+    "sportTabs": "jump shortcuts only",
+    "direction": "left next; right previous",
+    "noWrap": true,
+    "preservesExistingSelectionSwapRules": true,
+    "characterAssetsUnchanged": true
+  },
+  "cameraCutaway": {
+    "version": "cutaway-mobile-3",
+    "arena": "sunstone",
+    "camera": "fixed lower 4.8-unit height, 12.2-unit distance, 55-degree duel",
+    "occlusion": "Eight architecture sectors; 16 finer sectors for Sunstone and Paradise to prevent wide-landscape total cut; retains fixed lens and protected ring/sky/seascape",
+    "overview": "full arena",
+    "sectorCounts": {
+      "sunstone": 16,
+      "future": 8,
+      "coliseum": 8,
+      "jade": 8,
+      "paradise": 16
+    }
+  },
+  "freeLocomotion": {
+    "version": "locomotion-3-responsive-accents",
+    "visualAccents": "Approved V2 sidestep on lateral starts and sharp cuts; brake on deliberate releases in any direction; sprint dust; presentation only",
+    "source": "actual accepted world travel",
+    "energy": "1 per athlete-specific distance block in 1v1; 2 units in 3v3",
+    "turnCost": 0,
+    "injury": "existing limp and arm protections retained",
+    "reducedMotion": "essential gait at reduced amplitude"
+  },
+  "neutralMovement": {
+    "version": "movement-balance-4-candidate",
+    "distancePerEnergy": 2,
+    "charge": "first accepted movement then next distance block",
+    "credit": "unused movement credit expires on action or switch; persists between joystick releases",
+    "bothSides": true,
+    "injury": "existing speed and injury rules retained",
+    "duelDistancePerEnergy": {
+      "men-soccer-erling-haaland": 1.9,
+      "men-soccer-virgil-van-dijk": 1.8,
+      "men-soccer-gianluigi-donnarumma": 2.4,
+      "men-cricket-virat-kohli": 1.9,
+      "men-tennis-carlos-alcaraz": 2,
+      "men-soccer-cristiano-ronaldo": 1.9,
+      "women-tennis-coco-gauff": 1.8,
+      "men-gridiron-saquon-barkley": 1.6,
+      "men-tennis-rafael-nadal": 1.9,
+      "men-basketball-lebron-james": 1.7,
+      "women-basketball-aja-wilson": 1.7,
+      "men-basketball-shaquille-oneal": 1.4,
+      "men-baseball-shohei-ohtani": 2.8,
+      "men-basketball-stephen-curry": 2.7,
+      "men-soccer-lionel-messi": 1.8,
+      "men-gridiron-tom-brady": 2.6,
+      "women-track-shacarri-richardson": 2.2,
+      "men-track-usain-bolt": 2.2,
+      "men-golf-tiger-woods": 2.1,
+      "men-gridiron-travis-kelce": 1.9,
+      "men-cricket-jasprit-bumrah": 2,
+      "men-baseball-aaron-judge": 1.8,
+      "men-baseball-mookie-betts": 2.1,
+      "men-gridiron-odell-beckham-jr": 2.2
+    }
+  },
+  "movementBalance": {
+    "version": "movement-balance-4-candidate",
+    "scope": "1v1",
+    "athletes": 24,
+    "pairs": 276,
+    "calibratedRating": 8,
+    "defensiveDistance": "per active matchup, actual swept displacement, paid from available energy",
+    "damageAccuracyRatingsUnchanged": true,
+    "threeVersusThreeUnchanged": true,
+    "newPairs": 86,
+    "oldPairTariffsPreserved": true
+  },
+  "arenaSelectorPreviews": {
+    "version": "arena-preview-6",
+    "mode": "predecoded Blender renders of the shipping mobile GLBs",
+    "size": [
+      1280,
+      720
+    ],
+    "selection": "synchronous pre-mounted frame; no WebGL preview or image-to-canvas handoff",
+    "battleRenderer": "unchanged; selected GLB is prewarmed after 450ms of stable selection",
+    "assets": [
+      {
+        "id": "sunstone",
+        "file": "assets/arenas/previews/sunstone.webp",
+        "bytes": 115722,
+        "sha256": "e97643ac48060732b417a790ab20a8314e982d5fe3eaeeb64d8a743327a150fa"
+      },
+      {
+        "id": "future",
+        "file": "assets/arenas/previews/future.webp",
+        "bytes": 91262,
+        "sha256": "d26be77072ff1a232ddf12516f0219fc2253eb03ffe51342953dcc000dfa8a7e"
+      },
+      {
+        "id": "coliseum",
+        "file": "assets/arenas/previews/coliseum.webp",
+        "bytes": 90164,
+        "sha256": "7fdd40f3be6f252e51e02580445754ffec53b89bb5c0792b5d07382d124a04eb"
+      },
+      {
+        "id": "jade",
+        "file": "assets/arenas/previews/jade.webp",
+        "bytes": 127032,
+        "sha256": "19ef9435ecdfd5a3230aa0729598a65a56aa09d98a31c4d6ba8a5474950fea20"
+      },
+      {
+        "id": "paradise",
+        "file": "assets/arenas/previews/paradise.webp",
+        "bytes": 100334,
+        "sha256": "e453a3c70db6fd279a8fe29586d20e2901766e649fc72d2ca0116a53fba682d1"
+      }
+    ],
+    "motion": {
+      "type": "compositor-only selected-frame pan",
+      "durationMs": 12000,
+      "direction": "alternate",
+      "translatePercent": 7.5,
+      "overscanScale": 1.17,
+      "initialDelayMs": -6000,
+      "responsiveGeometry": "natural 16:9 cover overflow with 1% edge guard",
+      "reducedMotion": "static",
+      "thumbnails": {
+        "type": "compositor-only clipped thumbnail pan",
+        "count": 5,
+        "durationMs": 10000,
+        "direction": "alternate",
+        "translatePercent": 5.8,
+        "overscanScale": 1.13,
+        "reducedMotion": "static",
+        "active": "arena picker only",
+        "additionalAssets": 0,
+        "additionalWebGLContexts": 0,
+        "initialDelayMs": -1500,
+        "promotion": "visible picker only"
+      }
+    }
+  },
+  "selectionMobile": {
+    "version": "roster26-foundations-anatomy-v3",
+    "mobileDprMoving": 1,
+    "mobileDprSettled": 1.5,
+    "battleAssetsUnchanged": true,
+    "mobilePreview": "selected full rig only; neighboring WebP stills; deferred decode on carousel settle",
+    "pedestal": "assets/select/pedestal-rare.webp",
+    "pedestalBytes": 15470,
+    "celebrations": "Every roster athlete has an explicit named win; Bolt, Richardson and Tiger have distinct grounded choreography; existing win pools avoid immediate repeats; reduced motion supported.",
+    "fallbackPreviews": {
+      "version": "posed-idle-6",
+      "method": "Actual shipping lineup renderer, original stand offsets and camera, 2x supersampled Mesa GLES3 render, transparent WebP 512x512. Neutral collectible presentation for Bumrah and Beckham; authored idle for equipped hitters; no T-pose.",
+      "assets": [
+        {
+          "id": "men-baseball-aaron-judge",
+          "file": "assets/previews/men-baseball-aaron-judge.webp",
+          "bytes": 21102,
+          "sha256": "05e7fd53f27434c0ee0dec45e54faade68f40f05dc69b3344184722112aac224",
+          "bounds": [
+            181,
+            13,
+            317,
+            471
+          ]
+        },
+        {
+          "id": "men-baseball-mookie-betts",
+          "file": "assets/previews/men-baseball-mookie-betts.webp",
+          "bytes": 18000,
+          "sha256": "b46023cf8108dbdccdc29a3723ce6b977166015658b52747112be49840a5e738",
+          "bounds": [
+            180,
+            51,
+            312,
+            472
+          ]
+        },
+        {
+          "id": "men-baseball-shohei-ohtani",
+          "file": "assets/previews/men-baseball-shohei-ohtani.webp",
+          "bytes": 21568,
+          "sha256": "4d57ca6b2cf517d1de21f4edb0e0d1dd4c8a3ced04b7bdc158074b6a05512758",
+          "bounds": [
+            180,
+            78,
+            341,
+            469
+          ]
+        },
+        {
+          "id": "men-basketball-lebron-james",
+          "file": "assets/previews/men-basketball-lebron-james.webp",
+          "bytes": 22772,
+          "sha256": "93e27b63c5d0d7b179fe93a67780f687c3b7aa1049261dbd065d88bb21fc71fc",
+          "bounds": [
+            170,
+            79,
+            337,
+            468
+          ]
+        },
+        {
+          "id": "men-basketball-shaquille-oneal",
+          "file": "assets/previews/men-basketball-shaquille-oneal.webp",
+          "bytes": 23018,
+          "sha256": "f1627eb12b1571ceed0b65a634f00f07d1a0311547e1fe75a00c1f93aa4eaa60",
+          "bounds": [
+            161,
+            78,
+            349,
+            468
+          ]
+        },
+        {
+          "id": "men-basketball-stephen-curry",
+          "file": "assets/previews/men-basketball-stephen-curry.webp",
+          "bytes": 22262,
+          "sha256": "7b79bb7a140aa4b04a82533f6583bc9f88a2a0c187ebdf97250361e1650cf57c",
+          "bounds": [
+            169,
+            78,
+            343,
+            468
+          ]
+        },
+        {
+          "id": "men-cricket-jasprit-bumrah",
+          "file": "assets/previews/men-cricket-jasprit-bumrah.webp",
+          "bytes": 10202,
+          "sha256": "ab189197bfdf372092de26e5481dda5ddddd81954e5f8261cf9670ed54cccba8",
+          "bounds": [
+            149,
+            87,
+            362,
+            466
+          ]
+        },
+        {
+          "id": "men-cricket-virat-kohli",
+          "file": "assets/previews/men-cricket-virat-kohli.webp",
+          "bytes": 27004,
+          "sha256": "d9ab228f5767da74cfa0fb9ae3ed145363a0d57ef77b7a1f5ba33faa248aa7d9",
+          "bounds": [
+            136,
+            78,
+            327,
+            471
+          ]
+        },
+        {
+          "id": "men-golf-tiger-woods",
+          "file": "assets/previews/men-golf-tiger-woods.webp",
+          "bytes": 21278,
+          "sha256": "15a8fff43ca0ad972d681aed45e7837d687b51d29c9db7ee589d2c90eb77f934",
+          "bounds": [
+            140,
+            77,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-gridiron-odell-beckham-jr",
+          "file": "assets/previews/men-gridiron-odell-beckham-jr.webp",
+          "bytes": 18934,
+          "sha256": "c23af991f0f585d0c1ae987258b51f4fac86051b9749f25121807eb7f64f23aa",
+          "bounds": [
+            185,
+            99,
+            326,
+            469
+          ]
+        },
+        {
+          "id": "men-gridiron-saquon-barkley",
+          "file": "assets/previews/men-gridiron-saquon-barkley.webp",
+          "bytes": 20080,
+          "sha256": "f51030314eb5967fce16db81e8b94cf98ff539458ba4a3ce99fe7743d22f64c6",
+          "bounds": [
+            175,
+            78,
+            335,
+            471
+          ]
+        },
+        {
+          "id": "men-gridiron-tom-brady",
+          "file": "assets/previews/men-gridiron-tom-brady.webp",
+          "bytes": 21600,
+          "sha256": "1632cdc9d06de4fc679a69b05c4701aa31bf73db29cd845930cb3f2c3a46fa80",
+          "bounds": [
+            167,
+            77,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-gridiron-travis-kelce",
+          "file": "assets/previews/men-gridiron-travis-kelce.webp",
+          "bytes": 22350,
+          "sha256": "243953452d48190cf6da70a68c5651b87e2d9f6f06cbf08cb57d69fcd6622f97",
+          "bounds": [
+            136,
+            78,
+            364,
+            469
+          ]
+        },
+        {
+          "id": "men-soccer-cristiano-ronaldo",
+          "file": "assets/previews/men-soccer-cristiano-ronaldo.webp",
+          "bytes": 22008,
+          "sha256": "feee09d8b8bc91bb6548607ae4fd54180ff479885cf1e98bcd0fb5f212279798",
+          "bounds": [
+            170,
+            76,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-soccer-erling-haaland",
+          "file": "assets/previews/men-soccer-erling-haaland.webp",
+          "bytes": 21370,
+          "sha256": "8078df6b5405636c47754e18354381482abdbb8208394dcfb5411194683330e4",
+          "bounds": [
+            163,
+            78,
+            333,
+            468
+          ]
+        },
+        {
+          "id": "men-soccer-gianluigi-donnarumma",
+          "file": "assets/previews/men-soccer-gianluigi-donnarumma.webp",
+          "bytes": 23578,
+          "sha256": "f9c2809041f30d19a10b81e4e69b0073c25842689d6e0408c68087a48fd982ef",
+          "bounds": [
+            160,
+            75,
+            342,
+            469
+          ]
+        },
+        {
+          "id": "men-soccer-lionel-messi",
+          "file": "assets/previews/men-soccer-lionel-messi.webp",
+          "bytes": 22188,
+          "sha256": "cd103f33503fec059bb636ef9cf4d6768c15688f7e72c11ef8fa1354d7401d3d",
+          "bounds": [
+            171,
+            77,
+            342,
+            470
+          ]
+        },
+        {
+          "id": "men-soccer-virgil-van-dijk",
+          "file": "assets/previews/men-soccer-virgil-van-dijk.webp",
+          "bytes": 21666,
+          "sha256": "6894a29a14440004b27552eb66093f5557fa8a3e0f5a8a76b6769e42f998a1b2",
+          "bounds": [
+            176,
+            77,
+            340,
+            472
+          ]
+        },
+        {
+          "id": "men-tennis-carlos-alcaraz",
+          "file": "assets/previews/men-tennis-carlos-alcaraz.webp",
+          "bytes": 27308,
+          "sha256": "d40215fb94f61330e6472970ac8f1637ef5685d8f43bc78e91d3f3a675938ef5",
+          "bounds": [
+            136,
+            77,
+            343,
+            469
+          ]
+        },
+        {
+          "id": "men-tennis-rafael-nadal",
+          "file": "assets/previews/men-tennis-rafael-nadal.webp",
+          "bytes": 25646,
+          "sha256": "01ef5d3541b392795172fc9b00ba79bb39142e94965d916da789023f342f7ca9",
+          "bounds": [
+            173,
+            78,
+            350,
+            470
+          ]
+        },
+        {
+          "id": "men-track-usain-bolt",
+          "file": "assets/previews/men-track-usain-bolt.webp",
+          "bytes": 19598,
+          "sha256": "4cbdc61411091f0240119f2cdcaf5e3a4bc60ba7efd8ce322d08f162a9b3a201",
+          "bounds": [
+            174,
+            77,
+            338,
+            469
+          ]
+        },
+        {
+          "id": "women-basketball-aja-wilson",
+          "file": "assets/previews/women-basketball-aja-wilson.webp",
+          "bytes": 21128,
+          "sha256": "da39353cdd345bf4c1d24f66cf9499e4e23f7974eb99671937ccdb5e99194996",
+          "bounds": [
+            165,
+            80,
+            344,
+            469
+          ]
+        },
+        {
+          "id": "women-tennis-coco-gauff",
+          "file": "assets/previews/women-tennis-coco-gauff.webp",
+          "bytes": 24582,
+          "sha256": "81ddaf14c4acc1dc81cba08bfbab8620fc4d2d18cfabdc75a22c4d14d32ae4e7",
+          "bounds": [
+            163,
+            80,
+            340,
+            470
+          ]
+        },
+        {
+          "id": "women-track-shacarri-richardson",
+          "file": "assets/previews/women-track-shacarri-richardson.webp",
+          "bytes": 20532,
+          "sha256": "dfa01d1112c28c9700b23ab5ce9ba549f150ebab4ab075abc06787ed882e5843",
+          "bounds": [
+            174,
+            80,
+            340,
+            469
+          ]
+        },
+        {
+          "id": "women-tennis-serena-williams",
+          "file": "assets/previews/women-tennis-serena-williams.webp",
+          "bytes": 9158,
+          "sha256": "268fe013e6918ab746c62b022c11bf99760124db557c5a579760986de3b97e31",
+          "bounds": [
+            179,
+            80,
+            329,
+            480
+          ],
+          "width": 512,
+          "height": 512,
+          "version": "meshy26-anatomy-1"
+        },
+        {
+          "id": "men-basketball-yao-ming",
+          "file": "assets/previews/men-basketball-yao-ming.webp",
+          "bytes": 11476,
+          "sha256": "550dc2c75855b8b94f985bb16ff7ee9be85ccc6f1775ab4cab954bc0fac727ba",
+          "bounds": [
+            182,
+            72,
+            325,
+            479
+          ],
+          "width": 512,
+          "height": 512,
+          "version": "meshy26-anatomy-1"
+        }
+      ],
+      "faces": [
+        {
+          "id": "men-baseball-aaron-judge",
+          "file": "assets/faces/men-baseball-aaron-judge.webp",
+          "bytes": 7140,
+          "sha256": "61fecda7485c12aac81fbeff7576a2f49b27809fa8baa65107b0b5feb616ca40"
+        },
+        {
+          "id": "men-baseball-mookie-betts",
+          "file": "assets/faces/men-baseball-mookie-betts.webp",
+          "bytes": 7240,
+          "sha256": "b92efbd6f6956a4dcc8e3d520801786b83aaebc97bfa4d1732e174b33ffcf19f"
+        },
+        {
+          "id": "men-cricket-jasprit-bumrah",
+          "file": "assets/faces/men-cricket-jasprit-bumrah.webp",
+          "bytes": 7158,
+          "sha256": "644ae912b6926941f2f5e00ab1cc96b00471e07dec50d9b4a6d0f54d82e140ba"
+        },
+        {
+          "id": "men-gridiron-odell-beckham-jr",
+          "file": "assets/faces/men-gridiron-odell-beckham-jr.webp",
+          "bytes": 7648,
+          "sha256": "333148718f1f6e6c25b80041bee0160a0c9c0bb782f8b70bbeb9cbaf40831173"
+        },
+        {
+          "id": "women-tennis-serena-williams",
+          "file": "assets/faces/women-tennis-serena-williams.webp",
+          "bytes": 5056,
+          "sha256": "49d5473a5ea4a72300dedfb0a1456a2830baa52da84e6b97187056681362f22b",
+          "width": 176,
+          "height": 176,
+          "version": "meshy26-1"
+        },
+        {
+          "id": "men-basketball-yao-ming",
+          "file": "assets/faces/men-basketball-yao-ming.webp",
+          "bytes": 5406,
+          "sha256": "b3176c0766676d18f1b9f905093861c6df9d4430cf0db92137fa891c15c44e1a",
+          "width": 176,
+          "height": 176,
+          "version": "meshy26-1"
+        }
+      ]
+    },
+    "pedestalSkins": {
+      "men-soccer-erling-haaland": "legendary",
+      "women-tennis-coco-gauff": "rare",
+      "men-tennis-carlos-alcaraz": "epic",
+      "men-basketball-lebron-james": "legendary",
+      "men-soccer-virgil-van-dijk": "epic",
+      "men-cricket-virat-kohli": "legendary",
+      "men-soccer-gianluigi-donnarumma": "rare",
+      "men-soccer-cristiano-ronaldo": "legendary",
+      "men-soccer-lionel-messi": "legendary",
+      "men-gridiron-saquon-barkley": "epic",
+      "men-gridiron-tom-brady": "legendary",
+      "men-gridiron-travis-kelce": "epic",
+      "men-tennis-rafael-nadal": "legendary",
+      "men-basketball-stephen-curry": "legendary",
+      "women-basketball-aja-wilson": "epic",
+      "men-basketball-shaquille-oneal": "legendary",
+      "men-baseball-shohei-ohtani": "legendary",
+      "men-track-usain-bolt": "legendary",
+      "men-golf-tiger-woods": "legendary",
+      "women-track-shacarri-richardson": "rare",
+      "men-cricket-jasprit-bumrah": "epic",
+      "men-baseball-aaron-judge": "epic",
+      "men-baseball-mookie-betts": "epic",
+      "men-gridiron-odell-beckham-jr": "rare",
+      "women-tennis-serena-williams": "legendary",
+      "men-basketball-yao-ming": "legendary"
+    },
+    "pedestalPolicy": "Default demo showcase tiers only; preserve starter and previously assigned colors. Not an authenticated owned edition, drop probability or combat rating."
+  },
+  "rigPresentationRevision": "rig-celebration-10-selector",
+  "rosterExpansion": {
+    "athletes": 26,
+    "newAthletes": [
+      "women-tennis-serena-williams",
+      "men-basketball-yao-ming"
+    ],
+    "movementTariffs": "New athletes use existing generic 1v1 movement defaults; original 24-athlete calibration metadata remains in movementBalance. Responsive V2 presentation extends to new athletes through shared renderer.",
+    "balanceEvidence": "qa/jayo-26/centers-standard-balance.json",
+    "closeDominance": "Earthshaker Dunk and Drop Step lead the raw and accuracy-weighted point-blank rankings in their categories at tested equal-rating tiers across all modes."
+  },
+  "futureCityV15": {
+    "revision": "Future City V15",
+    "labCommit": "7dbcc8062a3be8a95132ba45c6d21974397b524a",
+    "deviceArenaOnly": "User reported iPhone mobile arena test passed; exact measured FPS not provided",
+    "battleMobile": "pending",
+    "maxTransferBytes": 3000000,
+    "targetFPS": 30,
+    "floorRawHash": "d84cdeece0f144588a6413841a39a820851cc602091bd19950f4114d73e3de41",
+    "asset": {
+      "raw": {
+        "bytes": 3648708,
+        "sha256": "5fe514173088ac4d84eb33d2d67cc4ff280885a302001b126ed303f84d3e57f3"
+      },
+      "br": {
+        "bytes": 2449114,
+        "sha256": "1d637ccc840264318833b5ab85e295b902882d7acf977c505bae6b677e59bfd8"
+      },
+      "gz": {
+        "bytes": 2929894,
+        "sha256": "c12e2f4262f1d87e5e90a9de85cddb6f7d83da656090d4da608676ef4cd594de"
+      }
+    }
+  },
+  "allMapsV15": {
+    "labSourceCommit": "4c00347b0375fac7103d9f59accb6ca4e232a18e",
+    "targetFPS": 30,
+    "maxTransferBytes": 3000000,
+    "mobileBattleFPS": "unverified",
+    "futureCity": "unchanged PR 53 V15",
+    "sunstoneFallbackOverBudget": true,
+    "assets": {
+      "sunstone.glb.br": {
+        "bytes": 2941101,
+        "sha256": "0b768cd86553a4c0f2d1bf247f63f7b4d1c7172ee39e6b10a9ec0e30fe047a8d"
+      },
+      "sunstone.glb.gz": {
+        "bytes": 3189042,
+        "sha256": "128be68fb1652b084bb8588f04ae18284d68bf7d995ebec91215cef40d1666a4"
+      },
+      "coliseum.glb.gz": {
+        "bytes": 2137806,
+        "sha256": "39eef9e0314ebe09cbfe21b692966d7f5151d3f390a3dd797530de7277db91cb"
+      },
+      "jade.glb.gz": {
+        "bytes": 2238288,
+        "sha256": "8062bfd47ebf546d5f64f423dff3f65f893a01d58d131b91535319194e7eb065"
+      },
+      "jade-karst-v15.bin.gz": {
+        "bytes": 715487,
+        "sha256": "c86e343293fe6e9207b2d3b831685432a6f888948f2dec9541b83d875518cc1c"
+      },
+      "paradise.glb.gz": {
+        "bytes": 2078822,
+        "sha256": "928c40872a76809d289c98e381f29bd0c304561ebd9df18c079eefcf357cbb1d"
+      }
+    },
+    "payloadBytes": {
+      "sunstoneBrotli": 2941101,
+      "sunstoneGzip": 3189042,
+      "coliseum": 2137806,
+      "jade": 2953775,
+      "paradise": 2078822
+    }
+  }
+}

@@ -10,6 +10,8 @@ Client-only GitHub Pages site: https://arrkless.github.io/jayo-tester-demo/
 - Branches named `backup-…` hold earlier published versions. V111, the last one before this demo, is on the branch `backup-v111-2026-12-26`. Push it to `main` to put it back.
 - The `V1xx_*.md` files are notes from earlier versions. The V102 injury check still guards every publish.
 
+- `/circles/` is the attack circles demo. It reads `previews/latest-main/assets`. Rebuild it with `web-demo/attack-circles/build.mjs` in the development repository.
+
 ## Master QA preview
 
 [Play the consolidated 18-athlete candidate](https://arrkless.github.io/jayo-tester-demo/master/). This is a self-contained preview with its own assets imported from the development candidate commit, not a replacement for the stable root or distance demo. See `MASTER_QA.md` for remaining visual checks.

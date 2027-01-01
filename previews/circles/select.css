@@ -1,0 +1,209 @@
+/* Choose screen (warrior and opponent) and arena screen. */
+#opponentSelect{--lime:#b8fa35;position:fixed;inset:0;z-index:900;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;overflow:hidden;background:#05080d;color:#fff;font-family:'Avenir Next Condensed','Roboto Condensed','Arial Narrow',Inter,Arial,sans-serif;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#opponentSelect[hidden]{display:none}
+html.sel-open{overflow:hidden}
+.sel-bg{position:absolute;inset:0;background:#070b11}
+.sel-bg svg{display:block;width:100%;height:100%}
+[data-step="arena"] .sel-bg svg,[data-step="arena"] .sel-pick,[data-step="arena"] .sel-foot{display:none}
+.sel-head{grid-row:1}.sel-pick{grid-row:2}.sel-stage{grid-row:3}.sel-foot{grid-row:4}#selStart{grid-row:5}
+[data-step="arena"] .sel-bg{background:#080c11}
+.sel-head{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:16px;z-index:3}
+.sel-logo img{display:block;width:clamp(104px,12.5vw,200px);height:auto}
+#selTitle{margin:0;font-size:clamp(24px,3.5vw,50px);line-height:1;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;text-align:center;text-wrap:balance}
+#selBack{width:44px;height:44px;margin:-4px 0 -4px -8px;padding:8px;border:0;background:none;color:#fff;cursor:pointer}
+#selBack svg{display:block;width:100%;height:100%}
+#selBack:focus-visible{outline:2px solid #fff}
+.sel-brand{display:flex;align-items:center;gap:10px}
+#selBack:not([hidden])+.sel-logo{border-left:2px solid var(--lime);padding-left:14px}
+#selBack[hidden]{display:none}
+.sel-stage{position:relative;min-height:0;display:grid}
+#opponentSelect .rig-canvas{display:block;position:fixed;inset:0;width:100vw;height:100%;z-index:2;filter:none}
+/* The slider. The figures are drawn on the fixed canvas, wherever their card is. */
+.sel-row{--w:26%;position:relative;display:grid;grid-template-columns:calc(50% - var(--w)/2) repeat(var(--n),var(--w)) calc(50% - var(--w)/2);margin:0 calc(-1*max(16px,env(safe-area-inset-right))) 0 calc(-1*max(16px,env(safe-area-inset-left)));min-height:0;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.sel-row::before,.sel-row::after{content:""}
+.sel-row::-webkit-scrollbar{display:none}
+.sel-card{position:relative;scroll-snap-align:center;display:grid;grid-template-rows:minmax(0,1fr);justify-items:center;min-width:0;min-height:0;border:0;background:none;color:#fff;padding:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sel-card:focus{outline:none}
+.sel-card:focus-visible{outline:2px solid #fff;outline-offset:-6px;border-radius:8px}
+.sel-fig{position:relative;width:100%;height:100%;min-height:0}
+/* Full-quality rendered still until the actual 3D figure has painted. */
+.sel-photo{display:block;position:absolute;left:calc(50% + var(--dx,0px));bottom:var(--preview-bottom,0px);width:var(--preview-size,100%);height:auto;max-width:none;aspect-ratio:1;object-fit:contain;transform:translateX(-50%);pointer-events:none;filter:brightness(var(--preview-bright,1))}
+.is-3d .sel-photo{visibility:hidden}
+.sel-load{display:none}
+/* Each card carries its fighter's name for screen readers; the one in the middle is written out below. */
+.sel-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sel-pick,.sel-foot{position:relative;z-index:3}
+.sel-vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:clamp(8px,1.4vw,22px);width:min(100%,860px);margin:clamp(8px,1.6vh,18px) auto 0}
+.sel-vs>i{font-size:clamp(17px,2vw,30px);font-weight:900}
+.vs-box{--c:14px;position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;min-width:0;height:clamp(58px,9.4vh,84px);padding:0 10px 0 0;border:2px solid #56626e;border-radius:var(--c);background:#0b1118d9;color:#fff;font:inherit;text-align:left;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.vs-box.on{border-color:var(--lime);box-shadow:0 0 16px #b8fa3566}
+.vs-box:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.vs-face{position:relative;align-self:stretch;width:clamp(50px,8.6vh,78px);overflow:hidden}
+.vs-face img{position:absolute;left:50%;bottom:0;height:100%;max-width:none;transform:translateX(-50%)}
+.vs-text{min-width:0;text-transform:uppercase;font-style:italic;font-weight:900;line-height:1.05}
+.vs-text small{display:block;font-size:clamp(11px,1.1vw,15px);font-weight:700;color:#a9b6c2;white-space:nowrap}
+.vs-text b{display:block;font-size:clamp(15px,1.9vw,27px);white-space:nowrap}
+.vs-box:not(.on)::after{content:"";position:absolute;right:9px;top:9px;width:13px;height:6px;border:solid var(--lime);border-width:0 0 3px 3px;transform:rotate(-45deg)}
+.sel-tabs{display:flex;align-items:stretch;width:min(100%,860px);min-width:0;max-width:100%;margin:clamp(2px,.8vh,10px) auto 0;border-bottom:1px solid #46535f;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;scroll-padding-inline:4px}
+.sel-tabs::-webkit-scrollbar{display:none}
+.sel-card[hidden],.sel-arrow[hidden]{display:none!important}
+.sel-tabs button{position:relative;flex:1 0 auto;min-width:66px;white-space:nowrap;min-height:44px;padding:0 10px;border:0;background:none;color:#fff;font-family:inherit;font-size:clamp(16px,1.6vw,23px);line-height:1;font-weight:800;font-style:italic;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sel-tabs button.on{color:var(--lime)}
+.sel-tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:2px;background:var(--lime);box-shadow:0 0 10px #b8fa3580}
+.sel-tabs button:disabled{color:#8f9dab;opacity:1;cursor:default}
+.sel-tabs small{display:block;margin-top:2px;font-size:11px;font-style:normal;font-weight:600}
+.sel-tabs button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.sel-foot{text-align:center;margin-top:clamp(4px,1.2vh,14px)}
+.sel-who{margin:0;text-transform:uppercase}
+.sel-who b{display:block;font-size:clamp(22px,2.7vw,40px);font-weight:900;font-style:italic;line-height:1.05}
+.sel-who small{display:block;margin-top:3px;font-size:clamp(12px,1.2vw,17px);font-weight:600;letter-spacing:.26em;margin-right:-.26em;color:#d3dce4}
+.sel-dots{display:flex;justify-content:center;gap:5px;margin-top:clamp(6px,1.2vh,12px)}
+.sel-dots i{width:6px;height:6px;border-radius:50%;background:#7d8893;transition:background .2s,transform .2s}
+.sel-dots i.on{background:var(--lime);transform:scale(1.35)}
+#selStart{position:relative;z-index:3;justify-self:center;margin-top:clamp(10px,1.9vh,20px);border:0;padding:0;background:none;cursor:pointer;width:min(100%,440px);color:#0b1005}
+#selStart span{display:grid;place-items:center;min-height:clamp(54px,7.4vh,72px);background:linear-gradient(#cbff4a,#a9ec22);clip-path:polygon(6% 0,94% 0,100% 50%,94% 100%,6% 100%,0 50%);font-size:clamp(21px,2.3vw,34px);font-weight:900;font-style:italic;text-transform:uppercase}
+#selStart:hover span{background:linear-gradient(#dcff7d,#b8fa35)}
+#selStart:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.arena-step{display:none}
+[data-step="arena"] .sel-row,[data-step="arena"] .rig-canvas{display:none!important}
+[data-step="arena"] .arena-step{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:clamp(10px,2vh,18px);width:min(100%,1600px);margin:clamp(12px,2.4vh,24px) auto 0;min-height:0;z-index:3}
+/* Notched corners: a lime plate with the picture inset by the line width. */
+.arena-frame{--n:26px;position:relative;min-height:0;background:var(--lime);clip-path:polygon(var(--n) 0,calc(100% - var(--n)) 0,100% var(--n),100% calc(100% - var(--n)),calc(100% - var(--n)) 100%,var(--n) 100%,0 calc(100% - var(--n)),0 var(--n))}
+.arena-big{position:absolute;inset:3px;background:#101a24;overflow:hidden;clip-path:polygon(25px 0,calc(100% - 25px) 0,100% 25px,100% calc(100% - 25px),calc(100% - 25px) 100%,25px 100%,0 calc(100% - 25px),0 25px)}
+.arena-big .arena-render{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
+.arena-big .arena-render[hidden]{display:none!important}
+.arena-name{position:absolute;z-index:2;left:0;bottom:0;display:flex;align-items:center;gap:12px;padding:16px 70px 20px 34px;background:linear-gradient(90deg,#05080dcc 60%,transparent);font-size:clamp(25px,3.7vw,54px);font-weight:900;font-style:italic;text-transform:uppercase;line-height:1}
+.arena-name::before{content:"";width:.34em;height:.86em;background:var(--lime);transform:skewX(-18deg)}
+.arena-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1vw,16px)}
+.arena-card{--n:12px;position:relative;min-width:0;padding:4px;border:0;background:#3a4650;color:#fff;font:inherit;cursor:pointer;clip-path:polygon(var(--n) 0,calc(100% - var(--n)) 0,100% var(--n),100% calc(100% - var(--n)),calc(100% - var(--n)) 100%,var(--n) 100%,0 calc(100% - var(--n)),0 var(--n))}
+.arena-card .arena-thumb{display:block;position:relative;overflow:hidden;contain:paint;width:100%;height:clamp(58px,14vh,150px);min-width:0;min-height:0}
+.arena-card .arena-thumb img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.arena-card b{display:block;background:#10161d;padding:8px 4px 10px;font-size:clamp(14px,1.75vw,27px);font-weight:900;font-style:italic;text-transform:uppercase;line-height:1;white-space:nowrap}
+.arena-card[aria-checked="true"]{background:var(--lime);padding:4px}
+.arena-card[aria-checked="true"] b{color:var(--lime);background:#111a12}
+.arena-card:focus-visible b{outline:2px solid #fff;outline-offset:-4px}
+@media(max-width:760px){
+ .sel-head{row-gap:2px}
+ #selTitle{grid-column:1/-1;font-size:clamp(25px,7.6vw,34px)}
+ .sel-head{grid-template-areas:"logo" "title";grid-template-columns:1fr}.sel-brand{grid-area:logo;min-height:44px}#selTitle{grid-area:title;justify-content:center;gap:10px!important}
+ #opponentSelect{padding-left:8px;padding-right:8px}
+ .sel-row{--w:50%;margin:0 -8px}
+ #selTitle{font-size:clamp(23px,7.2vw,34px)!important;white-space:nowrap}
+ .sel-logo{justify-self:center}.sel-brand{position:relative;justify-content:center}#selBack{position:absolute;left:0}#selBack:not([hidden])+.sel-logo{border:0;padding:0}
+ .arena-row{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.arena-card{grid-column:span 2}.arena-card:nth-child(n+4){grid-column:span 3}
+ .arena-name{padding:12px 44px 14px 18px}
+}
+@media(max-height:560px){
+ .sel-head{grid-template-areas:"logo title .";grid-template-columns:1fr auto 1fr;align-items:center}.sel-logo img{width:92px}
+ #selStart{margin-top:6px}#selStart span{min-height:44px}.vs-box{height:46px}.vs-face{width:42px}.sel-tabs button{min-height:36px}.sel-vs,.sel-tabs{margin-top:0}
+ .sel-who{display:flex;justify-content:center;align-items:baseline;gap:12px}.sel-dots{display:none} [data-step="arena"] .arena-step{grid-template-rows:minmax(0,1fr);grid-template-columns:1.2fr 1fr;margin-top:8px}
+ .arena-row{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;min-height:0}
+ .arena-card{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;grid-column:span 2}.arena-card:nth-child(n+4){grid-column:span 3}
+ .arena-card .arena-thumb{height:100%;min-height:0}.arena-card b{font-size:clamp(10px,1.6vw,14px);padding:4px 2px}
+}
+@media(prefers-reduced-motion:reduce){#opponentSelect *{transition:none!important}}
+/* Light spilling off the top of the pedestal, drawn over the shoes like the glow in a photo. */
+.sel-fig::after{content:"";position:absolute;z-index:3;left:50%;bottom:calc(var(--ped,300px)*.10);width:calc(var(--ped,300px)*1.02);height:calc(var(--ped,300px)*.26);transform:translateX(calc(-50% + var(--dx,0px)));background:radial-gradient(closest-side,#2aa5ff8c,#1c86ff40 55%,transparent);mix-blend-mode:screen;opacity:.35;transition:opacity .3s;pointer-events:none}
+[aria-checked="true"] .sel-fig::after{opacity:1}
+.sel-arrow{position:absolute;z-index:4;top:50%;width:48px;height:60px;margin-top:-30px;padding:14px;border:0;background:none;color:#fff;cursor:pointer}
+.sel-arrow.prev{left:calc(50% - max(11%,130px) - 48px)}.sel-arrow.next{right:calc(50% - max(11%,130px) - 48px)}
+.sel-arrow svg{display:block;width:100%;height:100%}
+.sel-arrow:focus-visible{outline:2px solid #fff}
+[data-step="arena"] .sel-arrow{display:none}
+/* On a phone the tick sits on the picture, clear of "Your warrior". */
+@media(max-width:760px){.vs-box:not(.on)::after{content:"✓";z-index:1;right:auto;left:5px;top:5px;width:16px;height:16px;border:0;border-radius:50%;background:var(--lime);color:#0b1005;font:900 11px/16px Arial,sans-serif;text-align:center;transform:none}}
+@media(max-width:420px){.vs-box{gap:5px;padding-right:5px}.vs-face{width:44px}.vs-text b{font-size:clamp(11px,3.6vw,14px)}.vs-text small{font-size:11px;letter-spacing:-.2px}}
+@media(max-width:760px){.sel-arrow.prev{left:15%}.sel-arrow.next{right:15%}}
+
+
+@media(max-width:760px){.sel-tabs button{min-width:58px;padding-inline:9px;font-size:clamp(13px,3.7vw,16px)}.sel-dots{min-height:8px}}
+
+.sel-pick{min-width:0}
+
+/* Single overhead spotlight pulse, anchored to the selected pedestal. */
+.sel-fig::before{content:"";position:absolute;pointer-events:none;left:calc(50% + var(--dx,0px));top:0;bottom:calc(var(--ped, 180px)*.16);width:calc(var(--u, 90px)*3.8);transform:translateX(-50%);opacity:var(--spot,0);background:radial-gradient(ellipse 16% 8% at 50% 0%,#effaffb0 0%,#a7d9ff50 55%,transparent 100%),conic-gradient(from 162deg at 50% 0%,transparent 0deg,#d8efff34 7deg,#e3f4ff70 18deg,#d8efff34 29deg,transparent 36deg);mask-image:linear-gradient(#000 0%,#000 34%,#000b 67%,transparent 100%);mix-blend-mode:screen}
+@media(prefers-reduced-motion:reduce){.sel-fig::before{display:none}}
+
+/* Entire athlete stage accepts horizontal swipe gestures. Sport tabs keep native scrolling. */
+#opponentSelect .rig-canvas{pointer-events:none}
+.sel-stage,.sel-row{touch-action:pan-y}
+.sel-row.sport-drag{scroll-snap-type:none;scroll-behavior:auto}
+
+.sel-row.sport-drag,.sel-row.sport-drag .sel-card{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.sel-card img{-webkit-user-drag:none;user-select:none}
+
+/* Arena choice: never display the preceding map under a newly selected name. */
+/* An old frame may never fade under a new map label. The matching still is
+   replaced atomically only after the selected 3D arena paints a frame. */
+.arena-big .arena-3d{transition:none!important;visibility:hidden;opacity:0!important}
+.arena-big[data-loading="false"] .arena-3d.on{visibility:visible;opacity:1!important}
+.arena-big[data-loading="true"] .arena-3d{visibility:hidden!important;opacity:0!important}
+.arena-card b{white-space:normal;overflow-wrap:normal;text-align:center}
+@media(max-width:760px) and (min-height:561px){
+ .arena-card b{font-size:clamp(11px,3.3vw,16px);min-height:2.6em;display:grid;place-items:center;padding:4px}
+ .arena-card .arena-thumb{height:clamp(46px,10vh,86px)}
+ .arena-name{font-size:clamp(22px,6vw,34px)}
+}
+
+
+/* Textured Meshy pedestal, baked at the unchanged selection-camera angle.
+   One 768px transparent image, shared by all cards; no GLB or GPU upload. */
+.sel-pedestal{display:block;position:absolute;left:calc(50% + var(--dx,0px));bottom:var(--pedestal-bottom,0px);width:var(--pedestal-width,100%);max-width:none;height:auto;transform:translateX(-50%);pointer-events:none;filter:brightness(var(--preview-bright,1))}
+
+/* Wider cinematic sweep; overscan covers the frame at both ends. The label and frame remain fixed. */
+#opponentSelect[data-step="arena"]:not([hidden]) .arena-big .arena-render:not([hidden]){
+ animation:arenaPreviewPan 12s ease-in-out infinite alternate,arenaPreviewReveal 220ms ease-out both;animation-delay:-6s,0s;
+ will-change:transform;
+}
+@keyframes arenaPreviewPan{
+ from{transform:translate3d(-7.5%,0,0) scale(1.17)}
+ to{transform:translate3d(7.5%,0,0) scale(1.17)}
+}
+@keyframes arenaPreviewReveal{from{opacity:.78}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+ #opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden]){
+ animation:none!important;transform:none!important;will-change:auto
+ }
+}
+
+/* Animate the same five predecoded WebPs, not additional 3D scenes. Each
+   thumbnail has its own clipped image viewport; the label/border never moves.
+   Promote only the five small, visible thumbnails. No persistent layers outside the picker. */
+#opponentSelect[data-step="arena"]:not([hidden]) .arena-card .arena-thumb img{
+ animation:arenaThumbnailPan 10s ease-in-out infinite alternate;
+ animation-delay:-1.5s;
+ will-change:transform;
+}
+#opponentSelect[data-step="arena"]:not([hidden]) .arena-card:nth-child(2n) .arena-thumb img{animation-delay:-3s}
+#opponentSelect[data-step="arena"]:not([hidden]) .arena-card:nth-child(3n) .arena-thumb img{animation-delay:-5s}
+@keyframes arenaThumbnailPan{
+ from{transform:translate3d(-5.8%,0,0) scale(1.13)}
+ to{transform:translate3d(5.8%,0,0) scale(1.13)}
+}
+@media (prefers-reduced-motion:reduce){
+ #opponentSelect[data-step="arena"]:not([hidden]) .arena-card .arena-thumb img{
+  animation:none!important;transform:none!important;will-change:auto
+ }
+}
+
+/* Responsive cinematic camera: each baked frame is 16:9. On tall phones it
+   is already wider than the hero, so pan across the natural overflow.
+   The 1cqw guard keeps the angled frame covered throughout the sweep. */
+@supports (width: 1cqw){
+ #opponentSelect[data-step="arena"] .arena-big{container-type:size}
+ #opponentSelect[data-step="arena"] .arena-big .arena-render{
+  inset:auto;left:50%;top:50%;width:max(117cqw,177.778cqh);height:max(100cqh,65.8125cqw);max-width:none;object-fit:cover;
+ }
+ #opponentSelect[data-step="arena"]:not([hidden]) .arena-big .arena-render:not([hidden]){
+  animation:arenaResponsivePan 12s ease-in-out infinite alternate,arenaPreviewReveal 220ms ease-out both;animation-delay:-6s,0s;
+ }
+ @keyframes arenaResponsivePan{
+  from{transform:translate3d(calc(-100% + 51cqw),-50%,0)}
+  to{transform:translate3d(-51cqw,-50%,0)}
+ }
+ @media(prefers-reduced-motion:reduce){
+  #opponentSelect[data-step="arena"] .arena-big .arena-render:not([hidden]){
+   animation:none!important;transform:translate3d(-50%,-50%,0)!important;will-change:auto
+  }
+ }
+}

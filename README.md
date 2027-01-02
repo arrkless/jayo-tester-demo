@@ -11,6 +11,7 @@ Client-only GitHub Pages site: https://arrkless.github.io/jayo-tester-demo/
 - The `V1xx_*.md` files are notes from earlier versions. The V102 injury check still guards every publish.
 
 - `/circles/` is the attack circles demo. It reads `previews/latest-main/assets`. Rebuild it with `web-demo/attack-circles/build.mjs` in the development repository.
+- `/live/` is the LIVE 2v2 test (real time, semi-lock). It reads `previews/latest-main/assets`. Rebuild it with `web-demo/live-2v2/build.mjs` in the development repository.
 
 ## Master QA preview
 

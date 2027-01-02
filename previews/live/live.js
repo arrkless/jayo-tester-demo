@@ -3,7 +3,7 @@
 (()=>{
  const $=s=>document.querySelector(s),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),HEX=['#ff6472','#ffd551','#42e78e','#c5d5df'],RGB=['255,82,96','255,213,81','66,231,142'],ZONES=['CLOSE','MID','FAR','OUT OF REACH'];
  const MODEL=1.05,TAU=Math.PI*2,reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const face=id=>'../latest-main/assets/faces/'+id+'.webp?v=meshy26-face-1',last=n=>({'LeBron James':'LeBron','Shaquille O\'Neal':'Shaq','A\'ja Wilson':'A\'ja','Odell Beckham Jr.':'Odell','Yao Ming':'Yao','Coco Gauff':'Coco','Serena Williams':'Serena'})[n]||n.replace(/ (Jr\.?|Junior)$/,'').split(' ').slice(n.includes('van Dijk')?1:-1).join(' ');
+ const face=id=>'../latest-main/assets/faces/'+id+'.webp?v=meshy26-face-2',last=n=>({'LeBron James':'LeBron','Shaquille O\'Neal':'Shaq','A\'ja Wilson':'A\'ja','Odell Beckham Jr.':'Odell','Yao Ming':'Yao','Coco Gauff':'Coco','Serena Williams':'Serena'})[n]||n.replace(/ (Jr\.?|Junior)$/,'').split(' ').slice(n.includes('van Dijk')?1:-1).join(' ');
  const known=id=>ROSTER.some(a=>a.id===id),saved=(()=>{try{return JSON.parse(localStorage.getItem('jayo-live-2v2'))||{};}catch{return {};}})();
  const START=['men-basketball-stephen-curry','men-soccer-erling-haaland','men-basketball-lebron-james','men-cricket-virat-kohli'];
  const set={ids:saved.ids?.length===4&&saved.ids.every(known)?saved.ids:START,scale:[1.5,1.75,2.2].includes(saved.scale)?saved.scale:1.5,arena:saved.arena||'sunstone'};

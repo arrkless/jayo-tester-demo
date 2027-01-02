@@ -96,6 +96,13 @@
    if(f.rec){const r=f.rec;c.beginPath();ring(c,f.x,f.z,1.15,-TAU/4,-TAU/4+TAU*clamp(r.got/r.goal,.02,1));c.strokeStyle='#8dfff0';c.lineWidth=5;c.stroke();}
    if(target){for(let i=0;i<4;i++){c.beginPath();ring(c,f.x,f.z,1.35,i*TAU/4+now/1400+.3,i*TAU/4+now/1400+1.1);c.strokeStyle='#fff';c.lineWidth=3.5;c.stroke();}}
   }
+  // The no-pass zone around each opponent, drawn as in the game: thin grey ring, soft stripes.
+  if(me)for(const f of sim.foes(me)){
+   const box=[0,1,2,3].map(i=>project(f.x+JAYOLive.live.foeGap*Math.cos(i*TAU/4),f.z+JAYOLive.live.foeGap*Math.sin(i*TAU/4))),l=box[2].x,r=box[0].x,t=box[3].y,b=box[1].y,H=b-t;
+   c.save();c.beginPath();ring(c,f.x,f.z,JAYOLive.live.foeGap);c.save();c.clip();c.fillStyle='#20262e38';c.fillRect(l-4,t-4,r-l+8,H+8);
+   c.strokeStyle='#c3cad24d';c.lineWidth=2;c.beginPath();for(let x=l-H-11;x<r+11;x+=11){c.moveTo(x,b+4);c.lineTo(x+H+8,t-4);}c.stroke();c.restore();
+   c.beginPath();ring(c,f.x,f.z,JAYOLive.live.foeGap);c.strokeStyle='#10151b59';c.lineWidth=4;c.stroke();c.strokeStyle='#c3cad2a6';c.lineWidth=2;c.stroke();c.restore();
+  }
   for(const s of sim.shots){
    const ours=s.f.side==='us',left=clamp(1-s.t/s.flight,0,1),mine=me&&!ours&&sim.dist(me,s.spot)<=s.r;
    c.beginPath();ring(c,s.spot.x,s.spot.z,s.r);
@@ -109,8 +116,25 @@
  // ---- Fighters ----
  const turnTo=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
  function startClip(f,clip,speed=1,t=0){const l=looks.get(f),m=models.get(f.id);if(!m.clips[clip])return;l.from=l.shown;l.blend=0;l.clip=clip;l.t=t;l.speed=speed;}
+ // Some attacks run or leap forward inside the animation (Bolt: 3.5u). How far the body is from its mark, in the arena.
+ const marks=new Map();
+ function travel(m,values,yaw){
+  let k=marks.get(m);if(!k){const rest=lineup.pose(m,m.clips.Idle,0),at=m.j.nodes.map((n,i)=>/^(root|pelvis)$/i.test(n.name||'')?i:-1).filter(i=>i>=0);marks.set(m,k={at,rest});}
+  let x=0,z=0;for(const i of k.at){x+=values[i].translation[0]-k.rest[i].translation[0];z+=values[i].translation[2]-k.rest[i].translation[2];}
+  const c=Math.cos(yaw),s=Math.sin(yaw);return {x:(x*c+z*s)*MODEL,z:(z*c-x*s)*MODEL};
+ }
+ // The body stays out of the no-pass zone too: an attack plays shorter when there is no room for the run.
+ function holdBack(list){
+  const k=list.map(()=>1),gap=(i,j,u)=>Math.hypot(list[i].f.x+list[i].x*k[i]*u-list[j].f.x-list[j].x*k[j]*u,list[i].f.z+list[i].z*k[i]*u-list[j].f.z-list[j].z*k[j]*u);
+  for(let pass=0;pass<4;pass++)for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+   const a=list[i].f,b=list[j].f;if(!sim.alive(a)||!sim.alive(b))continue;const need=Math.min(a.side===b.side?JAYOLive.live.mateGap:JAYOLive.live.foeGap,gap(i,j,0));if(gap(i,j,1)>=need-1e-3)continue;
+   let lo=0,hi=1;for(let n=0;n<14;n++){const u=(lo+hi)/2;if(gap(i,j,u)>=need-1e-3)lo=u;else hi=u;}k[i]*=lo;k[j]*=lo;
+  }
+  bodies=list.map((a,i)=>({f:a.f,x:a.f.x+a.x*k[i],z:a.f.z+a.z*k[i]}));return k;
+ }
+ let bodies=[];
  function drawFighters(dt,now){
-  const items=[];
+  const items=[],leaps=[];
   for(const f of sim.all){
    const l=looks.get(f),m=models.get(f.id),v=Math.hypot(f.vx,f.vz),moving=sim.alive(f)&&v>.5,clip=m.clips[l.clip];
    if(l.clip!=='Idle'){
@@ -130,8 +154,10 @@
    }else{l.run=0;values=lineup.pose(m,clip,Math.min(l.t,clip.duration));}
    if(l.from&&l.blend<1)values=lineup.blendPose(l.from,values,l.blend);else l.from=null;
    l.shown=values;l.flash=Math.max(0,(l.flash||0)-dt*4);
+   leaps.push({f,...travel(m,values,l.yaw)});
    items.push({model:m,values,clip:name,clipTime:time,x:f.x/MODEL,z:f.z/MODEL,yaw:l.yaw,dim:sim.alive(f)||l.win?0:.35,flash:l.flash});
   }
+  holdBack(leaps).forEach((k,i)=>{const a=leaps[i];items[i].x-=a.x*(1-k)/MODEL;items[i].z-=a.z*(1-k)/MODEL;});
   lineup.worldDraw(items,matrix(),[cam.x/MODEL,cam.ch/MODEL,(cam.z+cam.d)/MODEL],view.w,view.h,Math.min(devicePixelRatio||1,view.w<760?1.75:2));
  }
  function drawBalls(){
@@ -258,5 +284,5 @@
   if(!playing)return;requestAnimationFrame(frame);if(window.JAYOLiveTest.held){lastT=0;return;}const dt=lastT?Math.min(.1,(now-lastT)/1000):0;lastT=now;if(paused){drawPanels();return;}
   const t0=performance.now();acc+=dt;while(acc>=1/60){acc-=1/60;sim.step(1/60);}happen();draw(dt,now);perf.push([dt*1000,performance.now()-t0]);if(perf.length>240)perf.shift();
  }
- window.JAYOLiveTest={get sim(){return sim;},get cam(){return cam;},project,perf,set,pause,draw,held:false,clips:id=>Object.keys(models.get(id)?.clips||{}),advance(dt){for(let i=Math.round(dt*60);i>0;i--)sim.step(1/60);happen();draw(dt,performance.now());}};
+ window.JAYOLiveTest={get sim(){return sim;},get bodies(){return bodies;},get cam(){return cam;},project,perf,set,pause,draw,held:false,clips:id=>Object.keys(models.get(id)?.clips||{}),advance(dt){for(let i=Math.round(dt*60);i>0;i--)sim.step(1/60);happen();draw(dt,performance.now());}};
 })();

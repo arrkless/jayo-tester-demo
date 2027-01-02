@@ -15,29 +15,29 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // tests/pedestal-center.cjs checks these, and prints them for a new fighter with PRINT=1.
  // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
  const STAND={
-"women-tennis-serena-williams":{"az":-0.28,"feet":[0.018,0,0.041],"reach":[.68,.80,2.99]},
+"women-tennis-serena-williams":{"az":-0.28,"feet":[0.018,0,0.041],"reach":[.68,.80,3.07]},
 "men-basketball-yao-ming":{"az":-0.28,"feet":[0.015,0,0.053],"reach":[1.09,.67,3.78]},
 "men-cricket-jasprit-bumrah":{"az":-0.28,"feet":[0.027,0,0.054],"reach":[.81,.54,3.11]},"men-baseball-aaron-judge":{"az":-0.28,"feet":[-0.086,0,-0.075],"reach":[.57,.61,4.09]},"men-baseball-mookie-betts":{"az":-0.28,"feet":[-0.093,0,-0.037],"reach":[.58,.57,3.76]},"men-gridiron-odell-beckham-jr":{"az":-0.28,"feet":[-0.009,0,-0.132],"reach":[.88,1.02,3.02]},
   [HAALAND]:{az:-.30,feet:[0.0046,0,0.0357],reach:[1.02,1.02,3.27]},
   'women-tennis-coco-gauff':{az:-.34,feet:[0.1526,0,0.136],reach:[1.78,1.10,3.25]},
   'men-tennis-carlos-alcaraz':{az:-.34,feet:[0.1542,0,0.036],reach:[1.30,.87,3.18]},
   'men-basketball-lebron-james':{az:-.12,feet:[0.0445,0,0.0216],reach:[1.10,.90,3.45]},
-  'men-soccer-virgil-van-dijk':{az:-.30,feet:[0.0199,0,0.0236],reach:[.8,.7,3.13]},
+  'men-soccer-virgil-van-dijk':{az:-.30,feet:[0.0199,0,0.0236],reach:[0.8,0.7,3.21]},
   [VIRAT]:{az:.12,feet:[0.092,0,0.0251],reach:[2.34,1.20,4.23]},
   'men-soccer-gianluigi-donnarumma':{az:.30,feet:[0.0023,0,-0.0183],reach:[1.60,1.60,3.2]},
-  'men-soccer-cristiano-ronaldo':{az:.24,feet:[-0.0182,0,0.0129],reach:[1.1,1,3.72]},
-  'men-soccer-lionel-messi':{az:-.30,feet:[0.0498,0,0.0784],reach:[1.21,1.27,3.12]},
-  'men-gridiron-saquon-barkley':{az:-.30,feet:[0.0169,0,0.0323],reach:[.78,1.30,3.16]},
+  'men-soccer-cristiano-ronaldo':{az:.24,feet:[-0.0182,0,0.0129],reach:[0.96,1,3.72]},
+  'men-soccer-lionel-messi':{az:-.30,feet:[0.0498,0,0.0784],reach:[1.21,1.14,3.12]},
+  'men-gridiron-saquon-barkley':{az:-.30,feet:[0.0169,0,0.0323],reach:[0.78,1.3,3.29]},
   'men-gridiron-travis-kelce':{az:-.30,feet:[0.015,0,0.076],reach:[.9,1.17,3.22]},
-  'men-gridiron-tom-brady':{az:-.30,feet:[0.0369,0,0.0314],reach:[.82,.92,3.2]},
+  'men-gridiron-tom-brady':{az:-.30,feet:[0.0369,0,0.0314],reach:[0.82,0.92,3.25]},
   'men-tennis-rafael-nadal':{az:.34,feet:[-0.1068,0,0.0188],reach:[.90,1.25,3.4]},
   'men-basketball-stephen-curry':{az:-.16,feet:[0.0216,0,0.0099],reach:[.96,.93,3.24]},
-  'women-basketball-aja-wilson':{az:-.16,feet:[0.0189,0,0.0525],reach:[.8,.9,3.25]},
-  'men-basketball-shaquille-oneal':{az:-.16,feet:[0.0143,0,0.0175],reach:[1.1,1.1,3.23]},
+  'women-basketball-aja-wilson':{az:-.16,feet:[0.0189,0,0.0525],reach:[0.8,0.78,3.25]},
+  'men-basketball-shaquille-oneal':{az:-.16,feet:[0.0143,0,0.0175],reach:[1.1,1.1,3.28]},
   'men-baseball-shohei-ohtani':{az:.32,feet:[-0.0936,0,0.0202],reach:[1.55,.82,3.24]}
 
   ,'women-track-shacarri-richardson':{az:-.20,feet:[0.0211,0,0.0692],reach:[.71,.90,3.32]},
-  'men-track-usain-bolt':{az:-.20,feet:[0.0145,0,0.0274],reach:[.70,.91,3.12]},
+  'men-track-usain-bolt':{az:-.20,feet:[0.0145,0,0.0274],reach:[0.7,0.91,3.17]},
   'men-golf-tiger-woods':{az:-.22,feet:[0.007,0,0.011],reach:[2.28,.75,3.14]}
  };
  let arena=JAYO_ACTIVE_ARENA,step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();

@@ -38,7 +38,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
 
   ,'women-track-shacarri-richardson':{az:-.20,feet:[0.0211,0,0.0692],reach:[.71,.90,3.32]},
   'men-track-usain-bolt':{az:-.20,feet:[0.0145,0,0.0274],reach:[.70,.91,3.12]},
-  'men-golf-tiger-woods':{az:-.22,feet:[0.0072,0,-0.1154],reach:[2.29,.77,3.59]}
+  'men-golf-tiger-woods':{az:-.22,feet:[0.007,0,0.011],reach:[2.28,.75,3.14]}
  };
  let arena=JAYO_ACTIVE_ARENA,step='opponent',view=null,models={},resolve=null,raf=0,last=0,pickedAt=0,lift={},pull={},loading=new Set();
 
@@ -248,7 +248,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function choose(id){
   picked=want[active]=id;const a=athlete(id);
   for(const c of cards){const on=c.dataset.id===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;}
-  for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='assets/faces/'+has+'.webp?v='+(['men-baseball-aaron-judge','men-baseball-mookie-betts','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr','men-gridiron-travis-kelce','men-basketball-yao-ming'].includes(has)?'meshy26-face-1':has==='men-golf-tiger-woods'?'tiger-stance-1':'master18-1');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
+  for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='assets/faces/'+has+'.webp?v='+(['men-baseball-aaron-judge','men-baseball-mookie-betts','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr','men-gridiron-travis-kelce','men-basketball-yao-ming'].includes(has)?'meshy26-face-1':has==='men-golf-tiger-woods'?'meshy26-tiger-1':'master18-1');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
   who.firstElementChild.textContent=a.name;const subtitle=who.lastElementChild,isTennis=a.sport==='tennis';subtitle.textContent=isTennis?'':(a.playstyle || a.role);subtitle.style.display=isTennis?'none':'';
   [...dots.children].forEach((d,i)=>d.classList.toggle('on',i===index()));
   [...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===sportOf(id));b.setAttribute('aria-pressed',i===sportOf(id));});revealSport(sportOf(id));updateEdition();

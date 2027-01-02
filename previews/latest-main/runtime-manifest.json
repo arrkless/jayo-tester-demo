@@ -63,15 +63,15 @@
       "runtimeID": "men-basketball-shaquille-oneal",
       "name": "Shaquille_ONeal",
       "file": "Shaquille_ONeal.glb.pack",
-      "bytes": 2859769,
-      "sha256": "fbb320e8be6559f38f6ab4e76093081f45aaf10efb779407fb2f2be842313ba4"
+      "bytes": 3000107,
+      "sha256": "8f6b0610f2e5f3ed57394e0f0b6c744bdd14cbb1c815f216530a0b3493e5d1ea"
     },
     {
       "runtimeID": "men-basketball-stephen-curry",
       "name": "Stephen_Curry",
       "file": "Stephen_Curry.glb.pack",
-      "bytes": 2735956,
-      "sha256": "d1f6cc536b9465d244f6abad01caa2570f339e716eb788804129b09b4d020e0d"
+      "bytes": 2878842,
+      "sha256": "0cbbf45b61f55fabf2075cef6267ff9b9d3fc0b25a4317f8543dcdd361697f7e"
     },
     {
       "runtimeID": "men-tennis-carlos-alcaraz",
@@ -98,8 +98,8 @@
       "runtimeID": "men-gridiron-saquon-barkley",
       "name": "Saquon_Barkley",
       "file": "Saquon_Barkley.glb.pack",
-      "bytes": 2615961,
-      "sha256": "ab851db51d82b8b0010eb1e54fe4f83108770335205d961b2c3f05ad10c2f487"
+      "bytes": 2698127,
+      "sha256": "54f6dd87bfa2e4fefa1e82cfd5c14fdb0227b99655062f381672bd40adbe8002"
     },
     {
       "runtimeID": "men-gridiron-tom-brady",
@@ -133,8 +133,8 @@
       "runtimeID": "men-golf-tiger-woods",
       "name": "Tiger_Woods",
       "file": "Tiger_Woods.glb.pack",
-      "bytes": 1855485,
-      "sha256": "e4e0833ed25281350a9e5595e4c64dbd5f513d87bbe85f9a60f54effaff896a6"
+      "bytes": 2223838,
+      "sha256": "753128bb22d28c69b001e84296d837c84fc0751130546ce5e255e992bc812dc5"
     },
     {
       "runtimeID": "men-gridiron-travis-kelce",
@@ -470,7 +470,7 @@
   "loadingOptimization": {
     "version": "fast-select-1",
     "previewCount": 21,
-    "previewBytes": 285540,
+    "previewBytes": 299328,
     "previews": [
       {
         "id": "women-basketball-aja-wilson",
@@ -643,13 +643,13 @@
       {
         "id": "men-golf-tiger-woods",
         "file": "men-golf-tiger-woods.webp",
-        "bytes": 9264,
-        "sha256": "daf41ada3f31b7837a82f7511709c70c0e0aa0c910db8b1999a89a43244c8fab",
+        "bytes": 23052,
+        "sha256": "2091f2548f3e43881646eb5914044f7e96ca0c79810dd982fc7621edb5abcdda",
         "bounds": [
-          143,
-          79,
+          138,
+          96,
           340,
-          466
+          475
         ]
       },
       {
@@ -898,7 +898,7 @@
     }
   },
   "selectionMobile": {
-    "version": "meshy26-upright-v2",
+    "version": "meshy26-tiger-v3",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
@@ -1012,14 +1012,15 @@
         {
           "id": "men-golf-tiger-woods",
           "file": "assets/previews/men-golf-tiger-woods.webp",
-          "bytes": 21278,
-          "sha256": "15a8fff43ca0ad972d681aed45e7837d687b51d29c9db7ee589d2c90eb77f934",
+          "bytes": 23052,
+          "sha256": "2091f2548f3e43881646eb5914044f7e96ca0c79810dd982fc7621edb5abcdda",
           "bounds": [
-            140,
-            77,
-            343,
-            469
-          ]
+            138,
+            96,
+            340,
+            475
+          ],
+          "version": "meshy26-tiger-1"
         },
         {
           "id": "men-gridiron-odell-beckham-jr",
@@ -1282,6 +1283,12 @@
           "file": "assets/faces/men-gridiron-travis-kelce.webp",
           "bytes": 7102,
           "sha256": "7dcb4ec359fb24740503313466e0418ba66106049031b1c4c9e0f4f9950a5178"
+        },
+        {
+          "id": "men-golf-tiger-woods",
+          "file": "assets/faces/men-golf-tiger-woods.webp",
+          "bytes": 6696,
+          "sha256": "2ef91f8c3e4aba471506c668e6c08dbb5c8239a58a1941546317bb1dc918984e"
         }
       ]
     },

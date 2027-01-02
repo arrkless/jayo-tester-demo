@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), wait=ms=>new Promise(r=>setTimeout(r,ms)), pick=a=>a[Math.floor(Math.random()*a.length)];
 const find=id=>ROSTER.find(x=>x.id===id), asset=a=>'../latest-main/assets/fighters/'+a.id+'.png?v=meshy26-1', arenaAsset=a=>'../latest-main/assets/arenas/'+a.id+'.webp?v=5';
 // Reuse the existing lightweight selector art for the battle HUD.
-const faceAsset=a=>'faces/'+a.id+'.webp?v='+(['men-baseball-aaron-judge','men-baseball-mookie-betts','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr','men-gridiron-travis-kelce','men-basketball-yao-ming'].includes(a.id)?'centered-2':a.id==='men-golf-tiger-woods'?'centered-1':'centered-1');
+const faceAsset=a=>'faces/'+a.id+'.webp?v='+(['men-baseball-aaron-judge','men-baseball-mookie-betts','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr','men-gridiron-travis-kelce','men-basketball-yao-ming'].includes(a.id)?'centered-2':a.id==='men-golf-tiger-woods'?'centered-3':'centered-1');
 const STARTER='men-soccer-erling-haaland',defaultIds=[STARTER,'men-basketball-stephen-curry','men-tennis-rafael-nadal'], rivals=['men-cricket-virat-kohli','women-tennis-coco-gauff','men-gridiron-tom-brady'];
 // Hosted exhibition: both fighters are picked on the choose screen (select.js), everyone rated 8. defaultIds[0] is the player's.
 let selectedEditionId=null;

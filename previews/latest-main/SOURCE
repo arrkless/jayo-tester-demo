@@ -1,5 +1,5 @@
-Private source: arrkless/jayobattle main commit 0fb052b (same game code as 1d0c396)
-Includes the practice-to-battle fix (jayobattle PR #57), randomized knockouts (#56) and injury locomotion (#55).
+Private source: arrkless/jayobattle main commit d97e982
+Includes the practice-to-battle fix (#57), mild limp pace and Recover for hurt fighters (#59), randomized knockouts (#56) and injury locomotion (#55).
 Shipping mirror: previews/latest-main
 Includes all five V15 arenas and the 26-athlete runtime.
 Left out on purpose: __admin-animation-previews (private).

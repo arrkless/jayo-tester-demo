@@ -13,7 +13,7 @@ const JAYOLive=(()=>{
   lockAt:.42,                             // share of the flight in which a shot still follows its target
   blast:1.05,blastUltimate:1.45,          // red circle on the floor
   charge:{deal:20,take:8,dodge:12},       // ultimate charge
-  foeGap:2.5,mateGap:1.7,                 // nobody can stand inside an opponent's closest circle
+  foeGap:2.5,mateGap:1.7,                 // no-pass zone: nobody gets closer to an opponent, as in the game; teammates only don't overlap
   autoHold:.35,                           // the automatic pick can't change more often than this
   targetGrace:2,                          // a target you tapped is kept this long after leaving your reach
   clock:180
@@ -111,6 +111,19 @@ const JAYOLive=(()=>{
    f.act=null;events.push({type:'release',f,m});
   }
   function inside(p){const d=Math.hypot(p.x,p.z),r=R-.45;if(d>r){p.x*=r/d;p.z*=r/d;}}
+  // No-pass zone. Each step ends outside everyone's zone, or it isn't taken: you slide around the edge, and nobody is pushed.
+  const room=(a,b)=>a.side===b.side?live.mateGap:live.foeGap;
+  function walk(f,dt){
+   const p={x:f.x+f.vx*dt,z:f.z+f.vz*dt},near=all.filter(o=>o!==f&&alive(o));inside(p);
+   const clear=()=>near.every(o=>dist(p,o)>=Math.min(room(f,o),dist(f,o))-1e-9);
+   for(let i=0;i<6&&!clear();i++){
+    for(const o of near){const d=dist(p,o),r=room(f,o)+1e-6;if(d<r){let x=p.x-o.x,z=p.z-o.z;if(d<1e-6){x=f.x-o.x||1;z=f.z-o.z;}const n=Math.hypot(x,z);p.x=o.x+x/n*r;p.z=o.z+z/n*r;
+     // Walking straight at the middle of a zone: pick a side instead of stopping dead.
+     const q=Math.hypot(f.vx,f.vz);if(q>.5&&(f.vx*-x+f.vz*-z)/(n*q)>.97){const k=q*dt*.5*(o.slot?1:-1);p.x+=-z/n*k;p.z+=x/n*k;}}}
+    inside(p);
+   }
+   if(clear()){f.x=p.x;f.z=p.z;}else f.vx=f.vz=0;
+  }
   function land(s){
    const hit=foes(s.f).filter(o=>dist(o,s.spot)<=s.r);
    for(const o of hit){
@@ -162,11 +175,9 @@ const JAYOLive=(()=>{
      }
     }
     const speed=f.speed*(f.act?live.windupMove:1)*(f.stun>0?.35:1),ease=1-Math.exp(-dt*14);
-    f.vx+=(go.x*speed-f.vx)*ease;f.vz+=(go.z*speed-f.vz)*ease;f.x+=f.vx*dt;f.z+=f.vz*dt;inside(f);
+    f.vx+=(go.x*speed-f.vx)*ease;f.vz+=(go.z*speed-f.vz)*ease;walk(f,dt);
     if(f.act){f.act.t+=dt;if(!alive(f.act.target)){f.act=null;f.busy=.1;}else if(f.act.t>=f.act.windup)release(f);}
    }
-   const up=all.filter(alive);
-   for(let i=0;i<up.length;i++)for(let j=i+1;j<up.length;j++){const a=up[i],b=up[j],min=a.side===b.side?live.mateGap:live.foeGap,d=dist(a,b);if(d<min){const k=(min-d)/2,ux=d>.01?(b.x-a.x)/d:1,uz=d>.01?(b.z-a.z)/d:0;a.x-=ux*k;a.z-=uz*k;b.x+=ux*k;b.z+=uz*k;inside(a);inside(b);}}
    for(const s of shots){
     s.t+=dt;
     if(!s.locked){

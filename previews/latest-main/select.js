@@ -16,8 +16,8 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  // reach: how far their intro goes left, right and up, so the view can pull back enough to show all of it (tests/intros.cjs).
  const STAND={
 "women-tennis-serena-williams":{"az":-0.28,"feet":[0.018,0,0.041],"reach":[.68,.80,2.99]},
-"men-basketball-yao-ming":{"az":-0.28,"feet":[0.013,0,0.063],"reach":[1.29,.73,3.78]},
-"men-cricket-jasprit-bumrah":{"az":-0.28,"feet":[0.0305,0,0.0301],"reach":[0.85,0.6,3.15]},"men-baseball-aaron-judge":{"az":-0.28,"feet":[-0.0982,0,-0.0179],"reach":[0.62,0.64,4.12]},"men-baseball-mookie-betts":{"az":-0.28,"feet":[-0.0828,0,-0.0447],"reach":[0.6,0.61,3.8]},"men-gridiron-odell-beckham-jr":{"az":-0.28,"feet":[-0.0117,0,-0.1331],"reach":[0.99,1.19,3.14]},
+"men-basketball-yao-ming":{"az":-0.28,"feet":[0.015,0,0.053],"reach":[1.09,.67,3.78]},
+"men-cricket-jasprit-bumrah":{"az":-0.28,"feet":[0.027,0,0.054],"reach":[.81,.54,3.11]},"men-baseball-aaron-judge":{"az":-0.28,"feet":[-0.086,0,-0.075],"reach":[.57,.61,4.09]},"men-baseball-mookie-betts":{"az":-0.28,"feet":[-0.093,0,-0.037],"reach":[.58,.57,3.76]},"men-gridiron-odell-beckham-jr":{"az":-0.28,"feet":[-0.009,0,-0.132],"reach":[.88,1.02,3.02]},
   [HAALAND]:{az:-.30,feet:[0.0046,0,0.0357],reach:[1.02,1.02,3.27]},
   'women-tennis-coco-gauff':{az:-.34,feet:[0.1526,0,0.136],reach:[1.78,1.10,3.25]},
   'men-tennis-carlos-alcaraz':{az:-.34,feet:[0.1542,0,0.036],reach:[1.30,.87,3.18]},
@@ -28,7 +28,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
   'men-soccer-cristiano-ronaldo':{az:.24,feet:[-0.0182,0,0.0129],reach:[1.1,1,3.72]},
   'men-soccer-lionel-messi':{az:-.30,feet:[0.0498,0,0.0784],reach:[1.21,1.27,3.12]},
   'men-gridiron-saquon-barkley':{az:-.30,feet:[0.0169,0,0.0323],reach:[.78,1.30,3.16]},
-  'men-gridiron-travis-kelce':{az:-.30,feet:[0.0225,0,0.0148],reach:[.94,1.27,3.14]},
+  'men-gridiron-travis-kelce':{az:-.30,feet:[0.015,0,0.076],reach:[.9,1.17,3.22]},
   'men-gridiron-tom-brady':{az:-.30,feet:[0.0369,0,0.0314],reach:[.82,.92,3.2]},
   'men-tennis-rafael-nadal':{az:.34,feet:[-0.1068,0,0.0188],reach:[.90,1.25,3.4]},
   'men-basketball-stephen-curry':{az:-.16,feet:[0.0216,0,0.0099],reach:[.96,.93,3.24]},
@@ -248,7 +248,7 @@ const VIRAT='men-cricket-virat-kohli',calm=matchMedia('(prefers-reduced-motion: 
  function choose(id){
   picked=want[active]=id;const a=athlete(id);
   for(const c of cards){const on=c.dataset.id===id;c.setAttribute('aria-checked',on);c.tabIndex=on?0:-1;}
-  for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='assets/faces/'+has+'.webp?v='+(['men-baseball-aaron-judge','men-baseball-mookie-betts','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr'].includes(has)?'posed-face-4':has==='men-golf-tiger-woods'?'tiger-stance-1':'master18-1');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
+  for(const b of boxes){const slot=b.dataset.slot,on=slot===active,has=holds(slot),img=b.querySelector('img'),src='assets/faces/'+has+'.webp?v='+(['men-baseball-aaron-judge','men-baseball-mookie-betts','men-cricket-jasprit-bumrah','men-gridiron-odell-beckham-jr','men-gridiron-travis-kelce','men-basketball-yao-ming'].includes(has)?'meshy26-face-1':has==='men-golf-tiger-woods'?'tiger-stance-1':'master18-1');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(img.getAttribute('src')!==src)img.src=src;b.querySelector('b').textContent=cardOf(has).querySelector('.sel-name b').textContent;}
   who.firstElementChild.textContent=a.name;const subtitle=who.lastElementChild,isTennis=a.sport==='tennis';subtitle.textContent=isTennis?'':(a.playstyle || a.role);subtitle.style.display=isTennis?'none':'';
   [...dots.children].forEach((d,i)=>d.classList.toggle('on',i===index()));
   [...tabs.children].forEach((b,i)=>{b.classList.toggle('on',i===sportOf(id));b.setAttribute('aria-pressed',i===sportOf(id));});revealSport(sportOf(id));updateEdition();

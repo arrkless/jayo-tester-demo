@@ -140,48 +140,36 @@
       "runtimeID": "men-gridiron-travis-kelce",
       "name": "Travis_Kelce",
       "file": "Travis_Kelce.glb.pack",
-      "bytes": 1844949,
-      "sha256": "745f7f39a0e0c5213383b319c1294806c74d86f6cde9d91101e489d028e4cf33"
+      "bytes": 1705334,
+      "sha256": "4fe7baccec4b482ffe9a79884370a5e24e1bb62bf2d90c5633802baea31b0e78"
     },
     {
       "runtimeID": "men-cricket-jasprit-bumrah",
       "name": "Jasprit_Bumrah",
       "file": "Jasprit_Bumrah.glb.pack",
-      "bytes": 1495935,
-      "sha256": "e1b8eb67e66f7f1a12ddbf971cf7ccc3c43c8e72a8ffa79227aa7801ebb42ef5",
-      "correctiveFile": "Jasprit_Bumrah.jcm.pack",
-      "correctiveBytes": 6388,
-      "correctiveSHA256": "8ea6cc2e6f50f07ec737dfc1c10f16e432ba06504f76804ce7568e69ceeb8bb1"
+      "bytes": 1470243,
+      "sha256": "5427223c2da14be964abad3bc466b85b8add3e5674bc4c07d8ba2b05e00bb88e"
     },
     {
       "runtimeID": "men-baseball-aaron-judge",
       "name": "Aaron_Judge",
       "file": "Aaron_Judge.glb.pack",
-      "bytes": 1807072,
-      "sha256": "a4adfe07886382f9837009c08a479ecef2846cca06d6475f22174a0a72d28dc8",
-      "correctiveFile": "Aaron_Judge.jcm.pack",
-      "correctiveBytes": 55783,
-      "correctiveSHA256": "d17d918ade8f79bc8008a10dc6dbb29b940888c4e67e712dae6fe5ba3ae12523"
+      "bytes": 1915012,
+      "sha256": "0463323cd1eca4c47df2be356b85b332798eff53a8002e14eb674ac8f74471ae"
     },
     {
       "runtimeID": "men-baseball-mookie-betts",
       "name": "Mookie_Betts",
       "file": "Mookie_Betts.glb.pack",
-      "bytes": 1669644,
-      "sha256": "494875611853e4806da16731064b8e89a4170a474b03a73bdb4b921c8d7ed406",
-      "correctiveFile": "Mookie_Betts.jcm.pack",
-      "correctiveBytes": 65133,
-      "correctiveSHA256": "8c8d33d7d2a807df728643a479d87210f904710c5339093559616cf65478ef41"
+      "bytes": 1644533,
+      "sha256": "0fb930224c03280338d9d6245904cc46075607e81347b7fc5f2f24473fa39cef"
     },
     {
       "runtimeID": "men-gridiron-odell-beckham-jr",
       "name": "Odell_Beckham_Jr",
       "file": "Odell_Beckham_Jr.glb.pack",
-      "bytes": 1565091,
-      "sha256": "a52d3b85ce89a144695544ae48c75a917598124a6b0f0225bfa75383e6787242",
-      "correctiveFile": "Odell_Beckham_Jr.jcm.pack",
-      "correctiveBytes": 21839,
-      "correctiveSHA256": "9e4538c9d034eda6677c8074f53fa02adf2e15b3399213f5e3596e54a056c6d7"
+      "bytes": 1647619,
+      "sha256": "e0b0983869ed1ffbe31df6b2e941a9b56be9ef460c55252cd6866e64c4d418f3"
     },
     {
       "runtimeID": "women-tennis-serena-williams",
@@ -194,8 +182,8 @@
       "runtimeID": "men-basketball-yao-ming",
       "name": "Yao_Ming",
       "file": "Yao_Ming.glb.pack",
-      "bytes": 1693080,
-      "sha256": "07e3edc2f684166566f8277b7e829d56870971547d6697d24c949dccdc710b71"
+      "bytes": 1775231,
+      "sha256": "2643111df687fcbdb5dc1a348fbc7648424e49cedd8f0b728b22751414bddbd4"
     }
   ],
   "rigSkinRepair": {
@@ -482,7 +470,7 @@
   "loadingOptimization": {
     "version": "fast-select-1",
     "previewCount": 21,
-    "previewBytes": 285120,
+    "previewBytes": 285540,
     "previews": [
       {
         "id": "women-basketball-aja-wilson",
@@ -731,13 +719,13 @@
       {
         "id": "men-basketball-yao-ming",
         "file": "men-basketball-yao-ming.webp",
-        "bytes": 23662,
-        "sha256": "b8ac7ae55bb295c7f4b3452e7f8ff670bd1726171c5880dad3a08c3134fcf4a5",
+        "bytes": 24082,
+        "sha256": "1d463f6bb2e0c7d7d0e1f1b691579dd35afcf4b46cb74dc744debbc4454a6090",
         "bounds": [
-          123,
-          63,
-          296,
-          600
+          175,
+          59,
+          331,
+          475
         ],
         "dimensions": [
           430,
@@ -910,7 +898,7 @@
     }
   },
   "selectionMobile": {
-    "version": "roster26-foundations-anatomy-v3",
+    "version": "meshy26-upright-v2",
     "mobileDprMoving": 1,
     "mobileDprSettled": 1.5,
     "battleAssetsUnchanged": true,
@@ -925,26 +913,28 @@
         {
           "id": "men-baseball-aaron-judge",
           "file": "assets/previews/men-baseball-aaron-judge.webp",
-          "bytes": 21102,
-          "sha256": "05e7fd53f27434c0ee0dec45e54faade68f40f05dc69b3344184722112aac224",
+          "bytes": 21948,
+          "sha256": "8daec7f6a7b883017ae3d71e009aa02e4a04e91807d02c6cf7e987b78fdce870",
           "bounds": [
-            181,
-            13,
-            317,
-            471
-          ]
+            180,
+            33,
+            319,
+            481
+          ],
+          "version": "meshy26-remake-1"
         },
         {
           "id": "men-baseball-mookie-betts",
           "file": "assets/previews/men-baseball-mookie-betts.webp",
-          "bytes": 18000,
-          "sha256": "b46023cf8108dbdccdc29a3723ce6b977166015658b52747112be49840a5e738",
+          "bytes": 18170,
+          "sha256": "6f7d37fb5e8fffb77e7f38b171f0f546d166c6a456cdb7ed9de18f8109f80ec3",
           "bounds": [
-            180,
-            51,
-            312,
-            472
-          ]
+            182,
+            69,
+            313,
+            482
+          ],
+          "version": "meshy26-remake-1"
         },
         {
           "id": "men-baseball-shohei-ohtani",
@@ -997,14 +987,15 @@
         {
           "id": "men-cricket-jasprit-bumrah",
           "file": "assets/previews/men-cricket-jasprit-bumrah.webp",
-          "bytes": 10202,
-          "sha256": "ab189197bfdf372092de26e5481dda5ddddd81954e5f8261cf9670ed54cccba8",
+          "bytes": 19958,
+          "sha256": "3fc4399a9b7f7853a18fddd17ac8bbb3630928d2f557985a1f927e4a794e0665",
           "bounds": [
-            149,
-            87,
+            148,
+            100,
             362,
-            466
-          ]
+            476
+          ],
+          "version": "meshy26-remake-1"
         },
         {
           "id": "men-cricket-virat-kohli",
@@ -1033,14 +1024,15 @@
         {
           "id": "men-gridiron-odell-beckham-jr",
           "file": "assets/previews/men-gridiron-odell-beckham-jr.webp",
-          "bytes": 18934,
-          "sha256": "c23af991f0f585d0c1ae987258b51f4fac86051b9749f25121807eb7f64f23aa",
+          "bytes": 20060,
+          "sha256": "99918491340ce52ee6822e804edc9510539990c31d1253a98bc46319c9e057d2",
           "bounds": [
-            185,
-            99,
-            326,
-            469
-          ]
+            188,
+            114,
+            327,
+            475
+          ],
+          "version": "meshy26-remake-1"
         },
         {
           "id": "men-gridiron-saquon-barkley",
@@ -1069,14 +1061,15 @@
         {
           "id": "men-gridiron-travis-kelce",
           "file": "assets/previews/men-gridiron-travis-kelce.webp",
-          "bytes": 22350,
-          "sha256": "243953452d48190cf6da70a68c5651b87e2d9f6f06cbf08cb57d69fcd6622f97",
+          "bytes": 24896,
+          "sha256": "89f2266e0703a672fea343e1f869ec84a4c8915eaac43e956ed6191701c5db09",
           "bounds": [
-            136,
-            78,
-            364,
-            469
-          ]
+            133,
+            85,
+            367,
+            478
+          ],
+          "version": "meshy26-remake-1"
         },
         {
           "id": "men-soccer-cristiano-ronaldo",
@@ -1228,43 +1221,43 @@
         {
           "id": "men-basketball-yao-ming",
           "file": "assets/previews/men-basketball-yao-ming.webp",
-          "bytes": 11476,
-          "sha256": "550dc2c75855b8b94f985bb16ff7ee9be85ccc6f1775ab4cab954bc0fac727ba",
+          "bytes": 24082,
+          "sha256": "1d463f6bb2e0c7d7d0e1f1b691579dd35afcf4b46cb74dc744debbc4454a6090",
           "bounds": [
-            182,
-            72,
-            325,
-            479
+            175,
+            59,
+            331,
+            475
           ],
           "width": 512,
           "height": 512,
-          "version": "meshy26-anatomy-1"
+          "version": "meshy26-remake-1"
         }
       ],
       "faces": [
         {
           "id": "men-baseball-aaron-judge",
           "file": "assets/faces/men-baseball-aaron-judge.webp",
-          "bytes": 7140,
-          "sha256": "61fecda7485c12aac81fbeff7576a2f49b27809fa8baa65107b0b5feb616ca40"
+          "bytes": 7502,
+          "sha256": "f0a8b61de98e0defdfcd4534545dec9692064609a73c5f4d0cbcd9ba63cfdd5b"
         },
         {
           "id": "men-baseball-mookie-betts",
           "file": "assets/faces/men-baseball-mookie-betts.webp",
-          "bytes": 7240,
-          "sha256": "b92efbd6f6956a4dcc8e3d520801786b83aaebc97bfa4d1732e174b33ffcf19f"
+          "bytes": 7940,
+          "sha256": "bbd23ed6af4b0f7dc06e32d5ca4ad4f972c8b7faff617566bdfb50f7aa6226b3"
         },
         {
           "id": "men-cricket-jasprit-bumrah",
           "file": "assets/faces/men-cricket-jasprit-bumrah.webp",
-          "bytes": 7158,
-          "sha256": "644ae912b6926941f2f5e00ab1cc96b00471e07dec50d9b4a6d0f54d82e140ba"
+          "bytes": 7544,
+          "sha256": "27d0739380024c27a7f45ac5a42543c1e7e37c6aabfeffe5ba2bfb525fd8b1be"
         },
         {
           "id": "men-gridiron-odell-beckham-jr",
           "file": "assets/faces/men-gridiron-odell-beckham-jr.webp",
-          "bytes": 7648,
-          "sha256": "333148718f1f6e6c25b80041bee0160a0c9c0bb782f8b70bbeb9cbaf40831173"
+          "bytes": 8142,
+          "sha256": "42f33a04e9d544d91f8c81f7c75def6466e12de2b46ccd79e84d6322f692c695"
         },
         {
           "id": "women-tennis-serena-williams",
@@ -1278,11 +1271,17 @@
         {
           "id": "men-basketball-yao-ming",
           "file": "assets/faces/men-basketball-yao-ming.webp",
-          "bytes": 5406,
-          "sha256": "b3176c0766676d18f1b9f905093861c6df9d4430cf0db92137fa891c15c44e1a",
-          "width": 176,
-          "height": 176,
+          "bytes": 7270,
+          "sha256": "3b4f3b2dd05d1ffee766aa229513aa68e46e0135e86c3263c9c41568590d1450",
+          "width": 180,
+          "height": 180,
           "version": "meshy26-1"
+        },
+        {
+          "id": "men-gridiron-travis-kelce",
+          "file": "assets/faces/men-gridiron-travis-kelce.webp",
+          "bytes": 7102,
+          "sha256": "7dcb4ec359fb24740503313466e0418ba66106049031b1c4c9e0f4f9950a5178"
         }
       ]
     },

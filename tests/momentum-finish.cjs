@@ -33,6 +33,6 @@ for(const mode of [1,3])for(const [title,p,e] of [['VICTORY!','100%','0%'],['DEF
 }
 M.reset(1);assert(!shell.classList.contains('match-complete'));assert(!panel.classList.contains('expanded'));assert(get('#probReview').hidden);assert.equal(button.textContent,'Expand');
 M.end(state(1),'DEFEAT');assert(get('#probReview').hidden);assert.equal(get('#probLow').textContent,'—','No fake historical estimate');assert.equal(get('#probFinal').textContent,'0%');
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8');assert(html.indexOf('id="probReview"')<html.indexOf('id="momentumPanel"'));assert.match(html,/momentum-ui\.js\?v=post-match-review-2/);
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');assert(html.indexOf('id="probReview"')<html.indexOf('id="momentumPanel"'));assert.match(html,/momentum-ui\.js\?v=balance26-1/);
 assert.match(fs.readFileSync(path.join(root,'battle-hud.css'),'utf8'),/\.arena-shell\.match-complete #timingPanel,\.arena-shell\.match-complete \.battle-panel\{display:none!important\}/);
 console.log('Post-match review: 1v1 and 3v3 victory, defeat, draw, actual rounded tie ranks, automatic review, late estimate, stale review, expand/collapse, show all, rematch reset passed.');

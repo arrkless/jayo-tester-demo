@@ -1,0 +1,15 @@
+/* Attack circles: the small circles on each attack button, and the distance label. */
+.arena-shell #moves .move.has-disc::before{content:"";flex:none;display:block;border-radius:50%}
+.arena-shell #moves .move.has-disc::before{background:var(--disc)}
+.arena-shell #moves .move.has-disc{position:relative}
+.arena-shell #moves .move.has-disc::before{position:absolute;left:5px;top:50%;width:28px;height:28px;transform:translateY(-50%);opacity:1;inset-inline-end:auto;bottom:auto}
+.arena-shell:not(.team-battle) #moves .attack-scroll .move.has-disc{padding-left:40px}
+@media(min-width:1001px) and (min-height:501px){
+ .arena-shell #moves .move.has-disc::before{width:46px;height:46px;left:8px}
+ .arena-shell:not(.team-battle) #moves .attack-scroll .move.has-disc{padding-left:60px}
+ .stage[data-team-size="1"]:not([data-win]):not([data-cine="portrait"]) #rangeStatus:not([hidden]){display:block!important;position:absolute;top:40px;left:50%;transform:translateX(-50%);z-index:10;pointer-events:none;padding:7px 14px;border-radius:20px;border:1px solid var(--range-color);background:#101b27e6;color:var(--range-color);font:850 15px/1.15 Inter,Arial,sans-serif;white-space:nowrap}
+}
+/* Phones: the distance label sits at the right. */
+@media(max-width:760px) and (orientation:portrait){.stage[data-team-size="1"]:not([data-win]):not([data-cine="portrait"]) #rangeStatus:not([hidden]){left:auto;right:8px;transform:none;padding:6px 10px;font-size:11px}}
+/* Phone: keep the distance pill clear of the PERFECT tag under the opponent's card. */
+@media(max-width:700px){.stage #rangeStatus{margin-top:16px}}

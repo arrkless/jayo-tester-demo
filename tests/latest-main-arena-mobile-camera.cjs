@@ -14,7 +14,7 @@ for(const id of ids){
    for(let j=0;j<24;j++)for(const d of [2.5,4,7.5,10,14]){
     const z=j*Math.PI/12,e={x:p.x+d*Math.cos(z),z:p.z+d*Math.sin(z)};if(Math.hypot(e.x,e.z)>8.2001)continue;
     const yaw=z+O.DUEL_ANGLE,f=O.lockedFrame(p,yaw,w,h,unit),P=O.lockedFlat(p,yaw,f);
-    assert(Math.abs(P.x-w*.24)<1e-6&&Math.abs(P.y-h*.85)<1e-6);
+    assert(Math.abs(P.x-w*.5)<1e-6&&Math.abs(P.y-h*(w<=h*3&&h<400&&w>h*1.5?.88:w<560?.70:.72))<1e-6);
     const occluded=C.flagshipOccludes(f,yaw,{p,e},b);occluded?hiddenTower++:visibleTower++;
     const cut=occluded||eligible.some(n=>n!==tower&&C.mask(f,yaw,{p,e},[n.extras.bounds]));cut?hidden++:clear++;cases++;
    }
@@ -50,7 +50,7 @@ for(const id of ids){
   for(let j=0;j<24;j++)for(const d of [2.5,4,7.5,10,14]){
    const z=j*Math.PI/12,e={x:p.x+d*Math.cos(z),z:p.z+d*Math.sin(z)};if(Math.hypot(e.x,e.z)>8.2001)continue;
    const yaw=z+O.DUEL_ANGLE,f=O.lockedFrame(p,yaw,w,h,unit),P=O.lockedFlat(p,yaw,f);
-   assert(Math.abs(P.x-w*.24)<1e-6&&Math.abs(P.y-h*.85)<1e-6);assert.equal(f.A.h,4.8*unit);assert.equal(f.A.d,12.2*unit);
+   assert(Math.abs(P.x-w*.5)<1e-6&&Math.abs(P.y-h*(w<=h*3&&h<400&&w>h*1.5?.88:w<560?.70:.72))<1e-6);assert.equal(f.A.h,(w<=h*3&&h<400&&w>h*1.5?4.8:7.6)*unit);assert.equal(f.A.d,14*unit);
    const t=performance.now(),mask=C.mask(f,yaw,{p,e},bounds);timings.push(performance.now()-t);assert(mask>=0&&mask<=allMask);
    hist[mask]++;seen|=mask;mask?hidden++:clear++;if(mask===allMask)fullCut++;cases++;
    // Every candidate in the camera frustum or either fighter's sightline must be cut.

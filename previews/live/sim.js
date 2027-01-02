@@ -4,7 +4,8 @@
 const JAYOLive=(()=>{
  const live={
   R:8.2,                                  // today's arena radius; the map setting multiplies it
-  energyMax:8,energyStart:6,energyPerSecond:.45,
+  energyMax:8,energyStart:8,              // no refill over time: you have to Recover (Christopher, 2027-01-02)
+  recover:{time:2.5,settle:.3,grace:.45,low:1}, // seconds for the game's full Recover, before the first energy arrives, and in which a stick still held does not stop it; the computer rests below `low`
   speed:[3.6,1.5],                        // slowest, and what full agility adds (units a second)
   windupMove:.4,                          // how fast you can still walk while winding up
   cooldown:{1:2,2:3.2,3:4,4:5},     // seconds, by energy price
@@ -27,9 +28,9 @@ const JAYOLive=(()=>{
     moves:T.buildMoves(athlete,MOVES).filter(m=>m.type==='Attack').map(names(athlete)),
     x:(slot?1:-1)*Math.min(3.2,R*.28)*s,z:R*.5*s,vx:0,vz:0,face:side==='us'?Math.PI:0,
     speed:live.speed[0]+live.speed[1]*clamp((athlete.agility-60)/40,0,1),
-    cool:[0,0,0,0],busy:0,act:null,stun:0,pick:{target:null,move:0,inRange:false,ready:false},hold:0,
+    cool:[0,0,0,0],busy:0,act:null,rec:null,stun:0,pick:{target:null,move:0,inRange:false,ready:false},hold:0,
     manualMove:null,manualTarget:null,lost:0,human:human&&side==='us'&&slot===0,
-    brain:{wait:.5+random(),strafe:random()<.5?-1:1,turn:1+random()*2,dodge:new Map()},stats:{shots:0,hits:0,dealt:0,dodged:0}};
+    brain:{wait:.5+random(),strafe:random()<.5?-1:1,turn:1+random()*2,dodge:new Map(),rest:null},stats:{recovers:0,shots:0,hits:0,dealt:0,dodged:0}};
    return f;
   }
   teams.us.forEach((id,i)=>all.push(fighter(id,'us',i)));teams.them.forEach((id,i)=>all.push(fighter(id,'them',i)));
@@ -53,8 +54,8 @@ const JAYOLive=(()=>{
   // Hardest expected hit that reaches this distance. Ready attacks come first, so the pick is always something you can use.
   function bestMove(f,d){
    const list=f.moves.map((_,i)=>i).filter(i=>charged(f,i)&&d<=reach(f,i));if(!list.length)return null;
-   const now=list.filter(i=>ready(f,i)),wait=i=>Math.max(f.cool[i],(f.moves[i].cost-f.energy)/live.energyPerSecond),soon=Math.min(...list.map(wait));
-   // Nothing ready: the one that will be ready first.
+   const now=list.filter(i=>ready(f,i)),wait=i=>f.energy<f.moves[i].cost?100+f.moves[i].cost:f.cool[i],soon=Math.min(...list.map(wait));
+   // Nothing ready: the one that will be ready first, then the cheapest to recover for.
    const from=now.length?now:list.filter(i=>wait(i)<=soon+.05);
    return from.reduce((a,b)=>worth(f,b,d)>worth(f,a,d)?b:a);
   }
@@ -87,7 +88,7 @@ const JAYOLive=(()=>{
    f.pick={target,move,d,inRange:d<=reach(f,move),ready:ready(f,move)};
   }
   const shots=[],events=[];let time=0,over=null,serial=0;
-  const canFire=f=>!over&&alive(f)&&f.stun<=0&&f.busy<=0&&!f.act&&f.pick.target&&f.pick.inRange&&f.pick.ready;
+  const canFire=f=>!over&&alive(f)&&f.stun<=0&&f.busy<=0&&!f.act&&!f.rec&&f.pick.target&&f.pick.inRange&&f.pick.ready;
   function fire(f){
    if(!canFire(f))return false;
    const i=f.pick.move,m=f.moves[i],p=profile(m,f.athlete),windup=clamp(p.windup/1000*.8,.28,.75);
@@ -95,6 +96,14 @@ const JAYOLive=(()=>{
    f.act={i,target:f.pick.target,t:0,windup,m,p};f.busy=windup+live.afterShot;f.stats.shots++;f.manualMove=null;
    events.push({type:'windup',f,m,i});return true;
   }
+  // Recover, as in the game: the same energy back, no guard. You stand still and can't attack; moving or being hit stops it, and you keep what you got.
+  const spent=f=>f.energy<Math.min(...f.moves.map(m=>m.cost));
+  const canRecover=f=>!over&&alive(f)&&!f.rec&&!f.act&&f.busy<=0&&f.stun<=0&&f.energy<live.energyMax-.01;
+  function recover(f){
+   if(!canRecover(f))return false;
+   f.rec={t:0,got:0,goal:Math.min(T.tuning.recoverEnergy,live.energyMax-f.energy),free:false};f.stats.recovers++;events.push({type:'recover',f});return true;
+  }
+  function stopRecover(f,why){const r=f.rec;if(!r)return;f.rec=null;events.push({type:'recovered',f,got:r.got,why});}
   function release(f){
    const {i,target,m,p}=f.act,d=dist(f,target),v=at(f,i,Math.min(d,reach(f,i))),flight=clamp((.55+d*.06)*Math.sqrt(p.flight/650),.7,1.6);
    // Less accurate attacks lead a runner less well and land a little off. Nothing else is rolled.
@@ -107,7 +116,7 @@ const JAYOLive=(()=>{
    const hit=foes(s.f).filter(o=>dist(o,s.spot)<=s.r);
    for(const o of hit){
     const dealt=Math.min(o.hp,s.damage);o.hp=Math.max(0,o.hp-s.damage);if(o.hp<.05)o.hp=0;
-    s.f.stats.dealt+=dealt;s.f.momentum=clamp(s.f.momentum+live.charge.deal,0,100);o.momentum=clamp(o.momentum+live.charge.take,0,100);o.stun=.28;
+    s.f.stats.dealt+=dealt;s.f.momentum=clamp(s.f.momentum+live.charge.deal,0,100);o.momentum=clamp(o.momentum+live.charge.take,0,100);o.stun=.28;stopRecover(o,'hit');
     if(!o.hp){o.act=null;o.vx=o.vz=0;}
     events.push({type:o.hp?'hit':'ko',f:o,by:s.f,damage:s.damage,m:s.m});
    }
@@ -125,6 +134,12 @@ const JAYOLive=(()=>{
     if(!b.dodge.has(s.id))b.dodge.set(s.id,random()<.7?time+.1+random()*.2:Infinity);
     if(time>=b.dodge.get(s.id)){let x=f.x-s.spot.x,z=f.z-s.spot.z,n=Math.hypot(x,z);if(n<.05){x=-(t.z-f.z)*b.strafe;z=(t.x-f.x)*b.strafe;n=Math.hypot(x,z)||1;}x/=n;z/=n;if(Math.hypot(f.x+x*1.5,f.z+z*1.5)>R-.5){const q=x;x=-z*b.strafe;z=q*b.strafe;}return {x,z};}
    }
+   if(f.rec)return {x:0,z:0};
+   // Out of energy: recover. Running low: recover in a quiet moment. Never start with a shot on the way.
+   if(canRecover(f)&&!shots.some(s=>s.f.side!==f.side&&(s.target===f||dist(f,s.spot)<s.r+1))){
+    const low=spent(f)||f.energy<live.recover.low&&!(canFire(f)&&b.wait<.3);
+    if(low){b.rest??=time+.25+random()*(spent(f)?.5:1.4);if(time>=b.rest){b.rest=null;recover(f);return {x:0,z:0};}}else b.rest=null;
+   }
    if(b.wait<=0&&canFire(f)){fire(f);b.wait=.35+random()*.9;}
    const d=dist(f,t)||1,ux=(t.x-f.x)/d,uz=(t.z-f.z)/d,gap=Math.min(homeGap(f),reach(f,f.pick.move)*.95),k=clamp((d-gap)/1.2,-1,1);
    let x=ux*k-uz*b.strafe*.6,z=uz*k+ux*b.strafe*.6;
@@ -136,9 +151,17 @@ const JAYOLive=(()=>{
    if(over)return;time+=dt;
    for(const f of all){
     if(!alive(f))continue;
-    f.energy=Math.min(live.energyMax,f.energy+live.energyPerSecond*dt);f.cool=f.cool.map(c=>Math.max(0,c-dt));f.busy=Math.max(0,f.busy-dt);f.stun=Math.max(0,f.stun-dt);
+    f.cool=f.cool.map(c=>Math.max(0,c-dt));f.busy=Math.max(0,f.busy-dt);f.stun=Math.max(0,f.stun-dt);
     choose(f,dt);
     const go=f.human?{...input}:think(f,dt),n=Math.hypot(go.x,go.z);if(n>1){go.x/=n;go.z/=n;}
+    if(f.rec){
+     const r=f.rec;r.t+=dt;if(n<.05)r.free=true;
+     if(n>.25&&(r.free||r.t>live.recover.grace))stopRecover(f,'move');
+     else{
+      go.x=go.z=0;const add=Math.min(r.goal-r.got,r.t>live.recover.settle?T.tuning.recoverEnergy/(live.recover.time-live.recover.settle)*dt:0);r.got+=add;f.energy=Math.min(live.energyMax,f.energy+add);
+      if(r.got>=r.goal-1e-6)stopRecover(f,'done');
+     }
+    }
     const speed=f.speed*(f.act?live.windupMove:1)*(f.stun>0?.35:1),ease=1-Math.exp(-dt*14);
     f.vx+=(go.x*speed-f.vx)*ease;f.vz+=(go.z*speed-f.vz)*ease;f.x+=f.vx*dt;f.z+=f.vz*dt;inside(f);
     if(f.act){f.act.t+=dt;if(!alive(f.act.target)){f.act=null;f.busy=.1;}else if(f.act.t>=f.act.windup)release(f);}
@@ -161,7 +184,7 @@ const JAYOLive=(()=>{
   // Tap an attack to aim it; tap the lit one to fire. Returns what happened.
   function tapMove(i){if(!me||!alive(me)||!charged(me,i))return 'no';if(me.pick.move===i){return fire(me)?'fired':'wait';}me.manualMove=i;choose(me,0);return 'aimed';}
   function tapTarget(o){if(!me||!alive(me))return;me.manualTarget=!o||me.manualTarget===o||!alive(o)?null:o;me.lost=0;me.hold=0;choose(me,0);}
-  return {R,all,me,shots,input,step,fire,canFire,tapMove,tapTarget,circles,zone,at,reach,ready,charged,alive,foes,dist,homeGap,farthest,bestMove,choose,get time(){return time;},get over(){return over;},events:()=>events.splice(0)};
+  return {R,all,me,shots,input,step,fire,canFire,recover,canRecover,spent,tapMove,tapTarget,circles,zone,at,reach,ready,charged,alive,foes,dist,homeGap,farthest,bestMove,choose,get time(){return time;},get over(){return over;},events:()=>events.splice(0)};
  }
  return {live,create};
 })();

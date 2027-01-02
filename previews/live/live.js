@@ -6,7 +6,7 @@
  const face=id=>'../latest-main/assets/faces/'+id+'.webp',last=n=>({'LeBron James':'LeBron','Shaquille O\'Neal':'Shaq','A\'ja Wilson':'A\'ja','Odell Beckham Jr.':'Odell','Yao Ming':'Yao','Coco Gauff':'Coco','Serena Williams':'Serena'})[n]||n.replace(/ (Jr\.?|Junior)$/,'').split(' ').slice(n.includes('van Dijk')?1:-1).join(' ');
  const known=id=>ROSTER.some(a=>a.id===id),saved=(()=>{try{return JSON.parse(localStorage.getItem('jayo-live-2v2'))||{};}catch{return {};}})();
  const START=['men-basketball-stephen-curry','men-soccer-erling-haaland','men-basketball-lebron-james','men-cricket-virat-kohli'];
- const set={ids:saved.ids?.length===4&&saved.ids.every(known)?saved.ids:START,scale:[1.5,1.75,2.2].includes(saved.scale)?saved.scale:1.5,arena:saved.arena||'sunstone'};
+ const set={ids:saved.ids?.length===4&&saved.ids.every(known)?saved.ids:START,scale:saved.v===2&&[1.5,1.8,2.2].includes(saved.scale)?saved.scale:1.8,v:2,arena:saved.arena||'sunstone'};
  const ARENAS={sunstone:'Sunstone Ruins',coliseum:'Sky Coliseum',future:'Future City',jade:'Jade Summit',paradise:'Paradise Pier'};if(!ARENAS[set.arena])set.arena='sunstone';
  const q=new URLSearchParams(location.search);if(+q.get('map'))set.scale=+q.get('map');
  let sim=null,paused=false,playing=false,view=null,cam=null,slot=null,lastT=0,acc=0,lineup=null,cards=[],hintAt=0,shake=0;
@@ -17,7 +17,7 @@
  function drawSetup(){
   slots.innerHTML=set.ids.map((id,i)=>'<button type="button" class="slot '+(i>1?'them':'us')+'" data-i="'+i+'" aria-pressed="'+(slot===i)+'"><small>'+['YOU','TEAMMATE','OPPONENT','OPPONENT'][i]+'</small><img src="'+face(id)+'" alt=""><b>'+ROSTER.find(a=>a.id===id).name+'</b></button>').join('');
   roster.hidden=slot===null;roster.innerHTML=slot===null?'':ROSTER.map(a=>'<button type="button" data-id="'+a.id+'" '+(set.ids.includes(a.id)?'disabled':'')+'><img loading="lazy" src="'+face(a.id)+'" alt="">'+last(a.name)+'</button>').join('');
-  $('#size').innerHTML=[[1.5,'Recommended'],[1.75,'Roomier'],[2.2,'Very large']].map(([s,t])=>'<button type="button" data-s="'+s+'" aria-pressed="'+(set.scale===s)+'">'+s+'x<small>'+t+'</small></button>').join('');
+  $('#size').innerHTML=[[1.5,'Smaller'],[1.8,'Standard'],[2.2,'Very large']].map(([s,t])=>'<button type="button" data-s="'+s+'" aria-pressed="'+(set.scale===s)+'">'+s+'x<small>'+t+'</small></button>').join('');
   $('#arena').innerHTML=Object.entries(ARENAS).map(([id,n])=>'<button type="button" data-a="'+id+'" aria-pressed="'+(set.arena===id)+'">'+n+'</button>').join('');
   try{localStorage.setItem('jayo-live-2v2',JSON.stringify(set));}catch{}
  }
@@ -39,7 +39,7 @@
    size();
   }catch(e){console.error(e);load.textContent='Loading failed: '+e.message+'. Check the connection and press Start again.';start.disabled=$('#again').disabled=false;return;}
   start.disabled=$('#again').disabled=false;load.textContent='';
-  sim=JAYOLive.create({T:TurnEngine,MOVES,ROSTER,sizes:JAYO_CIRCLES.sizes,moves:JAYO_CIRCLES.moves,names:JAYOAttacks.names,profile:JAYOAttacks.profile},{teams:{us:set.ids.slice(0,2),them:set.ids.slice(2)},scale:set.scale,human:q.get('watch')!=='1'});
+  sim=JAYOLive.create({T:TurnEngine,MOVES,ROSTER,names:JAYOAttacks.names,profile:JAYOAttacks.profile},{teams:{us:set.ids.slice(0,2),them:set.ids.slice(2)},scale:set.scale,human:q.get('watch')!=='1'});
   looks.clear();for(const f of sim.all)looks.set(f,{clip:'Idle',t:0,run:0,phase:0,yaw:f.face,from:null,shown:null,blend:1,speed:1});
   balls.forEach(b=>b.remove());balls.clear();pops.length=0;cam=null;endStick();keys.clear();
   for(const s of ['#setup','#end'])$(s).hidden=true;for(const s of ['#hud','#controls'])$(s).hidden=false;

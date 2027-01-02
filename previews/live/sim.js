@@ -19,13 +19,14 @@ const JAYOLive=(()=>{
   clock:180
  };
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
- function create({T,MOVES,ROSTER,sizes,moves:moveSizes,names=()=>m=>m,profile=()=>({windup:440,flight:650}),random=Math.random},{teams,scale=1.5,human=true}){
+ function create({T,MOVES,ROSTER,names=()=>m=>m,profile=()=>({windup:440,flight:650}),random=Math.random},{teams,scale=1.8,human=true}){
   const R=live.R*scale,all=[];
   function fighter(id,side,slot){
    const base=ROSTER.find(a=>a.id===id);if(!base)throw Error('Unknown fighter '+id);
    const athlete=T.profileAthlete({...base,rating:8,battleSize:1,battleRules:'rotation',depth:'mid'}),s=side==='us'?1:-1;
+   const list=T.buildMoves(athlete,MOVES);
    const f={id,key:side+slot,side,slot,athlete,name:base.name,hp:100,energy:live.energyStart,momentum:0,arenaPos:null,
-    moves:T.buildMoves(athlete,MOVES).filter(m=>m.type==='Attack').map(names(athlete)),
+    all:list,index:list.map((m,i)=>m.type==='Attack'?i:-1).filter(i=>i>=0),moves:list.filter(m=>m.type==='Attack').map(names(athlete)),
     x:(slot?1:-1)*Math.min(3.2,R*.28)*s,z:R*.5*s,vx:0,vz:0,face:side==='us'?Math.PI:0,
     speed:live.speed[0]+live.speed[1]*clamp((athlete.agility-60)/40,0,1),
     cool:[0,0,0,0],busy:0,act:null,rec:null,stun:0,pick:{target:null,move:0,inRange:false,ready:false},hold:0,
@@ -36,16 +37,14 @@ const JAYOLive=(()=>{
   teams.us.forEach((id,i)=>all.push(fighter(id,'us',i)));teams.them.forEach((id,i)=>all.push(fighter(id,'them',i)));
   const alive=f=>f.hp>0,foes=f=>all.filter(o=>o.side!==f.side&&alive(o));
   // The circles: an athlete's overall ones, or one attack's own.
-  const circles=(f,i=null)=>i===null?sizes[f.id]:moveSizes[f.id][i];
+  const circles=(f,i=null)=>T.circlesOf(f,i===null?null:f.index[i]);
   const zone=(f,d,i=null)=>{const z=circles(f,i).findIndex(r=>d<=r+1e-6);return z<0?3:z;};
-  // The game's damage at the same place inside its shared circles (2.5, 4, 7.5, 10).
-  const shared=(f,d,i)=>{const from=[2.5,...circles(f,i)],to=[2.5,4,7.5,10];if(d<=2.5)return 2.5;for(let n=1;n<4;n++)if(d<=from[n])return to[n-1]+(to[n]-to[n-1])*(d-from[n-1])/(from[n]-from[n-1]);return 10;};
-  // arenaPos and momentum are left out: the game's own distance rules must not run on live positions.
-  const engine=f=>({athlete:f.athlete,hp:f.hp,energy:f.energy,momentum:100,moves:T.buildMoves(f.athlete,MOVES)});
+  // The game's own damage and accuracy at this distance: it places the distance inside the athlete's circles itself.
+  // arenaPos and momentum are left out: the game's own movement rules must not run on live positions.
   const table=new Map();
   function at(f,i,d){
-   const key=f.id+i+':'+Math.round(shared(f,d,i)*10);let v=table.get(key);
-   if(!v){const j=T.buildMoves(f.athlete,MOVES).map((m,k)=>m.type==='Attack'?k:-1).filter(k=>k>=0)[i],m=T.movesAtGap(engine({...f,energy:8}),shared(f,d,i))[j];table.set(key,v={damage:m.damage,acc:m.acc});}
+   const step=Math.round(clamp(d,2.5,16.4)*20),key=f.id+i+':'+step;let v=table.get(key);
+   if(!v){const m=T.movesAtGap({athlete:f.athlete,hp:100,energy:8,momentum:100,moves:f.all},step/20)[f.index[i]];table.set(key,v={damage:m.damage,acc:m.acc});}
    return v;
   }
   const reach=(f,i)=>circles(f,i)[2],charged=(f,i)=>!f.moves[i].ultimate||f.momentum>=100;

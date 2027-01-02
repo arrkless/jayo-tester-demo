@@ -177,8 +177,7 @@ window.JAYORanges=(()=>{
   // until the athlete crosses into a new band; the ghost marker previews the destination.
   const active=zone(dist(tracking?.side==='p'?tracking.pos:shown.p,tracking?.side==='e'?tracking.pos:shown.e));canvas.dataset.activeRange=TurnEngine.rangeTuning.names[active];
   canvas.dataset.previewRange=info?.plan?TurnEngine.rangeTuning.names[zone(info.plan.gap)]:'';
- const near=s=>{const k=box(s,spot(s));return {l:k.x-k.W*.3,r:k.x+k.W*.3,t:k.y-k.H*.92,b:k.y+k.H*.06};};
-  window.JAYOAttackCircles?.draw({c,loop,w,h,R,rim:o,center:spot(side),other:spot(targetSide()),gap:dist(spot('p'),spot('e')),tracking:!!tracking,boxes:[near('p'),near('e')],top:Number.parseFloat(stage.style.getPropertyValue('--mobile-hud-clearance'))||120,project:q=>{const f=flat(q);return {x:f.x*zoom+tx,y:f.y*zoom+ty};},wake});
+  window.JAYOAttackCircles?.draw({c,loop,w,h,R,rim:o,center:spot(side),other:spot(targetSide()),gap:dist(spot('p'),spot('e')),tracking:!!tracking,wake});
   if(info?.plan){
    const a=flat(model.p),b=box('p',info.plan.pos),x=b.x,y=b.y,ax=a.x*zoom+tx,ay=a.y*zoom+ty,destination=COLORS[zone(info.plan.gap)];
    const rx=clamp(b.W*.20,17,31),ry=rx*.45,ang=Math.atan2(y-ay,x-ax),length=Math.hypot(x-ax,y-ay),endX=x-Math.cos(ang)*Math.min(length*.3,rx*.72),endY=y-Math.sin(ang)*Math.min(length*.3,rx*.72);

@@ -1,4 +1,5 @@
-Private source: arrkless/jayobattle main commit c992a23
+Private source: arrkless/jayobattle main commit 50020fb
+Includes the cleaner battle floor with a grey no-pass ring and no labels (#66).
 Includes the camera fix for phones held sideways (#65).
 Includes the even 1v1 balance at 8.0, each athlete's own attack circles and the last phone screen fix (#64).
 Includes the straight stance for 19 fighters, plain shoes for six and corrected hand colors (#63).
